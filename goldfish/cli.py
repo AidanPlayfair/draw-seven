@@ -16,6 +16,8 @@ from . import optimize as opt
 from .sim import EMPTY, Simulator, run_parallel, wilson
 from .suggest import Filters, format_report, suggest
 from . import wincons
+from . import winstates
+from .profile import Threshold
 from .decklist import Deck
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,16 +61,50 @@ def _extra_kits(args, deck, prof, db, adds=()):
         kits.append(wincons.board_state_kit(w.get("name", " + ".join(w["cards"])), w["cards"], db, cmd,
                                             commander=w.get("commander"), enabler=bool(w.get("enabler", False)),
                                             extra=int(w.get("mana", 0))))
-    if getattr(args, "auto_wincons", False):
-        union = Deck(commanders=list(deck.commanders), main=deck.main.copy())
-        for a in adds:
-            union.main[a] += 1
+    union = Deck(commanders=list(deck.commanders), main=deck.main.copy())
+    for a in adds:
+        union.main[a] += 1
+    # alternate-win cards: from the profile, --alt, and known alt-win cards in the deck
+    alts = list(prof.altwins)
+    for spec in getattr(args, "alt", None) or []:
         try:
-            auto = wincons.auto_kits(union, db)
-            print(f"  + {len(auto)} winning combos from Commander Spellbook", file=sys.stderr)
+            alts.append(winstates.parse_alt(spec))
+        except ValueError as e:
+            sys.exit(str(e))
+    if not getattr(args, "no_auto_altwins", False):
+        have = {a.card for a in alts}
+        alts += [a for a in winstates.catalog_altwins(union.main) if a.card not in have]
+    prof.altwins = alts
+    if getattr(args, "auto_wincons", False) or (alts and not getattr(args, "no_auto_altwins", False)):
+        try:
+            auto = wincons.auto_kits(union, db, engines=bool(alts))
+            if getattr(args, "auto_wincons", False):
+                n = sum(1 for k in auto if not k.engine)
+                print(f"  + {n} winning combos from Commander Spellbook", file=sys.stderr)
+            else:
+                # only needed to feed alternate-win cards: don't count them as wins on their own
+                for k in auto:
+                    k.engine = True
             kits += auto
         except FetchError as e:
             print(f"warning: Commander Spellbook unavailable ({e})", file=sys.stderr)
+    if alts:
+        derived = winstates.derive_altwin_kits(prof.kits + kits, alts, db)
+        if derived:
+            print(f"  + {len(derived)} alternate-win lines ({', '.join(sorted({a.card for a in alts}))})", file=sys.stderr)
+        kits += derived
+    # damage / power / commander-damage thresholds
+    for kind, val in (("damage", getattr(args, "damage", None)), ("power", getattr(args, "power", None)),
+                      ("commander_damage", getattr(args, "commander_damage", None))):
+        if val is not None:
+            amount = None if val == 0 else val
+            label = {"damage": "combat damage", "power": "power on board", "commander_damage": "commander damage"}[kind]
+            prof.thresholds.append(Threshold(f"{label} ≥ {amount or 'lethal'}", kind, amount))
+    for k, v in (("life", getattr(args, "life", None)), ("opponents", getattr(args, "opponents", None))):
+        if v:
+            setattr(prof, k, v)
+    if prof.thresholds:
+        db.ensure(set(deck.cards()) | set(deck.commanders) | set(prof.damage_cards), prices=True)  # needs power
     return kits
 
 
@@ -302,8 +338,8 @@ def cmd_sim(args):
         prof.max_turn = args.turns
     db = _db(args)
     prof.kits += _extra_kits(args, deck, prof, db)
-    if not prof.kits:
-        sys.exit("No win lines: pass --profile, --win \"A + B + C\", or --auto-wincons.")
+    if not any(not k.engine for k in prof.kits) and not prof.thresholds:
+        sys.exit("No win lines: pass --profile, --win \"A + B + C\", --auto-wincons, --alt or --damage.")
     sim = _sim_for(deck, prof, db, 0 if args.no_mulligan else prof.mulligans, args=args)
     t0 = time.time()
     res, _ = run_parallel(sim, args.games, args.seed, args.workers)
@@ -327,8 +363,8 @@ def cmd_compare(args):
         prof.max_turn = args.turns
     db = _db(args)
     prof.kits += _extra_kits(args, deck, prof, db, adds=args.add or [])
-    if not prof.kits:
-        sys.exit("No win lines: pass --profile, --win \"A + B + C\", or --auto-wincons.")
+    if not any(not k.engine for k in prof.kits) and not prof.thresholds:
+        sys.exit("No win lines: pass --profile, --win \"A + B + C\", --auto-wincons, --alt or --damage.")
     mull = 0 if args.no_mulligan else prof.mulligans
     a = _sim_for(deck, prof, db, mull, args=args)
     b = _sim_for(deck, prof, db, mull, swap=(args.cut or [], args.add or []), args=args)
@@ -422,6 +458,19 @@ def main(argv=None):
                            help="a winning board state to count (commander allowed; 'A|B' for alternatives)")
             p.add_argument("--auto-wincons", action="store_true",
                            help="also count every winning combo Commander Spellbook finds in the deck")
+            p.add_argument("--alt", action="append", metavar='"CARD=NEEDS"',
+                           help="alternate-win card and the infinite resource it needs (mana, life, creatures, "
+                                "death, draw, treasures, artifacts, storm, etb), e.g. \"Helix Pinnacle=mana\"")
+            p.add_argument("--no-auto-altwins", action="store_true",
+                           help="don't automatically use known alternate-win cards found in the deck")
+            p.add_argument("--damage", type=int, nargs="?", const=0, metavar="N",
+                           help="also win by dealing N total combat damage (default: life x opponents)")
+            p.add_argument("--power", type=int, nargs="?", const=0, metavar="N",
+                           help="also win with N power attacking in one turn (default: life x opponents)")
+            p.add_argument("--commander-damage", type=int, nargs="?", const=0, metavar="N",
+                           help="also count N commander damage (default 21: kills one opponent)")
+            p.add_argument("--life", type=int, help="starting life (default 40)")
+            p.add_argument("--opponents", type=int, help="number of opponents (default 3)")
 
     p = sub.add_parser("import", help="load a deck and print it as a normalised list")
     common(p, sim=False)

@@ -148,6 +148,8 @@ OMNI      = { "Omni-Changeling" = 3 }   # ~3 after convoke
 # commander = needs Uugguu out; enabler = needs an Ooze enabler.
 [[kit]]
 name = "Scholar + Lion's Eye Diamond"
+produces = ["mana", "storm", "death", "etb"]
+payoff_slot = -1
 commander = false
 slots = [{ "Scholar of the Ages" = 0 }, { "Shallow Grave" = 0 }, { "Culling the Weak" = 0 }, { "Lion's Eye Diamond" = 0 }, "@FIN"]
 
@@ -159,12 +161,14 @@ slots = [{ "Scholar of the Ages" = 0, "Entomb" = 1, "Buried Alive" = 3 }, { "Sha
 
 [[kit]]
 name = "Spellseeker + Lion's Eye Diamond"
+produces = ["mana", "storm", "death", "etb", "creatures"]
 enabler = true
 extra = 1
 slots = [{ "Spellseeker" = 3 }, { "Lion's Eye Diamond" = 0 }]
 
 [[kit]]
 name = "Spellseeker hard-cast"
+produces = ["mana", "storm", "death", "etb", "creatures"]
 enabler = true
 extra = 2
 slots = [{ "Spellseeker" = 3 }]
@@ -237,6 +241,8 @@ slots = [{ "Blood Pet" = 1 }, "@CLONE", { "Gray Merchant of Asphodel" = 4 }, "@K
 
 [[kit]]
 name = "Fallaji Wayfarer loop"
+produces = ["creatures", "death", "storm", "etb"]
+payoff_slot = -1
 extra = 1
 slots = [{ "Fallaji Wayfarer" = 3 }, "@CLONE_ANY", "@OUTLET", "@FIN"]
 setup = ["Fallaji Wayfarer", "Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
@@ -276,34 +282,71 @@ setup = ["Spellseeker"]
 # Infinite commander loops: a clone of Uugguu dies once to make Uugguu tokens, then recast.
 [[kit]]
 name = "Phyrexian Altar loop"
+produces = ["mana", "creatures", "death", "storm", "etb"]
+payoff_slot = -1
 extra = 3
 slots = ["@CLONE_ANY", { "Phyrexian Altar" = 3 }, { "Zulaport Cutthroat" = 2, "Blood Artist" = 2, "Tendrils of Agony" = 0, "Gray Merchant of Asphodel" = 0 }]
 setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Phyrexian Altar", "Zulaport Cutthroat", "Blood Artist"]
 
 [[kit]]
 name = "Food Chain loop"
+produces = ["creatures", "death", "storm", "etb"]
+payoff_slot = -1
 slots = ["@CLONE_ANY", { "Food Chain" = 3 }, { "Viscera Seer" = 1, "Carrion Feeder" = 1, "Phyrexian Altar" = 3 }, { "Zulaport Cutthroat" = 2, "Blood Artist" = 2, "Gray Merchant of Asphodel" = 0, "Tendrils of Agony" = 4 }]
 setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Food Chain", "Viscera Seer", "Carrion Feeder", "Phyrexian Altar", "Zulaport Cutthroat", "Blood Artist"]
 
 [[kit]]
 name = "Pitiless Plunderer loop"
+produces = ["mana", "treasures", "creatures", "death", "storm", "etb"]
+payoff_slot = -1
 extra = 3
 slots = ["@CLONE_ANY", { "Pitiless Plunderer" = 4 }, "@OUTLET", "@FIN"]
 setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Pitiless Plunderer", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
 
 [[kit]]
 name = "Earthcraft loop"
+produces = ["mana", "creatures", "death", "storm", "etb"]
+payoff_slot = -1
 slots = ["@CLONE_ANY", { "Earthcraft" = 2 }, "@OUTLET", "@FIN"]
 setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Earthcraft", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
 
 # Two-card loops that don't need a clone or an enabler.
 [[kit]]
 name = "Food Chain + Eternal Scourge/Misthollow Griffin"
+produces = ["death", "storm", "etb"]
+payoff_slot = -1
 slots = [{ "Food Chain" = 3 }, { "Eternal Scourge" = 3, "Misthollow Griffin" = 4 }, "@OUTLET", "@DRAIN"]
 setup = ["Food Chain", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
 
 [[kit]]
 name = "Gravecrawler + Phyrexian Altar"
+produces = ["death", "storm", "etb"]
+payoff_slot = -1
 commander = false
 slots = [{ "Gravecrawler" = 1 }, { "Phyrexian Altar" = 3 }, { "Carrion Feeder" = 1, "Gray Merchant of Asphodel" = 5 }, "@DRAIN"]
 setup = ["Gravecrawler", "Phyrexian Altar", "Carrion Feeder", "Gray Merchant of Asphodel", "Blood Artist", "Zulaport Cutthroat"]
+
+# --- non-combo wins -------------------------------------------------------------------------
+[win_states]
+life = 40
+opponents = 3
+
+# Alternate-win cards. Known ones (Helix Pinnacle, Felidar Sovereign, Laboratory Maniac, ...) are
+# picked up automatically when they're in the deck; list others here. "needs" is the infinite
+# resource a line has to produce for the card to win: mana, life, creatures, death, draw,
+# treasures, artifacts, storm, etb. Lines say what they produce with `produces = [...]`.
+# [[altwin]]
+# card = "Helix Pinnacle"
+# needs = "mana"
+# upkeep = true
+
+# Damage-based wins (counted alongside the combo lines). kind: damage (total combat damage,
+# default life x opponents), power (power attacking in one turn), commander_damage (default 21).
+# [[threshold]]
+# name = "Beatdown"
+# kind = "damage"
+# amount = 120
+
+# Cards that deal damage / drain each opponent when cast, for the damage count.
+[damage_cards]
+"Gray Merchant of Asphodel" = 4

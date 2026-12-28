@@ -25,6 +25,7 @@ from .decklist import Deck
 from .net import FetchError, fetch_json
 from .profile import Kit
 from .suggest import fetch_edhrec
+from .winstates import tags_from_features
 
 SPELLBOOK = "https://backend.commanderspellbook.com/find-my-combos"
 SPELLBOOK_SITE = "https://commanderspellbook.com/combo/"
@@ -183,7 +184,7 @@ def template_cards(query: str, deck_names: set[str], db: CardDB) -> list[str]:
 
 
 def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
-                 deck_names: set[str] | None = None) -> Kit | None:
+                 deck_names: set[str] | None = None, engines: bool = False) -> Kit | None:
     slots, setup = [], set()
     for name in cb.cards:
         zone = cb.zones.get(name, "B")
@@ -204,6 +205,8 @@ def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
         for _ in range(qty):
             slots.append(dict(group))
         setup |= {m for m in matches if _is_permanent(db, m)}
+    tags = tags_from_features(cb.produces)
+    name = f"Spellbook: {' + '.join(cb.cards)}"
     if not cb.wins:
         group = None
         for feat in cb.produces:
@@ -214,11 +217,17 @@ def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
             elif STORM_RE.search(feat) and payoffs.get("storm"):
                 group = group or payoffs["storm"]
         if not group:
-            return None
+            if not engines or not tags:
+                return None
+            # an engine with no payoff: kept so alternate-win cards can use it
+            return Kit(name=name, slots=slots, extra=cb.mana_value_needed, commander=cb.needs_commander,
+                       setup=setup, produces=tags, engine=True)
         slots.append({n: _cost(db, n) for n in group})
         setup |= {n for n in group if _is_permanent(db, n)}
-    return Kit(name=f"Spellbook: {' + '.join(cb.cards)}", slots=slots, extra=cb.mana_value_needed,
-               commander=cb.needs_commander, enabler=False, setup=setup)
+        return Kit(name=name, slots=slots, extra=cb.mana_value_needed, commander=cb.needs_commander,
+                   setup=setup, produces=tags, payoff_slot=len(slots) - 1)
+    return Kit(name=name, slots=slots, extra=cb.mana_value_needed,
+               commander=cb.needs_commander, enabler=False, setup=setup, produces=tags)
 
 
 def board_state_kit(name: str, cards: list[str], db: CardDB, commander_name: str | None,
@@ -238,7 +247,9 @@ def board_state_kit(name: str, cards: list[str], db: CardDB, commander_name: str
                enabler=enabler, setup=setup)
 
 
-def auto_kits(deck: Deck, db: CardDB) -> list[Kit]:
+def auto_kits(deck: Deck, db: CardDB, engines: bool = True) -> list[Kit]:
+    """Winning combos as simulator kits; with engines=True also infinite engines with no payoff
+    (marked engine=True, used only for alternate-win cards)."""
     res = spellbook(deck)
     db.ensure({c for cb in res["included"] for c in cb.cards})
     pay = deck_payoffs(deck, db)
@@ -247,7 +258,7 @@ def auto_kits(deck: Deck, db: CardDB) -> list[Kit]:
     for cb in sorted(res["included"], key=lambda c: -c.popularity):
         if cb.conditional:
             continue
-        k = combo_to_kit(cb, db, pay, names)
+        k = combo_to_kit(cb, db, pay, names, engines=engines)
         if k is None:
             continue
         sig = tuple(sorted(tuple(sorted(s)) for s in k.slots))
@@ -286,7 +297,7 @@ def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None
         L.append("Engines (infinite something, need a payoff):")
         for cb in engines[:limit]:
             k = combo_to_kit(cb, db, pay)
-            fin = " → wins with " + ", ".join(sorted({n for s in k.slots[-1:] for n in s})) if k else " → no payoff in deck"
+            fin = (" → wins with " + ", ".join(sorted({n for s in k.slots[-1:] for n in s}))) if k else " → no payoff in deck"
             L.append(f"* {' + '.join(cb.cards)}{' (+ commander)' if cb.needs_commander else ''} — "
                      f"{', '.join(cb.produces[:2])}{fin}")
 

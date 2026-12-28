@@ -142,3 +142,39 @@ class TestNewFeatures(unittest.TestCase):
         prof = Profile(kits=[Kit("A+B", [{"Combo A": 2}, {"Combo B": 2}], setup={"Combo A", "Combo B"})])
         out = opt.tune_mulligans(cards, db.get("Uugguu, the Omniplasm"), db, prof, games=100)
         self.assertTrue(len(out) >= 10)
+
+
+class TestWinStates(unittest.TestCase):
+    def test_altwin_replaces_payoff(self):
+        from goldfish.profile import AltWin
+        from goldfish.winstates import derive_altwin_kits, parse_alt
+        db = _db()
+        db.add(Card("Helix Pinnacle", 1, "Enchantment"))
+        engine = Kit("Loop", [{"Combo A": 2}, {"Combo B": 2}, {"Blood Artist": 2}], produces={"mana"}, payoff_slot=-1)
+        ks = derive_altwin_kits([engine], [AltWin("Helix Pinnacle", "mana", True)], db)
+        self.assertEqual(len(ks), 1)
+        self.assertEqual(ks[0].slots, [{"Combo A": 2}, {"Combo B": 2}, {"Helix Pinnacle": 1}])
+        self.assertEqual(parse_alt("Helix Pinnacle").needs, "mana")
+        self.assertEqual(derive_altwin_kits([engine], [AltWin("Felidar Sovereign", "life")], db), [])
+
+    def test_damage_threshold(self):
+        from goldfish.profile import Threshold
+        db = _db()
+        db.add(Card("Bear", 2, "Creature — Bear", "{1}{G}", "G", "G", power=2.0))
+        cards = ["Forest"] * 36 + ["Bear"] * 63
+        prof = Profile(thresholds=[Threshold("beatdown", "damage", 6)], max_turn=6)
+        sim = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, prof, mulligans=0)
+        res, _ = run_parallel(sim, 200, seed=1, workers=1)
+        cum = res.cumulative()
+        self.assertEqual(cum[1], 0.0)            # bears cast on T2 attack on T3 at the earliest
+        self.assertGreater(cum[-1], 0.9)
+        self.assertEqual(set(res.by_kit), {"beatdown"})
+
+
+class TestWebPage(unittest.TestCase):
+    def test_every_module_is_loaded_by_the_web_page(self):
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html = open(os.path.join(here, "web", "index.html")).read()
+        for f in os.listdir(os.path.join(here, "goldfish")):
+            if f.endswith(".py") and f != "__main__.py":
+                self.assertIn(f"goldfish/{f}", html, f"web/index.html doesn't load goldfish/{f}")

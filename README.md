@@ -132,6 +132,48 @@ Both commands accept `--max-price`, `--no-game-changers` and `--gc-limit`.
   **Download CSV** and **Copy share link**. The link holds your deck and settings, compressed into
   the URL (`#s=…`). Nothing is uploaded anywhere: whoever opens it gets the same inputs and presses Run.
 
+## Non-combo wins: damage and alternate-win cards
+
+**Damage.** `--damage [N]`, `--power [N]` and `--commander-damage [N]` add win states:
+* `--damage`: total combat damage dealt so far.
+* `--power`: power attacking in a single turn.
+* `--commander-damage`: commander damage; 21 kills one opponent.
+
+The first two default to lethal, which is life × opponents: set them with `--life` and
+`--opponents`, or in `[win_states]`. The model is a plain beatdown: each turn it casts the
+creatures with the most power per mana, then attacks with everything that isn't summoning sick,
+with no blockers. Cards listed in `[damage_cards]` (e.g. Gray Merchant = 4) deal that much to each
+opponent when cast. In a profile:
+
+```toml
+[[threshold]]
+name = "Beatdown"
+kind = "damage"        # damage | power | commander_damage
+amount = 120
+```
+
+**Alternate-win cards.** Cards like Helix Pinnacle, Felidar Sovereign, Laboratory Maniac, Epic
+Struggle, Revel in Riches and Mechanized Production win once you have an infinite amount of
+something. Each win line can say what it makes infinite with `produces = ["mana", "creatures", ...]`;
+Commander Spellbook combos are tagged automatically. The simulator then adds "engine + alt-win
+card" lines, with the card replacing the line's usual payoff (`payoff_slot`). Known alt-win cards
+are used automatically when they're in the deck. Add others with `--alt "Card=needs"` (append
+`@upkeep` if it wins at your next upkeep) or a profile entry:
+
+```toml
+[[altwin]]
+card = "Helix Pinnacle"
+needs = "mana"         # mana | life | creatures | death | draw | treasures | artifacts | storm | etb
+upkeep = true
+```
+
+```bash
+goldfish compare mydeck.txt --profile uugguu --add "Helix Pinnacle"      # alt-win picked up automatically
+goldfish sim mydeck.txt --profile uugguu --turns 8 --damage --commander-damage
+```
+
+The web page has the same settings under "Other ways to win".
+
 ## Win-condition finder
 
 `goldfish wincons DECK` asks Commander Spellbook which combos are complete in your list and which are

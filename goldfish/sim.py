@@ -142,14 +142,23 @@ class Simulator:
             self.roles[n] = r
 
     def _bottom_order(self) -> list[str]:
-        order = list(self.p.bottom_first)
-        pieces = self.p.known_cards()
-        for n, c in self.card.items():
-            if n in pieces or c is None or n in order:
+        """Which cards go to the bottom first after a mulligan: interaction, empty slots, cards no
+        win line uses, then the most expensive of the rest. Doesn't depend on how many lines exist,
+        so adding lines never changes which cards get bottomed."""
+        p = self.p
+        core = (set(p.rocks) | set(p.oneshot) | set(p.commander_mox) | set(p.land_mox) | set(p.draw)
+                | {t.name for t in p.tutors} | set(p.enablers) | p.free_enablers | p.keep_if_any)
+        order = [c for c in p.bottom_first]
+        for n, c in sorted(self.card.items()):
+            if n in core or c is None or n in order or c.is_land:
                 continue
             o = c.oracle.lower()
             if "counter target" in o or "destroy target" in o or "exile target" in o or "return target" in o:
                 order.append(n)
+        order.append(EMPTY)
+        rest = sorted((n for n, c in self.card.items() if c and not c.is_land and n not in order and n not in core),
+                      key=lambda n: -self.card[n].mv)
+        order += rest
         return order
 
     def can_find(self, tutor: str, card: str) -> bool:
@@ -182,7 +191,7 @@ class Simulator:
             if nl > 3:
                 pick = next(c for c in h if self.is_land.get(c))
             else:
-                pick = next((c for c in self.bottom_order + [EMPTY] if c in h), None) or h[-1]
+                pick = next((c for c in self.bottom_order if c in h), None) or h[-1]
             h.remove(pick)
         return h
 
@@ -340,6 +349,8 @@ class Simulator:
         upper = combo + oneshot_total + mox_total + sum(early)
 
         for kit in self.p.kits:
+            if kit.engine:
+                continue
             if kit.commander and cmd_any is None:
                 continue
             pen = 2 if (kit.commander and (cmd_free is None or cmd_free > T) and cmd_any < T) else 0
@@ -506,11 +517,71 @@ class Simulator:
         order, hsz = self.deal(rng, index_order, deck)
         if res is not None:   # what the player has seen by each turn, for the role breakdown
             res.record_roles({t: order[: hsz + t] for t in self.role_turns()}, self.roles)
+        dmg = self.damage_by_turn(order, hsz, self.p.max_turn) if self.p.thresholds else None
         for T in range(1, self.p.max_turn + 1):
             k = self.check_with_draw(order, hsz, T)
             if k:
                 return T, k
+            if dmg:
+                k = self._threshold_hit(dmg, T)
+                if k:
+                    return T, k
         return None, None
+
+    # ------------------------------------------------------- damage (non-combo wins)
+    def damage_by_turn(self, order: list[str], hsz: int, T: int) -> dict:
+        """Greedy goldfish beatdown: each turn cast the creatures (and damage cards) with the most
+        damage per mana that fit, then attack with everything that's been out a turn or has haste.
+        No blockers. Returns cumulative damage, attacking power and commander damage per turn."""
+        from .winstates import default_amount  # noqa: F401  (keeps import local)
+        board = []            # (power, turn_cast, haste, is_commander)
+        cast = set()
+        dealt, cmd_dmg = 0.0, 0.0
+        out = {"dealt": [], "power": [], "cmd": []}
+        _, cmd_any = self.commander_turns(order, hsz, T)
+        cmd = self.commander
+        for t in range(1, T + 1):
+            hand = order[: hsz + t]
+            mana = self.mana_by_turn(hand, t)[-1]
+            options = []
+            for n in set(hand):
+                if n in cast:
+                    continue
+                c = self.card.get(n)
+                if c is None or c.is_land:
+                    continue
+                burn = self.p.damage_cards.get(n, 0) * self.p.opponents
+                pw = c.power if (c.power is not None and c.is_type("creature")) else None
+                if pw is None and not burn:
+                    continue
+                options.append((n, int(c.mv), pw or 0, burn, "Haste" in c.keywords, False))
+            if cmd_any is not None and t >= cmd_any and "__cmd__" not in cast and cmd.power is not None:
+                options.append(("__cmd__", int(cmd.mv), cmd.power, 0, "Haste" in cmd.keywords, True))
+            options.sort(key=lambda o: -((o[2] + o[3]) / max(1, o[1])))
+            for n, mv, pw, burn, haste, is_cmd in options:
+                if mv <= mana:
+                    mana -= mv
+                    cast.add(n)
+                    dealt += burn
+                    if pw or is_cmd:
+                        board.append((pw, t, haste, is_cmd))
+            attack = [b for b in board if b[1] < t or b[2]]
+            power = sum(b[0] for b in attack)
+            dealt += power
+            cmd_dmg += sum(b[0] for b in attack if b[3])
+            out["dealt"].append(dealt)
+            out["power"].append(power)
+            out["cmd"].append(cmd_dmg)
+        return out
+
+    def _threshold_hit(self, dmg: dict, T: int) -> str | None:
+        from .winstates import default_amount
+        for th in self.p.thresholds:
+            need = default_amount(th, self.p.life, self.p.opponents)
+            have = {"damage": dmg["dealt"], "power": dmg["power"], "commander_damage": dmg["cmd"]}[th.kind][T - 1]
+            if have >= need:
+                return th.name
+        return None
 
     def deck_roles(self) -> Counter:
         c = Counter()

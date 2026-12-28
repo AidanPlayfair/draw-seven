@@ -36,6 +36,7 @@ class Card:
     game_changer: bool = False
     edhrec_rank: int | None = None
     keywords: list = field(default_factory=list)
+    power: float | None = None        # creature power (None for non-creatures, 0 for */*)
     price: float | None = None        # cheapest USD price on Scryfall (None = unknown)
     priced: bool = False              # True once Scryfall price data has been read
 
@@ -93,6 +94,11 @@ class Card:
         oracle = d.get("oracle_text") or " // ".join(f.get("oracle_text", "") for f in faces)
         colors = d.get("colors") or (faces[0].get("colors", []) if faces else [])
         prices = [float(v) for k, v in (d.get("prices") or {}).items() if k.startswith("usd") and v]
+        pw = d.get("power") if "power" in d else (faces[0].get("power") if faces else None)
+        try:
+            power = float(pw) if pw is not None else None
+        except ValueError:
+            power = 0.0          # "*" and similar
         return cls(
             name=d["name"],
             mv=float(d.get("cmc", 0) or 0),
@@ -105,6 +111,7 @@ class Card:
             game_changer=bool(d.get("game_changer", False)),
             edhrec_rank=d.get("edhrec_rank"),
             keywords=list(d.get("keywords", [])),
+            power=power,
             price=min(prices) if prices else None,
             priced=True,
         )

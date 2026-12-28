@@ -88,6 +88,22 @@
       <textarea id="profile" rows="14" spellcheck="false"></textarea>
     </details>
 
+    <details id="otherwins">
+      <summary>Other ways to win (damage, alternate-win cards)</summary>
+      <div class="row">
+        <div><label for="dmg">Total combat damage</label><input id="dmg" type="number" min="0" placeholder="off (0 = lethal)"></div>
+        <div><label for="pow">Power attacking in one turn</label><input id="pow" type="number" min="0" placeholder="off (0 = lethal)"></div>
+        <div><label for="cdmg">Commander damage</label><input id="cdmg" type="number" min="0" placeholder="off (0 = 21)"></div>
+      </div>
+      <div class="row">
+        <div><label for="life">Starting life</label><input id="life" type="number" min="1" value="40"></div>
+        <div><label for="opps">Opponents</label><input id="opps" type="number" min="1" max="7" value="3"></div>
+      </div>
+      <label for="alts">Alternate-win cards <span class="hint">— one per line as <code>Card=needs</code>, where needs is mana, life, creatures, death, draw, treasures, artifacts, storm or etb. Known ones (Helix Pinnacle, Felidar Sovereign, Laboratory Maniac…) are used automatically when they're in the deck.</span></label>
+      <textarea id="alts" rows="2" spellcheck="false" placeholder="Helix Pinnacle=mana"></textarea>
+      <p class="hint">Damage is a simple beatdown: cast the creatures with the most power per mana, attack with everything that isn't summoning sick, no blockers.</p>
+    </details>
+
     <label for="wins">Winning board states <span class="hint">— one per line, e.g. <code>Gravecrawler + Phyrexian Altar + Blood Artist|Zulaport Cutthroat</code>. Include your commander's name to require it.</span></label>
     <textarea id="wins" rows="3" spellcheck="false"></textarea>
   </section>
@@ -186,7 +202,7 @@
 {
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
-  "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/optimize.py",
+  "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/optimize.py",
   "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/template.toml", "examples/uugguu.txt",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
@@ -270,7 +286,7 @@ function setPane(p) {
 }
 document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setPane(t.dataset.pane));
 
-const FIELDS = ["deck", "wins", "adds", "cuts", "games", "turns", "seed", "theme", "trylist", "ncand", "oprice", "replace", "sprice", "gclimit", "count", "bracket"];
+const FIELDS = ["deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts", "games", "turns", "seed", "theme", "trylist", "ncand", "oprice", "replace", "sprice", "gclimit", "count", "bracket"];
 const CHECKS = ["nomull", "auto", "nocolors", "ocuts", "onogc", "snogc"];
 for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
@@ -288,6 +304,12 @@ function buildArgs(kind) {
     if ($("auto").checked) a.push("--auto-wincons");
     if ($("nocolors").checked) a.push("--no-colors");
     for (const w of lines("wins")) a.push("--win", q(w));
+    for (const x of lines("alts")) a.push("--alt", q(x));
+    if ($("dmg").value !== "") a.push("--damage", $("dmg").value);
+    if ($("pow").value !== "") a.push("--power", $("pow").value);
+    if ($("cdmg").value !== "") a.push("--commander-damage", $("cdmg").value);
+    if ($("life").value && $("life").value !== "40") a.push("--life", $("life").value);
+    if ($("opps").value && $("opps").value !== "3") a.push("--opponents", $("opps").value);
   }
   if (kind === "compare") {
     for (const x of lines("adds")) a.push("--add", q(x));

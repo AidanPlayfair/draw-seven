@@ -32,6 +32,25 @@ class Kit:
     commander: bool = True               # needs the commander on the battlefield
     enabler: bool = False                # needs a type-changing enabler (e.g. Leyline)
     setup: set[str] = field(default_factory=set)  # pieces that can be cast on earlier turns
+    produces: set[str] = field(default_factory=set)  # infinite resources it makes: mana, creatures, life, ...
+    engine: bool = False                 # makes something infinite but doesn't win by itself
+    payoff_slot: int | None = None       # index of the slot that's only there to turn the engine into a win
+
+
+@dataclass
+class Threshold:
+    """A non-combo win: enough combat damage, power on board, or commander damage."""
+    name: str
+    kind: str = "damage"                 # damage | power | commander_damage
+    amount: int | None = None            # default: life x opponents (damage/power), 21 (commander)
+
+
+@dataclass
+class AltWin:
+    """An alternate win card (Helix Pinnacle, Felidar Sovereign...) and the infinite resource it needs."""
+    card: str
+    needs: str                           # mana | life | creatures | death | draw | treasures | artifacts | storm | etb
+    upkeep: bool = False                 # wins at your next upkeep rather than immediately
 
 
 @dataclass
@@ -55,6 +74,11 @@ class Profile:
     free_enablers: set[str] = field(default_factory=set)
     kits: list[Kit] = field(default_factory=list)
     wins: list[dict] = field(default_factory=list)   # user-defined winning board states
+    life: int = 40
+    opponents: int = 3
+    thresholds: list[Threshold] = field(default_factory=list)
+    altwins: list[AltWin] = field(default_factory=list)
+    damage_cards: dict[str, int] = field(default_factory=dict)   # card -> damage/drain to EACH opponent when cast
 
     def known_cards(self) -> set[str]:
         s = set(self.rocks) | set(self.oneshot) | set(self.commander_mox) | set(self.land_mox)
@@ -65,6 +89,7 @@ class Profile:
         for w in self.wins:
             for e in w.get("cards", []):
                 s |= {a.strip() for a in e.split("|")}
+        s |= {a.card for a in self.altwins} | set(self.damage_cards)
         return s
 
     def combo_pieces(self) -> set[str]:
@@ -109,6 +134,12 @@ def load_profile(path: str) -> Profile:
         free_enablers=set(raw.get("enablers", {}).get("free_in_opening_hand", [])),
     )
     p.wins = list(raw.get("win", []))
+    ws = raw.get("win_states", {})
+    p.life = int(ws.get("life", 40))
+    p.opponents = int(ws.get("opponents", 3))
+    p.thresholds = [Threshold(**t) for t in raw.get("threshold", [])]
+    p.altwins = [AltWin(**a) for a in raw.get("altwin", [])]
+    p.damage_cards = {k: int(v) for k, v in raw.get("damage_cards", {}).items()}
     for k in raw.get("kit", []):
         p.kits.append(Kit(
             name=k["name"],
@@ -117,6 +148,9 @@ def load_profile(path: str) -> Profile:
             commander=bool(k.get("commander", True)),
             enabler=bool(k.get("enabler", False)),
             setup=set(k.get("setup", [])),
+            produces=set(k.get("produces", [])),
+            engine=bool(k.get("engine", False)),
+            payoff_slot=k.get("payoff_slot"),
         ))
     return p
 
@@ -168,7 +202,8 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
         c = db.get(n)
         if c is None or c.is_land:
             continue
-        o = c.oracle.lower().replace("\n", " ")
+        o = re.sub(r"\([^)]*\)", "", c.oracle.lower().replace("\n", " "))   # drop reminder text
+        o = re.sub(r"(cycling|channel|forecast)[^.]*\.", "", o)               # abilities from hand
         perm = not (c.is_type("instant") or c.is_type("sorcery"))
         if perm and c.produced and c.mv <= 3 and re.search(r"\{t\}: add ", o) and "sacrifice" not in o.split("{t}: add")[0][-40:]:
             gain = 2 if "{c}{c}" in o else 1
