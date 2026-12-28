@@ -1,0 +1,278 @@
+"""Win-condition finder.
+
+Sources:
+  * Commander Spellbook (find-my-combos): every known combo fully in your deck, and the ones you're
+    one card away from.
+  * EDHREC: the combos most played with your commander.
+  * You: "winning board states" from the profile ([[win]] tables) or --win "A + B + C".
+
+Each combo or board state is turned into a simulator kit, so `goldfish sim --auto-wincons` can
+count it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from .cards import CACHE_DIR, CardDB
+from .decklist import Deck
+from .net import FetchError, fetch_json
+from .profile import Kit
+from .suggest import fetch_edhrec
+
+SPELLBOOK = "https://backend.commanderspellbook.com/find-my-combos"
+SPELLBOOK_SITE = "https://commanderspellbook.com/combo/"
+
+WIN_RE = re.compile(r"win the game|loses? the game|infinite (lifeloss|life loss|damage|drain|mill)|"
+                    r"opponents? lose|infinite combat damage", re.I)
+DEATH_RE = re.compile(r"infinite (death|creature sacrifice|creature ltb)", re.I)
+ETB_RE = re.compile(r"infinite creature etb", re.I)
+STORM_RE = re.compile(r"infinite storm", re.I)
+
+
+@dataclass
+class Combo:
+    id: str
+    cards: list[str]
+    zones: dict[str, str]
+    needs_commander: bool
+    produces: list[str]
+    mana_value_needed: int = 0
+    prerequisites: str = ""
+    popularity: int = 0
+    bracket: str = ""
+    missing: list[str] = field(default_factory=list)
+
+    @property
+    def wins(self) -> bool:
+        return any(WIN_RE.search(p) for p in self.produces)
+
+    @property
+    def url(self) -> str:
+        return SPELLBOOK_SITE + self.id
+
+
+def _parse(v: dict, deck_names: set[str], commanders: set[str]) -> Combo:
+    cards, zones, cmd = [], {}, False
+    for u in v.get("uses", []):
+        name = u["card"]["name"]
+        if u.get("mustBeCommander") or name in commanders:
+            cmd = True
+            if name in commanders:
+                continue
+        cards.append(name)
+        zones[name] = "".join(u.get("zoneLocations") or [])
+    missing = [c for c in cards if c not in deck_names]
+    return Combo(
+        id=str(v.get("id")), cards=cards, zones=zones, needs_commander=cmd,
+        produces=[p["feature"]["name"] for p in v.get("produces", [])],
+        mana_value_needed=int(v.get("manaValueNeeded") or 0),
+        prerequisites=((v.get("easyPrerequisites") or "") + " " + (v.get("notablePrerequisites") or "")).strip(),
+        popularity=int(v.get("popularity") or 0), bracket=v.get("bracketTag") or "", missing=missing,
+    )
+
+
+def spellbook(deck: Deck, cache_hours: int = 24) -> dict[str, list[Combo]]:
+    payload = {"commanders": [{"card": c} for c in deck.commanders],
+               "main": [{"card": c, "quantity": q} for c, q in deck.main.items()]}
+    key = hashlib.sha1(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
+    cache = os.path.join(CACHE_DIR, "spellbook", key + ".json")
+    if os.path.exists(cache) and time.time() - os.path.getmtime(cache) < cache_hours * 3600:
+        with open(cache) as f:
+            raw = json.load(f)
+    else:
+        raw, url = {}, SPELLBOOK
+        while url:                                   # results are paginated
+            page = fetch_json(url, payload)
+            for k, v in (page.get("results") or {}).items():
+                if isinstance(v, list):
+                    raw.setdefault(k, []).extend(v)
+            url = page.get("next")
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache, "w") as f:
+            json.dump(raw, f)
+    names = set(deck.main) | set(deck.commanders)
+    cmd = set(deck.commanders)
+    return {
+        "included": [_parse(v, names, cmd) for v in raw.get("included", [])],
+        "almost": [_parse(v, names, cmd) for v in raw.get("almostIncluded", [])],
+    }
+
+
+def edhrec_combos(deck: Deck) -> list[dict]:
+    try:
+        edh = fetch_edhrec(deck.commanders)
+    except FetchError:
+        return []
+    out = []
+    names = {n.lower() for n in set(deck.main) | set(deck.commanders)}
+    for c in (edh.get("panels") or {}).get("combocounts", []):
+        cards = [x.strip() for x in (c.get("value") or "").split(" + ") if x.strip()]
+        if not cards or cards[0].lower().startswith("see more"):
+            continue
+        miss = [x for x in cards if x.lower() not in names]
+        out.append({"cards": cards, "missing": miss, "href": "https://edhrec.com" + c.get("href", "")})
+    return out
+
+
+# --- payoffs in the deck, for engine combos (infinite deaths / ETBs / storm) ---------------------
+def deck_payoffs(deck: Deck, db: CardDB) -> dict[str, list[str]]:
+    p = defaultdict(list)
+    for name in deck.main:
+        c = db.get(name)
+        if c is None:
+            continue
+        o = c.oracle.lower().replace("\n", " ")
+        if re.search(r"whenever [^.]*dies[^.]*(loses? \d+ life|deals? \d+ damage)", o):
+            p["death"].append(name)
+        if re.search(r"whenever [^.]*creature[^.]*enters[^.]*(loses? \d+ life|deals? \d+ damage)", o):
+            p["etb"].append(name)
+        if "Storm" in c.keywords:
+            p["storm"].append(name)
+    return p
+
+
+def _cost(db: CardDB, name: str) -> int:
+    c = db.get(name)
+    return int(c.mv) if c else 3
+
+
+def _is_permanent(db: CardDB, name: str) -> bool:
+    c = db.get(name)
+    return bool(c) and not (c.is_type("instant") or c.is_type("sorcery"))
+
+
+def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]]) -> Kit | None:
+    slots, setup = [], set()
+    for name in cb.cards:
+        zone = cb.zones.get(name, "B")
+        cost = _cost(db, name)
+        if "B" in zone and _is_permanent(db, name):
+            setup.add(name)
+        elif "G" in zone or "L" in zone:
+            cost = 0           # needs to be in the graveyard/library: having it counts
+        slots.append({name: cost})
+    if not cb.wins:
+        group = None
+        for feat in cb.produces:
+            if DEATH_RE.search(feat) and payoffs.get("death"):
+                group = payoffs["death"]
+            elif ETB_RE.search(feat) and payoffs.get("etb"):
+                group = group or payoffs["etb"]
+            elif STORM_RE.search(feat) and payoffs.get("storm"):
+                group = group or payoffs["storm"]
+        if not group:
+            return None
+        slots.append({n: _cost(db, n) for n in group})
+        setup |= {n for n in group if _is_permanent(db, n)}
+    return Kit(name=f"Spellbook: {' + '.join(cb.cards)}", slots=slots, extra=cb.mana_value_needed,
+               commander=cb.needs_commander, enabler=False, setup=setup)
+
+
+def board_state_kit(name: str, cards: list[str], db: CardDB, commander_name: str | None,
+                    commander: bool | None = None, enabler: bool = False, extra: int = 0) -> Kit:
+    """A user-defined winning board state. Each entry may list alternatives: "Viscera Seer|Carrion Feeder"."""
+    slots, setup = [], set()
+    needs_cmd = bool(commander)
+    for entry in cards:
+        alts = [a.strip() for a in entry.split("|") if a.strip()]
+        if commander_name and any(a.lower() == commander_name.lower() for a in alts):
+            needs_cmd = True
+            continue
+        slot = {a: _cost(db, a) for a in alts}
+        setup |= {a for a in alts if _is_permanent(db, a)}
+        slots.append(slot)
+    return Kit(name=f"Board state: {name}", slots=slots, extra=extra, commander=needs_cmd,
+               enabler=enabler, setup=setup)
+
+
+def auto_kits(deck: Deck, db: CardDB) -> list[Kit]:
+    res = spellbook(deck)
+    db.ensure({c for cb in res["included"] for c in cb.cards})
+    pay = deck_payoffs(deck, db)
+    kits, seen = [], set()
+    for cb in sorted(res["included"], key=lambda c: -c.popularity):
+        k = combo_to_kit(cb, db, pay)
+        if k is None:
+            continue
+        sig = tuple(sorted(tuple(sorted(s)) for s in k.slots))
+        if sig in seen:
+            continue
+        seen.add(sig)
+        kits.append(k)
+    return kits
+
+
+def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None, limit: int = 15) -> str:
+    res = spellbook(deck)
+    db.ensure({c for cb in res["included"] + res["almost"] for c in cb.cards})
+    pay = deck_payoffs(deck, db)
+    L = [f"# Win conditions for {' + '.join(deck.commanders) or 'deck'}", ""]
+
+    inc = sorted(res["included"], key=lambda c: (-c.wins, -c.popularity))
+    wins = [c for c in inc if c.wins]
+    engines = [c for c in inc if not c.wins]
+    L.append(f"## Complete in your deck: {len(inc)} combos ({len(wins)} win on their own)")
+    for cb in wins[:limit]:
+        L.append(f"* {' + '.join(cb.cards)}{' (+ commander)' if cb.needs_commander else ''} — "
+                 f"{', '.join(cb.produces[:3])}  [{cb.url}]")
+        if cb.prerequisites:
+            L.append(f"    needs: {cb.prerequisites[:160]}")
+    if engines:
+        L.append("")
+        L.append("Engines (infinite something, need a payoff):")
+        for cb in engines[:limit]:
+            k = combo_to_kit(cb, db, pay)
+            fin = " → wins with " + ", ".join(sorted({n for s in k.slots[-1:] for n in s})) if k else " → no payoff in deck"
+            L.append(f"* {' + '.join(cb.cards)}{' (+ commander)' if cb.needs_commander else ''} — "
+                     f"{', '.join(cb.produces[:2])}{fin}")
+
+    L.append("")
+    by_missing = defaultdict(list)
+    for cb in res["almost"]:
+        if len(cb.missing) == 1:
+            by_missing[cb.missing[0]].append(cb)
+    ranked = sorted(by_missing.items(), key=lambda kv: (-sum(c.wins for c in kv[1]), -max(c.popularity for c in kv[1])))
+    L.append(f"## One card away: {len(res['almost'])} combos. Best single additions:")
+    for card, cbs in ranked[:limit]:
+        best = max(cbs, key=lambda c: c.popularity)
+        c = db.get(card)
+        gc = " [Game Changer]" if c and c.game_changer else ""
+        L.append(f"+ {card}{gc}: completes {len(cbs)} combo(s), {sum(x.wins for x in cbs)} winning — e.g. "
+                 f"{' + '.join(best.cards)}  [{best.url}]")
+
+    ec = edhrec_combos(deck)
+    if ec:
+        L.append("")
+        L.append("## Most-played combos for this commander on EDHREC")
+        for c in ec[:limit]:
+            state = "✓ in deck" if not c["missing"] else "missing " + ", ".join(c["missing"])
+            L.append(f"* {' + '.join(c['cards'])} — {state}  [{c['href']}]")
+
+    if profile_pieces is not None:
+        L.append("")
+        L.append("Lines from your profile are counted separately by the simulator; add the ones above "
+                 "with `goldfish sim --auto-wincons` or as [[win]] entries.")
+    return "\n".join(L)
+
+
+def kits_to_toml(kits: list[Kit]) -> str:
+    out = []
+    for k in kits:
+        slots = ", ".join("{ " + ", ".join(f'"{n}" = {c}' for n, c in s.items()) + " }" for s in k.slots)
+        out.append("[[kit]]")
+        out.append(f'name = "{k.name}"')
+        out.append(f"commander = {str(k.commander).lower()}")
+        if k.extra:
+            out.append(f"extra = {k.extra}")
+        out.append(f"slots = [{slots}]")
+        if k.setup:
+            out.append("setup = [" + ", ".join(f'"{n}"' for n in sorted(k.setup)) + "]")
+        out.append("")
+    return "\n".join(out)

@@ -1,0 +1,309 @@
+# Profile for Uugguu, the Omniplasm (Sultai combo).
+#
+# A profile tells the simulator which cards make mana, which tutors exist and what they can find,
+# and which win lines ("kits") to look for. Cards that aren't in your deck are simply ignored,
+# so you can leave lines for cards you're only considering (e.g. Artificial Evolution).
+
+name = "Uugguu, the Omniplasm"
+commander = "Uugguu, the Omniplasm"
+max_turn = 5
+
+[mulligan]
+# Keep a 7 with min..max lands plus at least one of these (Leyline counts double).
+keep_if_any = [
+  "Leyline of Transformation", "Arcane Adaptation", "Maskwood Nexus", "Unnatural Selection",
+  "Artificial Evolution", "Imperial Seal", "Vampiric Tutor", "Grim Tutor", "Diabolic Intent",
+  "Summoner's Pact", "Spellseeker", "Formidable Speaker", "Entomb", "Buried Alive", "Mystical Tutor",
+]
+min_lands = 2
+max_lands = 4
+
+# --- mana ---------------------------------------------------------------------------------
+# colors: "*" = any colour in the commander's identity, "C" = colourless, or a list like "UB".
+[mana.rocks]            # permanents: cost to cast, extra mana per turn from the next turn on
+"Sol Ring"             = { cost = 1, gain = 2, colors = "C" }
+"Arcane Signet"        = { cost = 2, gain = 1, colors = "*" }
+"Talisman of Dominance" = { cost = 2, gain = 1, colors = "UB" }
+"Birds of Paradise"    = { cost = 1, gain = 1, colors = "*" }
+"Delighted Halfling"   = { cost = 1, gain = 1, colors = "*" }
+"Elves of Deep Shadow" = { cost = 1, gain = 1, colors = "B" }
+
+[mana.oneshot]          # used up on the combo turn; gain = net extra mana
+"Dark Ritual"          = { gain = 2, colors = "BBB", needs = "B" }
+"Cabal Ritual"         = { gain = 1, colors = "BBB", needs = "B" }
+"Lotus Petal"          = { gain = 1, colors = "*" }
+"Elvish Spirit Guide"  = { gain = 1, colors = "G" }
+"Lion's Eye Diamond"   = { gain = 3, colors = "*", empties_hand = true }
+
+[mana.commander_mox]    # only makes mana once the commander is out
+"Mox Amber" = 1
+
+[mana.land_mox]         # costs a land card from hand
+"Mox Diamond" = 1
+
+# --- card draw: cost on an earlier turn, extra cards seen -----------------------------------
+[draw]
+"Ponder"          = { cost = 1, cards = 2 }
+"Preordain"       = { cost = 1, cards = 2 }
+"Brainstorm"      = { cost = 1, cards = 2 }
+"Night's Whisper" = { cost = 2, cards = 2 }
+"Mulldrifter"     = { cost = 3, cards = 2 }
+
+# --- tutors ---------------------------------------------------------------------------------
+# finds: "any", or clauses joined by "|", each made of terms that must all match:
+#   card types, colour words, multicolored, legendary, nonland, mv<=N / mv=N / mv>=N
+# timing: now | next_turn (sorcery to top) | instant_top (instant to top: same turn from turn 2)
+[[tutor]]
+name = "Imperial Seal"
+cost = 1
+finds = "any"
+timing = "next_turn"
+
+[[tutor]]
+name = "Vampiric Tutor"
+cost = 1
+finds = "any"
+timing = "instant_top"
+
+[[tutor]]
+name = "Mystical Tutor"
+cost = 1
+finds = "instant | sorcery"
+timing = "instant_top"
+
+[[tutor]]
+name = "Grim Tutor"
+cost = 3
+finds = "any"
+
+[[tutor]]
+name = "Demonic Tutor"
+cost = 2
+finds = "any"
+
+[[tutor]]
+name = "Diabolic Intent"
+cost = 2
+finds = "any"
+
+[[tutor]]
+name = "Summoner's Pact"
+cost = 0
+finds = "green creature"
+
+[[tutor]]
+name = "Worldly Tutor"
+cost = 1
+finds = "creature"
+timing = "instant_top"
+
+[[tutor]]
+name = "Spellseeker"
+cost = 3
+finds = "instant mv<=2 | sorcery mv<=2"
+
+[[tutor]]
+name = "Formidable Speaker"
+cost = 3
+finds = "creature"
+
+[[tutor]]
+name = "Tolaria West"
+cost = 3
+finds = "mv=0"
+
+[[tutor]]
+name = "Trophy Mage"
+cost = 3
+finds = "artifact mv=3"
+
+# --- Ooze enablers --------------------------------------------------------------------------
+[enablers]
+free_in_opening_hand = ["Leyline of Transformation"]
+
+[enablers.cast]          # setup cost when cast or tutored
+"Artificial Evolution"      = 1
+"Arcane Adaptation"         = 3
+"Unnatural Selection"       = 4   # 2 to cast + about 2 activations
+"Leyline of Transformation" = 4
+"Maskwood Nexus"            = 4
+"Conspiracy"                = 5
+"Xenograft"                 = 5
+
+# --- reusable slot groups (use "@NAME" in a kit) -------------------------------------------
+[groups]
+FIN       = { "Tendrils of Agony" = 0, "Blood Artist" = 2, "Zulaport Cutthroat" = 2 }
+DRAIN     = { "Blood Artist" = 2, "Zulaport Cutthroat" = 2 }
+KILL      = { "Viscera Seer" = 1, "Carrion Feeder" = 1, "Starfleet HQ, Under Assault" = 0, "Culling the Weak" = 1, "Sacrifice" = 1, "Saw in Half" = 3 }
+OUTLET    = { "Viscera Seer" = 1, "Carrion Feeder" = 1 }
+CLONE     = { "Phantasmal Image" = 2, "Flesh Duplicate" = 2, "Phyrexian Metamorph" = 3 }
+CLONE_ANY = { "Phantasmal Image" = 2, "Flesh Duplicate" = 2, "Phyrexian Metamorph" = 3, "Omni-Changeling" = 5, "Glasspool Mimic" = 3 }
+ENTOMB    = { "Entomb" = 1, "Unmarked Grave" = 2, "Buried Alive" = 3 }
+REANIMATE = { "Reanimate" = 1, "Exhume" = 2, "Necromancy" = 3, "Victimize" = 3, "Dread Return" = 4 }
+OMNI      = { "Omni-Changeling" = 3 }   # ~3 after convoke
+
+# --- win lines ------------------------------------------------------------------------------
+# slots: each slot is filled by one card (from hand or tutored); the number is its cost on the
+#        combo turn. setup: pieces that can instead be cast on earlier turns.
+# commander = needs Uugguu out; enabler = needs an Ooze enabler.
+[[kit]]
+name = "Scholar + Lion's Eye Diamond"
+commander = false
+slots = [{ "Scholar of the Ages" = 0 }, { "Shallow Grave" = 0 }, { "Culling the Weak" = 0 }, { "Lion's Eye Diamond" = 0 }, "@FIN"]
+
+[[kit]]
+name = "Scholar + Entomb"
+commander = false
+extra = 1
+slots = [{ "Scholar of the Ages" = 0, "Entomb" = 1, "Buried Alive" = 3 }, { "Shallow Grave" = 2 }, { "Culling the Weak" = 1 }, "@FIN"]
+
+[[kit]]
+name = "Spellseeker + Lion's Eye Diamond"
+enabler = true
+extra = 1
+slots = [{ "Spellseeker" = 3 }, { "Lion's Eye Diamond" = 0 }]
+
+[[kit]]
+name = "Spellseeker hard-cast"
+enabler = true
+extra = 2
+slots = [{ "Spellseeker" = 3 }]
+
+[[kit]]
+name = "Rune-Scarred Demon + LED + Exhume"
+enabler = true
+extra = 1
+slots = [{ "Rune-Scarred Demon" = 0 }, { "Lion's Eye Diamond" = 0 }, { "Exhume" = 0 }]
+
+[[kit]]
+name = "Rune-Scarred Demon reanimated"
+enabler = true
+extra = 2
+slots = ["@ENTOMB", "@REANIMATE"]
+
+[[kit]]
+name = "Rune-Scarred Demon hard-cast"
+enabler = true
+extra = 1
+slots = [{ "Rune-Scarred Demon" = 6 }]
+
+[[kit]]
+name = "Sidisi + LED + Exhume"
+enabler = true
+extra = 2
+slots = [{ "Sidisi, Undead Vizier" = 0 }, { "Lion's Eye Diamond" = 0 }, { "Exhume" = 0 }]
+
+[[kit]]
+name = "Sidisi hard-cast"
+enabler = true
+extra = 2
+slots = [{ "Sidisi, Undead Vizier" = 5 }]
+
+[[kit]]
+name = "Hulk + Necromancy + LED"
+enabler = true
+slots = [{ "Necromancy" = 0 }, { "Lion's Eye Diamond" = 0 }, { "Protean Hulk" = 0, "Entomb" = 1, "Unmarked Grave" = 2, "Buried Alive" = 3 }]
+
+[[kit]]
+name = "Hulk + Exhume + LED"
+enabler = true
+slots = [{ "Exhume" = 0 }, { "Lion's Eye Diamond" = 0 }, { "Protean Hulk" = 0 }, { "Viscera Seer" = 1, "Carrion Feeder" = 1, "Starfleet HQ, Under Assault" = 0 }]
+
+[[kit]]
+name = "Hulk reanimated + kill"
+enabler = true
+slots = ["@ENTOMB", "@REANIMATE", "@KILL"]
+
+[[kit]]
+name = "Hulk hard-cast + kill"
+enabler = true
+slots = [{ "Protean Hulk" = 7 }, "@KILL"]
+
+[[kit]]
+name = "Biovisionary + Saw in Half"
+enabler = true
+slots = [{ "Biovisionary" = 3 }, { "Saw in Half" = 3 }]
+
+[[kit]]
+name = "Biovisionary + clone of Uugguu + kill"
+enabler = true
+slots = [{ "Biovisionary" = 3 }, { "Phantasmal Image" = 2, "Flesh Duplicate" = 2, "Phyrexian Metamorph" = 3, "Omni-Changeling" = 3 }, "@KILL"]
+setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Biovisionary"]
+
+[[kit]]
+name = "Blood Pet + clone + Gray Merchant"
+enabler = true
+slots = [{ "Blood Pet" = 1 }, "@CLONE", { "Gray Merchant of Asphodel" = 4 }, "@KILL"]
+
+[[kit]]
+name = "Fallaji Wayfarer loop"
+extra = 1
+slots = [{ "Fallaji Wayfarer" = 3 }, "@CLONE_ANY", "@OUTLET", "@FIN"]
+setup = ["Fallaji Wayfarer", "Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
+
+# Omni-Changeling copies keep changeling, so they're Oozes without an enabler.
+[[kit]]
+name = "Omni + Rune-Scarred Demon"
+slots = [{ "Rune-Scarred Demon" = 6 }, "@OMNI", "@KILL"]
+setup = ["Rune-Scarred Demon", "Viscera Seer", "Carrion Feeder"]
+
+[[kit]]
+name = "Omni + reanimated Demon/Hulk"
+slots = ["@ENTOMB", "@REANIMATE", "@OMNI", "@KILL"]
+setup = ["Viscera Seer", "Carrion Feeder"]
+
+[[kit]]
+name = "Omni + Hulk"
+slots = [{ "Protean Hulk" = 7 }, "@OMNI", "@KILL"]
+setup = ["Protean Hulk", "Viscera Seer", "Carrion Feeder"]
+
+[[kit]]
+name = "Omni + Biovisionary + Saw in Half"
+slots = [{ "Biovisionary" = 3 }, "@OMNI", { "Saw in Half" = 3 }]
+setup = ["Biovisionary"]
+
+[[kit]]
+name = "Omni + Sidisi"
+slots = [{ "Sidisi, Undead Vizier" = 5 }, "@OMNI"]
+setup = ["Sidisi, Undead Vizier"]
+
+[[kit]]
+name = "Omni + Spellseeker"
+extra = 2
+slots = [{ "Spellseeker" = 3 }, "@OMNI"]
+setup = ["Spellseeker"]
+
+# Infinite commander loops: a clone of Uugguu dies once to make Uugguu tokens, then recast.
+[[kit]]
+name = "Phyrexian Altar loop"
+extra = 3
+slots = ["@CLONE_ANY", { "Phyrexian Altar" = 3 }, { "Zulaport Cutthroat" = 2, "Blood Artist" = 2, "Tendrils of Agony" = 0, "Gray Merchant of Asphodel" = 0 }]
+setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Phyrexian Altar", "Zulaport Cutthroat", "Blood Artist"]
+
+[[kit]]
+name = "Food Chain loop"
+slots = ["@CLONE_ANY", { "Food Chain" = 3 }, { "Viscera Seer" = 1, "Carrion Feeder" = 1, "Phyrexian Altar" = 3 }, { "Zulaport Cutthroat" = 2, "Blood Artist" = 2, "Gray Merchant of Asphodel" = 0, "Tendrils of Agony" = 4 }]
+setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Food Chain", "Viscera Seer", "Carrion Feeder", "Phyrexian Altar", "Zulaport Cutthroat", "Blood Artist"]
+
+[[kit]]
+name = "Pitiless Plunderer loop"
+extra = 3
+slots = ["@CLONE_ANY", { "Pitiless Plunderer" = 4 }, "@OUTLET", "@FIN"]
+setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Pitiless Plunderer", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
+
+[[kit]]
+name = "Earthcraft loop"
+slots = ["@CLONE_ANY", { "Earthcraft" = 2 }, "@OUTLET", "@FIN"]
+setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Glasspool Mimic", "Earthcraft", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
+
+# Two-card loops that don't need a clone or an enabler.
+[[kit]]
+name = "Food Chain + Eternal Scourge/Misthollow Griffin"
+slots = [{ "Food Chain" = 3 }, { "Eternal Scourge" = 3, "Misthollow Griffin" = 4 }, "@OUTLET", "@DRAIN"]
+setup = ["Food Chain", "Viscera Seer", "Carrion Feeder", "Blood Artist", "Zulaport Cutthroat"]
+
+[[kit]]
+name = "Gravecrawler + Phyrexian Altar"
+commander = false
+slots = [{ "Gravecrawler" = 1 }, { "Phyrexian Altar" = 3 }, { "Carrion Feeder" = 1, "Gray Merchant of Asphodel" = 5 }, "@DRAIN"]
+setup = ["Gravecrawler", "Phyrexian Altar", "Carrion Feeder", "Gray Merchant of Asphodel", "Blood Artist", "Zulaport Cutthroat"]

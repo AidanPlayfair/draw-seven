@@ -1,0 +1,314 @@
+"""Deck shape analysis and card suggestions, using EDHREC averages and Scryfall card data.
+
+Compares your deck's card types and mana curve with the EDHREC average for your commander (or one
+of its themes, e.g. "clones" or "reanimator"), says which types / mana values you're over or under
+on, and suggests specific cards to add and cut.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from collections import Counter
+from dataclasses import dataclass
+
+from .cards import CACHE_DIR, Card, CardDB
+from .decklist import Deck
+from .net import FetchError, fetch_json
+
+TYPES = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Land"]
+EDH_TYPE_KEYS = {"Creature": "creature", "Instant": "instant", "Sorcery": "sorcery", "Artifact": "artifact",
+                 "Enchantment": "enchantment", "Planeswalker": "planeswalker", "Battle": "battle", "Land": "land"}
+MV_BUCKETS = ["0", "1", "2", "3", "4", "5", "6", "7+"]
+
+
+def mv_bucket(mv: float) -> str:
+    return "7+" if mv >= 7 else str(int(mv))
+
+
+def edhrec_slug(name: str) -> str:
+    s = name.split(" // ")[0].lower()
+    s = re.sub(r"[',\.]", "", s)
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+    return s
+
+
+BRACKETS = ["exhibition", "core", "upgraded", "optimized", "cedh"]
+
+
+def fetch_edhrec(commanders: list[str], theme: str | None = None, cache_hours: int = 24,
+                 bracket: str | None = None) -> dict:
+    slug = "-".join(edhrec_slug(c) for c in sorted(commanders)) if len(commanders) > 1 else edhrec_slug(commanders[0])
+    path = f"commanders/{slug}" + (f"/{theme}" if theme else "") + (f"/{bracket}" if bracket else "")
+    cache = os.path.join(CACHE_DIR, "edhrec", path.replace("/", "__") + ".json")
+    if os.path.exists(cache) and time.time() - os.path.getmtime(cache) < cache_hours * 3600:
+        with open(cache) as f:
+            return json.load(f)
+    data = fetch_json(f"https://json.edhrec.com/pages/{path}.json")
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    with open(cache, "w") as f:
+        json.dump(data, f)
+    return data
+
+
+@dataclass
+class Shape:
+    types: Counter
+    curve: Counter          # nonland cards by mana value bucket
+    lands: int
+    nonland: int
+    roles: Counter
+    game_changers: list[str]
+
+
+def role_tags(c: Card) -> set[str]:
+    o = c.oracle.lower()
+    tags = set()
+    if not c.is_land and c.produced and ("add {" in o or "add one mana" in o or "mana of any" in o):
+        tags.add("ramp")
+    if not c.is_land and re.search(r"search your library for (a|an|up to)", o) and "land card" not in o:
+        tags.add("tutor")
+    if re.search(r"\bdraw (a|two|three|x|\w+) cards?\b", o) or "draw a card" in o:
+        tags.add("draw")
+    if "counter target" in o:
+        tags.add("counterspell")
+    if re.search(r"(destroy|exile) target (creature|artifact|enchantment|permanent|nonland)", o):
+        tags.add("removal")
+    if re.search(r"return target creature card from (your|a) graveyard to the battlefield", o) or \
+       "return target creature card from a graveyard" in o:
+        tags.add("reanimation")
+    if "sacrifice a creature" in o and ":" in o:
+        tags.add("sac outlet")
+    return tags
+
+
+def shape(deck: Deck, db: CardDB) -> Shape:
+    types, curve, roles = Counter(), Counter(), Counter()
+    lands = nonland = 0
+    gcs = []
+    for name, q in deck.main.items():
+        c = db.get(name)
+        if c is None:
+            continue
+        types[c.main_type] += q
+        if c.is_land:
+            lands += q
+        else:
+            nonland += q
+            curve[mv_bucket(c.mv)] += q
+        for r in role_tags(c):
+            roles[r] += q
+        if c.game_changer:
+            gcs.append(c.name)
+    for name in deck.commanders:
+        c = db.get(name)
+        if c and c.game_changer:
+            gcs.append(c.name)
+    return Shape(types, curve, lands, nonland, roles, gcs)
+
+
+def edhrec_targets(edh: dict, nonland_in_deck: int) -> tuple[dict, dict]:
+    t = {k: float(edh.get(v, 0) or 0) for k, v in EDH_TYPE_KEYS.items()}
+    raw_curve = (edh.get("panels") or {}).get("mana_curve") or {}
+    total = sum(raw_curve.values()) or 1
+    curve = Counter()
+    for k, v in raw_curve.items():
+        curve[mv_bucket(float(k))] += v
+    scale = nonland_in_deck / total
+    return t, {k: curve.get(k, 0) * scale for k in MV_BUCKETS}
+
+
+def edhrec_cards(edh: dict) -> dict[str, dict]:
+    """name -> {inclusion, synergy, list} from every EDHREC cardlist on the page."""
+    out = {}
+    for cl in (edh.get("container", {}).get("json_dict", {}).get("cardlists") or []):
+        for cv in cl.get("cardviews", []):
+            name = cv.get("name")
+            if not name:
+                continue
+            pot = cv.get("potential_decks") or 0
+            inc = (cv.get("num_decks") or cv.get("inclusion") or 0) / pot if pot else 0
+            prev = out.get(name)
+            if not prev or inc > prev["inclusion"]:
+                out[name] = {"inclusion": inc, "synergy": cv.get("synergy") or 0, "list": cl.get("header", "")}
+    return out
+
+
+@dataclass
+class Suggestion:
+    name: str
+    why: str
+    card: Card | None = None
+    score: float = 0.0
+
+
+def pick_bracket(sh: "Shape") -> str | None:
+    """Rough guess at which EDHREC bracket to compare against."""
+    gc = len(sh.game_changers)
+    if gc >= 4 and sh.lands <= 31:
+        return "cedh"
+    if gc >= 4:
+        return "optimized"
+    return None
+
+
+def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
+            protect: set[str] | None = None, scryfall_fill: bool = True, max_mv: int | None = None,
+            bracket: str | None = "auto") -> dict:
+    if not deck.commanders:
+        raise ValueError("No commander found in the deck. Add a 'Commander' section or pass --commander.")
+    db.ensure(deck.all_names())
+    cmdr = [db.get(c) for c in deck.commanders]
+    identity = "".join(sorted(set("".join(c.color_identity for c in cmdr if c)), key="WUBRG".index)) or "C"
+    sh = shape(deck, db)
+    if bracket == "auto":
+        bracket = pick_bracket(sh)
+    if bracket in ("all", "none", ""):
+        bracket = None
+    try:
+        edh = fetch_edhrec(deck.commanders, theme, bracket=bracket)
+    except Exception:
+        if not (theme and bracket):
+            raise
+        edh = fetch_edhrec(deck.commanders, theme)       # theme+bracket page may not exist
+        bracket = None
+    t_types, t_curve = edhrec_targets(edh, sh.nonland)
+
+    type_delta = {k: sh.types.get(k, 0) - t_types.get(k, 0) for k in TYPES if t_types.get(k, 0) or sh.types.get(k, 0)}
+    curve_delta = {k: sh.curve.get(k, 0) - t_curve.get(k, 0) for k in MV_BUCKETS}
+
+    # what to add: under-represented (type, mv) buckets
+    need_types = {k for k, d in type_delta.items() if d <= -1.5 and k != "Land"}
+    need_mv = {k for k, d in curve_delta.items() if d <= -1.5}
+    over_types = {k for k, d in type_delta.items() if d >= 1.5 and k != "Land"}
+    over_mv = {k for k, d in curve_delta.items() if d >= 1.5}
+
+    pool = edhrec_cards(edh)
+    db.ensure(pool.keys())
+    in_deck = {n.lower() for n in deck.all_names()}
+    adds: list[Suggestion] = []
+    for name, info in pool.items():
+        c = db.get(name)
+        if c is None or name.lower() in in_deck or c.is_land:
+            continue
+        if max_mv is not None and c.mv > max_mv:
+            continue
+        if not set(c.color_identity) <= set(identity):
+            continue
+        fit_t = c.main_type in need_types
+        fit_m = mv_bucket(c.mv) in need_mv
+        score = info["inclusion"] + 0.75 * max(info["synergy"], 0) + 0.15 * fit_t + 0.15 * fit_m
+        why = f"{info['inclusion']:.0%} of {deck.commanders[0]} decks, synergy {info['synergy']:+.0%}"
+        if fit_t or fit_m:
+            why += " — fills " + " / ".join(x for x in (c.main_type if fit_t else "", f"MV {mv_bucket(c.mv)}" if fit_m else "") if x)
+        adds.append(Suggestion(name, why, c, score))
+    adds.sort(key=lambda s: -s.score)
+
+    # Scryfall fill for buckets EDHREC doesn't cover well
+    fill: list[Suggestion] = []
+    if scryfall_fill:
+        for t in sorted(need_types):
+            for mvb in sorted(need_mv) or [None]:
+                mv_q = "" if mvb is None else (" mv>=7" if mvb == "7+" else f" mv={mvb}")
+                q = f"id<={identity} t:{t.lower()}{mv_q} f:commander -t:land"
+                for c in db.search(q, limit=6):
+                    if c.name.lower() in in_deck or any(s.name == c.name for s in adds[:count] + fill):
+                        continue
+                    fill.append(Suggestion(c.name, f"Scryfall: popular {t.lower()}" + (f" at MV {mvb}" if mvb else ""), c,
+                                           1.0 / (1 + (c.edhrec_rank or 99999) / 1000)))
+                    if len(fill) >= count:
+                        break
+
+    # what to cut: over-represented buckets, lowest EDHREC inclusion, protecting combo pieces
+    protect = {p.lower() for p in (protect or set())}
+    cuts: list[Suggestion] = []
+    for name, q in deck.main.items():
+        c = db.get(name)
+        if c is None or c.is_land or name.lower() in protect:
+            continue
+        info = pool.get(name)
+        known = info is not None
+        info = info or {"inclusion": 0.25, "synergy": 0.0}
+        over = (c.main_type in over_types) + (mv_bucket(c.mv) in over_mv)
+        roles = role_tags(c)
+        interaction = bool(roles & {"counterspell", "removal"})
+        score = over * 0.3 + (1 - info["inclusion"]) + 0.03 * c.mv - max(info["synergy"], 0) - 0.4 * interaction
+        why = f"in {info['inclusion']:.0%} of decks" if known else "not in EDHREC's lists for this commander"
+        if interaction:
+            why += " (interaction: the goldfish sim can't value it)"
+        if over:
+            why += " — in an over-full " + " / ".join(x for x in (c.main_type if c.main_type in over_types else "",
+                                                               f"MV {mv_bucket(c.mv)}" if mv_bucket(c.mv) in over_mv else "") if x)
+        cuts.append(Suggestion(name, why, c, score))
+    cuts.sort(key=lambda s: -s.score)
+
+    themes = [(t.get("value"), t.get("slug"), t.get("count")) for t in (edh.get("panels") or {}).get("taglinks", [])]
+    return {
+        "commander": deck.commanders, "identity": identity, "theme": theme, "bracket": bracket, "shape": sh,
+        "target_types": t_types, "target_curve": t_curve, "type_delta": type_delta, "curve_delta": curve_delta,
+        "need_types": need_types, "need_mv": need_mv, "over_types": over_types, "over_mv": over_mv,
+        "adds": adds[:count], "fill": fill[:count], "cuts": cuts[:count], "themes": themes,
+        "deck_size": deck.size,
+    }
+
+
+def format_report(r: dict) -> str:
+    sh: Shape = r["shape"]
+    L = []
+    L.append(f"# {' + '.join(r['commander'])}  ({r['identity']})" + (f" — theme: {r['theme']}" if r["theme"] else ""))
+    L.append("Compared with: EDHREC " + (f"{r['bracket']} bracket" if r["bracket"] else "average of all decks")
+             + " (change with --bracket)")
+    L.append(f"Deck size: {r['deck_size']} (lands {sh.lands}, nonland {sh.nonland})")
+    if sh.game_changers:
+        L.append(f"Game Changers ({len(sh.game_changers)}): " + ", ".join(sorted(sh.game_changers)))
+    L.append("")
+    L.append("## Card types vs EDHREC average")
+    L.append(f"{'type':<13}{'you':>5}{'avg':>7}{'diff':>7}")
+    for k in TYPES:
+        if k in r["type_delta"]:
+            L.append(f"{k:<13}{sh.types.get(k, 0):>5}{r['target_types'][k]:>7.1f}{r['type_delta'][k]:>+7.1f}")
+    L.append("")
+    L.append("## Mana curve (nonland) vs EDHREC average, scaled to your nonland count")
+    L.append(f"{'MV':<5}{'you':>5}{'avg':>7}{'diff':>7}")
+    for k in MV_BUCKETS:
+        if sh.curve.get(k, 0) or r["target_curve"].get(k, 0) >= 0.5:
+            L.append(f"{k:<5}{sh.curve.get(k, 0):>5}{r['target_curve'][k]:>7.1f}{r['curve_delta'][k]:>+7.1f}")
+    L.append("")
+    L.append("## Roles (rough, from rules text)")
+    L.append(", ".join(f"{k} {v}" for k, v in sorted(sh.roles.items(), key=lambda x: -x[1])))
+    L.append("")
+    adds = []
+    if r["need_types"]:
+        adds.append("types: " + ", ".join(sorted(r["need_types"])))
+    if r["need_mv"]:
+        adds.append("mana values: " + ", ".join(sorted(r["need_mv"])))
+    cuts = []
+    if r["over_types"]:
+        cuts.append("types: " + ", ".join(sorted(r["over_types"])))
+    if r["over_mv"]:
+        cuts.append("mana values: " + ", ".join(sorted(r["over_mv"])))
+    L.append("## Shape")
+    L.append("Under on → " + ("; ".join(adds) if adds else "nothing notable"))
+    L.append("Over on  → " + ("; ".join(cuts) if cuts else "nothing notable"))
+    L.append("")
+    L.append("## Suggested adds (EDHREC)")
+    for s in r["adds"]:
+        gc = " [Game Changer]" if s.card and s.card.game_changer else ""
+        L.append(f"+ {s.name} — {s.card.main_type if s.card else '?'}, MV {int(s.card.mv) if s.card else '?'}{gc}: {s.why}")
+    if r["fill"]:
+        L.append("")
+        L.append("## More options for the gaps (Scryfall, sorted by EDHREC popularity)")
+        for s in r["fill"]:
+            gc = " [Game Changer]" if s.card and s.card.game_changer else ""
+            L.append(f"+ {s.name} — {s.card.main_type}, MV {int(s.card.mv)}{gc}: {s.why}")
+    L.append("")
+    L.append("## Suggested cuts (combo pieces from your profile are protected)")
+    for s in r["cuts"]:
+        L.append(f"- {s.name} — {s.card.main_type if s.card else '?'}, MV {int(s.card.mv) if s.card else '?'}: {s.why}")
+    if r["themes"]:
+        L.append("")
+        L.append("## EDHREC themes for this commander (use --theme SLUG)")
+        L.append(", ".join(f"{v} [{slug}] ({n})" for v, slug, n in r["themes"][:15]))
+    return "\n".join(L)

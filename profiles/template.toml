@@ -1,0 +1,52 @@
+# Starter profile. Copy this file, rename it, and fill in your own deck.
+# Every card here is optional: anything not in your deck is ignored.
+
+name = "My deck"
+# commander = "Your Commander"   # defaults to the commander in the decklist
+max_turn = 5
+
+[mulligan]
+keep_if_any = ["Demonic Tutor", "Vampiric Tutor"]   # keep 7s that have one of these
+min_lands = 2
+max_lands = 4
+
+[mana.rocks]
+"Sol Ring"      = { cost = 1, gain = 2, colors = "C" }
+"Arcane Signet" = { cost = 2, gain = 1, colors = "*" }
+
+[mana.oneshot]
+"Dark Ritual" = { gain = 2, colors = "BBB", needs = "B" }
+"Lotus Petal" = { gain = 1, colors = "*" }
+
+[draw]
+"Ponder" = { cost = 1, cards = 2 }
+
+[[tutor]]
+name = "Demonic Tutor"
+cost = 2
+finds = "any"
+
+[[tutor]]
+name = "Vampiric Tutor"
+cost = 1
+finds = "any"
+timing = "instant_top"
+
+[groups]
+OUTLET = { "Viscera Seer" = 1, "Carrion Feeder" = 1 }
+
+# A win line. Each slot is one card (or one of several alternatives); the number is what it costs
+# on the combo turn. Pieces listed in `setup` can be cast on earlier turns instead.
+[[kit]]
+name = "Gravecrawler + Phyrexian Altar"
+commander = false
+slots = [{ "Gravecrawler" = 1 }, { "Phyrexian Altar" = 3 }, { "Blood Artist" = 2, "Zulaport Cutthroat" = 2 }]
+setup = ["Gravecrawler", "Phyrexian Altar", "Blood Artist", "Zulaport Cutthroat"]
+
+# The simplest way to add your own line: a winning board state. Costs come from Scryfall,
+# permanents count as setup, "A|B" means either card. Put your commander's name in to require it.
+[[win]]
+name = "Altar + Gravecrawler + drain"
+cards = ["Gravecrawler", "Phyrexian Altar", "Blood Artist|Zulaport Cutthroat"]
+# commander = true      # needs the commander out even if it isn't listed
+# mana = 2              # extra mana needed on the combo turn

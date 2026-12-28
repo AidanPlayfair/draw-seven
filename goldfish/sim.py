@@ -1,0 +1,451 @@
+"""Goldfish simulator: how often does a deck have a win set up by each turn, with nobody interacting?
+
+Model (deliberately simple, see README "What the model does and doesn't do"):
+  * Multiplayer Commander: you draw on turn 1. Free mulligan to 7, then London mulligans to 6 and 5.
+  * One land per turn. Mana rocks/dorks from the profile are cast as early as possible and tap
+    from the next turn. One-shot mana (rituals, Lotus Petal, LED) is spent on the combo turn.
+  * Colours are checked for casting the commander (lands, fetches, dorks, rituals, moxen).
+  * A "kit" is one win line: a list of slots, each filled by a card in hand or found with a tutor
+    (tutors can chain two deep). Setup pieces can be paid for on earlier turns; everything else
+    must be paid for on the combo turn.
+  * Cantrips from the profile spend early mana to see extra cards.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+import random
+from collections import Counter
+from dataclasses import dataclass, field
+from multiprocessing import get_context
+
+from .cards import Card, CardDB, WUBRG
+from .profile import Kit, Profile
+
+EMPTY = "(empty slot)"
+
+
+@dataclass
+class Result:
+    games: int
+    first_win: Counter = field(default_factory=Counter)        # turn -> games first winning then
+    by_kit: Counter = field(default_factory=Counter)
+    max_turn: int = 5
+
+    def cumulative(self) -> list[float]:
+        out, c = [], 0
+        for t in range(1, self.max_turn + 1):
+            c += self.first_win[t]
+            out.append(c / self.games if self.games else 0.0)
+        return out
+
+    def merge(self, other: "Result"):
+        self.games += other.games
+        self.first_win.update(other.first_win)
+        self.by_kit.update(other.by_kit)
+
+
+def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 0.0)
+    d = 1 + z * z / n
+    c = p + z * z / (2 * n)
+    r = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return ((c - r) / d, (c + r) / d)
+
+
+class Simulator:
+    def __init__(self, cards: list[str], commander: Card, db: CardDB, profile: Profile, mulligans: int = 3):
+        self.db = db
+        self.p = profile
+        self.commander = commander
+        self.identity = commander.color_identity or "WUBRG"
+        self.mulligans = mulligans
+        self.cards = list(cards) + [EMPTY] * max(0, 99 - len(cards))
+        self._prep()
+
+    # ------------------------------------------------------------------ setup
+    def _prep(self):
+        names = set(self.cards)
+        self.deck_set = names - {EMPTY}
+        self.card: dict[str, Card | None] = {n: self.db.get(n) for n in names}
+        self.is_land = {n: bool(c and c.is_land) for n, c in self.card.items()}
+        self.land_colors: dict[str, str] = {}
+        self.global_lands: dict[str, str] = {}
+        for n, c in self.card.items():
+            if not self.is_land[n]:
+                continue
+            o = c.oracle.lower()
+            if c.is_fetch or "any color" in o or "any one color" in o:
+                cols = self.identity
+            else:
+                cols = "".join(x for x in (c.produced or "") if x in WUBRG and x in self.identity)
+            self.land_colors[n] = cols or "C"
+            for word, col in (("swamp", "B"), ("forest", "G"), ("island", "U"), ("plains", "W"), ("mountain", "R")):
+                if f"each land is a {word} in addition" in o and col in self.identity:
+                    self.global_lands[n] = col
+        self.pips = self.commander.pips
+        self.cmd_generic = self.commander.generic
+        self.cmd_mv = int(self.commander.mv)
+        self.tutor_by_name = {t.name: t for t in self.p.tutors}
+        # what each tutor can find, cached
+        self._finds: dict[tuple[str, str], bool] = {}
+        self.bottom_order = self._bottom_order()
+
+    def _bottom_order(self) -> list[str]:
+        order = list(self.p.bottom_first)
+        pieces = self.p.known_cards()
+        for n, c in self.card.items():
+            if n in pieces or c is None or n in order:
+                continue
+            o = c.oracle.lower()
+            if "counter target" in o or "destroy target" in o or "exile target" in o or "return target" in o:
+                order.append(n)
+        return order
+
+    def can_find(self, tutor: str, card: str) -> bool:
+        k = (tutor, card)
+        if k not in self._finds:
+            t = self.tutor_by_name[tutor]
+            self._finds[k] = t.matches(self.card.get(card) or self.db.get(card))
+        return self._finds[k]
+
+    # --------------------------------------------------------------- mulligan
+    def _keep_score(self, hand: list[str]) -> int:
+        s = 0
+        hs = set(hand)
+        if hs & self.p.keep_if_any:
+            s += 2
+        if hs & self.p.free_enablers:
+            s += 2
+        nl = sum(self.is_land.get(c, False) for c in hand)
+        if self.p.min_lands <= nl <= self.p.max_lands:
+            s += 1
+        elif nl < 1 or nl > self.p.max_lands + 1:
+            s -= 2
+        return s
+
+    def _bottom(self, hand: list[str], k: int) -> list[str]:
+        h = list(hand)
+        for _ in range(k):
+            nl = sum(self.is_land.get(c, False) for c in h)
+            pick = None
+            if nl > 3:
+                pick = next(c for c in h if self.is_land.get(c))
+            else:
+                pick = next((c for c in self.bottom_order + [EMPTY] if c in h), None) or h[-1]
+            h.remove(pick)
+        return h
+
+    def deal(self, rng: random.Random, index_order: list[int] | None = None, deck: list[str] | None = None):
+        """Returns (order, hand_size). order = kept hand followed by the library."""
+        deck = deck or self.cards
+        sizes = [7, 7, 6, 5][: self.mulligans + 1]
+        for i, size in enumerate(sizes):
+            if index_order is not None and i == 0:
+                order = [deck[j] for j in index_order]
+            else:
+                idx = list(range(len(deck)))
+                rng.shuffle(idx)
+                order = [deck[j] for j in idx]
+            hand = self._bottom(order[:7], 7 - size)
+            bottomed = list(order[:7])
+            for c in hand:
+                bottomed.remove(c)
+            lib = order[7:] + bottomed
+            last = i == len(sizes) - 1
+            need = 3 if size == 7 else 2
+            if last or self._keep_score(hand) >= need:
+                return hand + lib, size
+        raise AssertionError
+
+    # ------------------------------------------------------------------- mana
+    def mana_by_turn(self, hand: list[str], T: int) -> list[int]:
+        nl = sum(self.is_land.get(c, False) for c in hand)
+        active = 0
+        for mox, gain in self.p.land_mox.items():
+            if mox in hand and nl > T:
+                nl -= 1
+                active += int(gain)
+        pending = [(n, r) for n, r in self.p.rocks.items() if n in hand]
+        pending.sort(key=lambda x: x[1].get("cost", 1))
+        out = []
+        for t in range(1, T + 1):
+            m = min(t, nl) + active
+            newly = 0
+            if t < T:
+                for item in list(pending):
+                    cost = int(item[1].get("cost", 1))
+                    if cost <= m:
+                        m -= cost
+                        newly += int(item[1].get("gain", 1))
+                        pending.remove(item)
+            out.append(m)
+            active += newly
+        return out
+
+    def _pay_commander(self, src: list[str]) -> bool:
+        need = self.pips
+        if len(src) < len(need) + self.cmd_generic:
+            return False
+        if not need:
+            return True
+        for perm in itertools.permutations(range(len(src)), len(need)):
+            if all(need[i] in src[p] for i, p in enumerate(perm)):
+                return True
+        return False
+
+    def _commander_castable(self, hand: list[str], t: int, oneshots: bool) -> bool:
+        lands = [c for c in hand if self.is_land.get(c)]
+        lands.sort(key=lambda c: -len(self.land_colors.get(c, "")))
+        spare = 1 if any(m in hand for m in self.p.land_mox) and len(lands) > t else 0
+        plays = lands[: max(0, min(t, len(lands) - spare))]
+        g = "".join(col for n, col in self.global_lands.items() if n in plays)
+        src = [self.land_colors.get(c, "C") + g for c in plays]
+        prev_mana = min(t - 1, len(plays)) + (2 if ("Sol Ring" in hand and t >= 3) else 0)
+        for n, r in self.p.rocks.items():
+            if n in hand and t >= 2 and int(r.get("cost", 1)) <= prev_mana:
+                cols = r.get("colors", "*")
+                src.append(self.identity if cols == "*" else cols)
+        if spare:
+            src.append(self.identity)
+        if oneshots:
+            for n, o in self.p.oneshot.items():
+                if n not in hand or o.get("empties_hand"):
+                    continue
+                needs = o.get("needs")
+                cols = o.get("colors", "*")
+                if needs:  # ritual: spend one source of `needs`, get its colours
+                    for i, s in enumerate(src):
+                        if needs in s:
+                            trial = src[:i] + src[i + 1:] + list(cols)
+                            if self._pay_commander(trial):
+                                return True
+                    continue
+                src.append(self.identity if cols == "*" else cols)
+        return self._pay_commander(src)
+
+    def commander_turns(self, order: list[str], hsz: int, T: int) -> tuple[int | None, int | None]:
+        free = anyt = None
+        for t in range(1, T + 1):
+            h = order[: hsz + t]
+            if anyt is None and self._commander_castable(h, t, True):
+                anyt = t
+            if free is None and self._commander_castable(h, t, False):
+                free = t
+            if free:
+                break
+        return free, anyt
+
+    # ---------------------------------------------------------------- sources
+    def _sources(self, card: str, hs: set, T: int, depth: int, memo: dict):
+        key = (card, depth, T)
+        if key in memo:
+            return memo[key]
+        out = []
+        if card in hs:
+            out.append(((card,), ()))
+        if card not in self.deck_set:          # can't tutor what isn't in the deck
+            memo[key] = out
+            return out
+        for t in self.p.tutors:
+            if t.name == card or not self.can_find(t.name, card):
+                continue
+            if t.timing in ("next_turn", "instant_top") and T < 2:
+                continue
+            tc = (t.cost,) if t.cost > 0 else ()
+            if t.name in hs:
+                out.append(((t.name,), tc))
+            elif depth > 1:
+                sub_T = T - 1 if t.timing == "next_turn" else T
+                for used, sc in self._sources(t.name, hs, sub_T, depth - 1, memo):
+                    if t.name not in used:
+                        out.append((used, sc + tc))
+        memo[key] = out
+        return out
+
+    # ------------------------------------------------------------------ check
+    def check(self, order: list[str], hsz: int, T: int, spent: list[int] | None = None) -> str | None:
+        hand = order[: hsz + T]
+        hs = set(hand)
+        opening = set(order[:hsz])
+        pools = self.mana_by_turn(hand, T)
+        if spent:
+            pools = [max(0, a - b) for a, b in zip(pools, spent + [0] * len(pools))]
+        early, combo = pools[:-1], pools[-1]
+        cmd_free, cmd_any = self.commander_turns(order, hsz, T)
+        memo: dict = {}
+        oneshot_total = sum(int(o.get("gain", 1)) for n, o in self.p.oneshot.items() if n in hs)
+        mox_total = sum(int(g) for n, g in self.p.commander_mox.items() if n in hs)
+        upper = combo + oneshot_total + mox_total + sum(early)
+
+        for kit in self.p.kits:
+            if kit.commander and cmd_any is None:
+                continue
+            pen = 2 if (kit.commander and (cmd_free is None or cmd_free > T) and cmd_any < T) else 0
+            slot_opts = []
+            ok = True
+            for slot in kit.slots:
+                opts = {}
+                for card, cost in slot.items():
+                    for used, sc in self._sources(card, hs, T, 2, memo):
+                        if card in kit.setup and cost > 0:
+                            o = (used, 0, tuple(sorted(sc + (cost,))))
+                        else:
+                            o = (used, cost, tuple(sorted(sc)))
+                        opts[o] = True
+                if not opts:
+                    ok = False
+                    break
+                lst = sorted(opts, key=lambda o: (o[1] + sum(o[2]), len(o[0])))
+                slot_opts.append(lst[:14])
+            if not ok:
+                continue
+            enab = [((), ())]
+            if kit.enabler:
+                enab = [((), ())] if (opening & self.p.free_enablers) else []
+                for e, cost in self.p.enablers.items():
+                    for used, sc in self._sources(e, hs, T, 2, memo):
+                        enab.append((used, sc + (int(cost),)))
+                if not enab:
+                    continue
+            slot_opts.sort(key=len)
+            for e in enab:
+                if self._dfs(slot_opts, 0, set(e[0]), kit.extra + pen, list(e[1]), kit, hs, early, combo, upper):
+                    return kit.name
+        return None
+
+    def _dfs(self, slot_opts, i, used, cc, setup, kit, hs, early, combo, upper):
+        if cc > upper:
+            return False
+        if i == len(slot_opts):
+            return self._affordable(used, cc, setup, kit, hs, early, combo)
+        for u, c, sc in slot_opts[i]:
+            if used.intersection(u):
+                continue
+            if self._dfs(slot_opts, i + 1, used | set(u), cc + c, setup + list(sc), kit, hs, early, combo, upper):
+                return True
+        return False
+
+    def _affordable(self, used, cc, setup, kit, hs, early, combo) -> bool:
+        budget = combo
+        for n, o in self.p.oneshot.items():
+            if n in hs and (n not in used or o.get("empties_hand")):
+                budget += int(o.get("gain", 1))
+        if kit.commander:
+            for n, g in self.p.commander_mox.items():
+                if n in hs and n not in used:
+                    budget += int(g)
+            setup = setup + [self.cmd_mv]
+        pools = list(early)
+        spill = 0
+        for it in sorted(setup, reverse=True):
+            for j in range(len(pools)):
+                if pools[j] >= it:
+                    pools[j] -= it
+                    break
+            else:
+                spill += it
+        return cc + spill <= budget
+
+    # ---------------------------------------------------------------- drawing
+    def check_with_draw(self, order, hsz, T) -> str | None:
+        if T < 2 or not self.p.draw:
+            return self.check(order, hsz, T)
+        pre = set(order[: hsz + T - 1])
+        pools = self.mana_by_turn(order[: hsz + T], T)[:-1]
+        spent = [0] * len(pools)
+        extra = 0
+        for n, d in self.p.draw.items():
+            if n in pre:
+                cost = int(d.get("cost", 1))
+                for i in range(len(pools)):
+                    if pools[i] - spent[i] >= cost:
+                        spent[i] += cost
+                        extra += int(d.get("cards", 1))
+                        break
+        if extra == 0:
+            return self.check(order, hsz, T)
+        # extra cards seen: shift the library up by `extra` and treat them as in hand
+        return self.check(order, hsz + extra, T, spent=spent)
+
+    # -------------------------------------------------------------------- run
+    def play(self, rng, index_order=None, deck=None) -> tuple[int | None, str | None]:
+        order, hsz = self.deal(rng, index_order, deck)
+        for T in range(1, self.p.max_turn + 1):
+            k = self.check_with_draw(order, hsz, T)
+            if k:
+                return T, k
+        return None, None
+
+    def run(self, games: int, seed: int = 1) -> Result:
+        rng = random.Random(seed)
+        res = Result(0, max_turn=self.p.max_turn)
+        for _ in range(games):
+            t, k = self.play(rng)
+            res.games += 1
+            if t:
+                res.first_win[t] += 1
+                res.by_kit[k] += 1
+        return res
+
+
+# ------------------------------------------------------------- parallel helpers
+_W: dict = {}
+
+
+def _worker_init(sim_a, sim_b):
+    _W["a"], _W["b"] = sim_a, sim_b
+
+
+def _worker_run(args):
+    games, seed = args
+    a, b = _W["a"], _W["b"]
+    ra = Result(0, max_turn=a.p.max_turn)
+    rb = Result(0, max_turn=a.p.max_turn) if b else None
+    rng = random.Random(seed)
+    for _ in range(games):
+        idx = list(range(99))
+        rng.shuffle(idx)
+        s = rng.random()
+        for sim, res in ((a, ra), (b, rb)):
+            if sim is None:
+                continue
+            t, k = sim.play(random.Random(s), index_order=idx)
+            res.games += 1
+            if t:
+                res.first_win[t] += 1
+                res.by_kit[k] += 1
+    return ra, rb
+
+
+def run_parallel(sim_a: Simulator, games: int, seed: int = 1, workers: int = 1,
+                 sim_b: Simulator | None = None) -> tuple[Result, Result | None]:
+    """Run `games` games. With sim_b, both decks play the same shuffles (paired comparison);
+    sim_b's deck must be the same length, with swapped cards at the same positions."""
+    chunk = max(50, games // (workers * 4) if workers > 1 else games)
+    jobs = []
+    left, k = games, 0
+    while left > 0:
+        n = min(chunk, left)
+        jobs.append((n, seed * 1_000_003 + k))
+        left -= n
+        k += 1
+    ra = Result(0, max_turn=sim_a.p.max_turn)
+    rb = Result(0, max_turn=sim_a.p.max_turn) if sim_b else None
+    if workers <= 1:
+        _worker_init(sim_a, sim_b)
+        outs = map(_worker_run, jobs)
+    else:
+        ctx = get_context("fork")
+        pool = ctx.Pool(workers, initializer=_worker_init, initargs=(sim_a, sim_b))
+        outs = pool.imap_unordered(_worker_run, jobs)
+    for a, b in outs:
+        ra.merge(a)
+        if rb is not None and b is not None:
+            rb.merge(b)
+    if workers > 1:
+        pool.close()
+        pool.join()
+    return ra, rb

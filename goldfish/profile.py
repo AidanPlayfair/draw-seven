@@ -1,0 +1,151 @@
+"""Deck profiles: the win lines ("kits"), tutors, enablers and mana pieces the simulator knows about.
+
+Profiles are TOML files. See profiles/uugguu.toml for a fully worked example and the README for
+the format.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass, field
+
+from .cards import Card, norm
+
+
+@dataclass
+class Tutor:
+    name: str
+    cost: int
+    finds: str = "any"
+    timing: str = "now"        # now | next_turn (card arrives next turn) | instant_top (same turn from T2)
+
+    def matches(self, card: Card | None) -> bool:
+        return finds_match(self.finds, card)
+
+
+@dataclass
+class Kit:
+    name: str
+    slots: list[dict[str, int]]
+    extra: int = 0                       # extra mana needed on the combo turn
+    commander: bool = True               # needs the commander on the battlefield
+    enabler: bool = False                # needs a type-changing enabler (e.g. Leyline)
+    setup: set[str] = field(default_factory=set)  # pieces that can be cast on earlier turns
+
+
+@dataclass
+class Profile:
+    name: str = ""
+    commander: str | None = None
+    max_turn: int = 5
+    keep_if_any: set[str] = field(default_factory=set)
+    min_lands: int = 2
+    max_lands: int = 4
+    bottom_first: list[str] = field(default_factory=list)
+    rocks: dict[str, dict] = field(default_factory=dict)
+    oneshot: dict[str, dict] = field(default_factory=dict)
+    commander_mox: dict[str, int] = field(default_factory=dict)
+    land_mox: dict[str, int] = field(default_factory=dict)
+    draw: dict[str, dict] = field(default_factory=dict)
+    tutors: list[Tutor] = field(default_factory=list)
+    enablers: dict[str, int] = field(default_factory=dict)
+    free_enablers: set[str] = field(default_factory=set)
+    kits: list[Kit] = field(default_factory=list)
+    wins: list[dict] = field(default_factory=list)   # user-defined winning board states
+
+    def known_cards(self) -> set[str]:
+        s = set(self.rocks) | set(self.oneshot) | set(self.commander_mox) | set(self.land_mox)
+        s |= set(self.draw) | {t.name for t in self.tutors} | set(self.enablers) | self.free_enablers
+        for k in self.kits:
+            for slot in k.slots:
+                s |= set(slot)
+        for w in self.wins:
+            for e in w.get("cards", []):
+                s |= {a.strip() for a in e.split("|")}
+        return s
+
+    def combo_pieces(self) -> set[str]:
+        s = set()
+        for k in self.kits:
+            for slot in k.slots:
+                s |= set(slot)
+        return s
+
+
+def load_profile(path: str) -> Profile:
+    with open(path, "rb") as f:
+        raw = tomllib.load(f)
+    groups = raw.get("groups", {})
+
+    def resolve(slot):
+        if isinstance(slot, str):
+            if not slot.startswith("@") or slot[1:] not in groups:
+                raise ValueError(f"Unknown group {slot!r} in profile {path}")
+            return dict(groups[slot[1:]])
+        return dict(slot)
+
+    mull = raw.get("mulligan", {})
+    mana = raw.get("mana", {})
+    p = Profile(
+        name=raw.get("name", path),
+        commander=raw.get("commander"),
+        max_turn=int(raw.get("max_turn", 5)),
+        keep_if_any=set(mull.get("keep_if_any", [])),
+        min_lands=int(mull.get("min_lands", 2)),
+        max_lands=int(mull.get("max_lands", 4)),
+        bottom_first=list(mull.get("bottom_first", [])),
+        rocks=dict(mana.get("rocks", {})),
+        oneshot=dict(mana.get("oneshot", {})),
+        commander_mox=dict(mana.get("commander_mox", {})),
+        land_mox=dict(mana.get("land_mox", {})),
+        draw=dict(raw.get("draw", {})),
+        tutors=[Tutor(**t) for t in raw.get("tutor", [])],
+        enablers=dict(raw.get("enablers", {}).get("cast", {})),
+        free_enablers=set(raw.get("enablers", {}).get("free_in_opening_hand", [])),
+    )
+    p.wins = list(raw.get("win", []))
+    for k in raw.get("kit", []):
+        p.kits.append(Kit(
+            name=k["name"],
+            slots=[resolve(s) for s in k["slots"]],
+            extra=int(k.get("extra", 0)),
+            commander=bool(k.get("commander", True)),
+            enabler=bool(k.get("enabler", False)),
+            setup=set(k.get("setup", [])),
+        ))
+    return p
+
+
+# --- tutor target predicates ---------------------------------------------
+# A predicate is clauses separated by "|"; each clause is space-separated terms that must all match.
+# Terms: any, a card type (creature, instant, ...), a colour word (green, blue, ...), multicolored,
+# legendary, mv<=N / mv=N / mv>=N, nonland.
+COLOR_WORDS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def finds_match(pred: str, card: Card | None) -> bool:
+    if card is None:
+        return False
+    for clause in pred.lower().split("|"):
+        if all(_term(t, card) for t in clause.split()):
+            return True
+    return False
+
+
+def _term(t: str, c: Card) -> bool:
+    if t == "any":
+        return True
+    if t == "nonland":
+        return not c.is_land
+    if t == "multicolored":
+        return len(c.colors) >= 2
+    if t == "legendary":
+        return "legendary" in c.type_line.lower()
+    if t in COLOR_WORDS:
+        return COLOR_WORDS[t] in c.colors
+    m = re.fullmatch(r"mv(<=|>=|=|<|>)(\d+)", t)
+    if m:
+        op, n = m.group(1), int(m.group(2))
+        return {"<=": c.mv <= n, ">=": c.mv >= n, "=": c.mv == n, "<": c.mv < n, ">": c.mv > n}[op]
+    return c.is_type(t)

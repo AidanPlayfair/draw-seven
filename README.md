@@ -1,0 +1,133 @@
+# edh-goldfish
+
+A goldfish simulator and deck-tuning helper for Commander combo decks.
+
+* **`sim`**: how often your deck has a win set up by turns 1–5 with nobody interacting.
+* **`compare`**: paired test of a change: same shuffles with and without the cards you add or cut.
+* **`wincons`**: finds win conditions in your list using [Commander Spellbook](https://commanderspellbook.com)
+  and EDHREC, including combos you're one card away from.
+* **`suggest`**: compares your card types and mana curve with EDHREC decks for your commander (by
+  bracket or theme), and suggests cards to add and cut, using EDHREC and Scryfall.
+* **`import`**: loads a deck from a paste, a file or a link and prints a clean list.
+
+Decks can come from a **pasted list**, a **file** (`.txt` or MTGO `.dek`), or a **link** to
+Moxfield, Archidekt, MTGGoldfish, ManaBox or an mtgo.com decklist page.
+
+Python 3.11+, standard library only.
+
+## Install
+
+```bash
+git clone https://github.com/<you>/edh-goldfish.git
+cd edh-goldfish
+pip install -e .          # adds the `goldfish` command; or run `python -m goldfish ...`
+```
+
+## Quick start
+
+```bash
+# win rates by turn, using the Uugguu profile in profiles/
+goldfish sim examples/uugguu.txt --profile uugguu --games 20000
+
+# also count every winning combo Commander Spellbook finds, plus a board state of your own
+goldfish sim examples/uugguu.txt --profile uugguu --auto-wincons \
+    --win "Uugguu, the Omniplasm + Omni-Changeling + Biovisionary + Carrion Feeder|Viscera Seer"
+
+# does Artificial Evolution help, in place of Junji?
+goldfish compare examples/uugguu.txt --profile uugguu --add "Artificial Evolution" --cut "Junji, the Midnight Sky"
+
+# win conditions: complete combos, one-card-away combos, EDHREC's most-played combos
+goldfish wincons https://archidekt.com/decks/123456 --write-kits found.toml
+
+# what to add and cut (compares with the cEDH bracket automatically for high-power lists)
+goldfish suggest examples/uugguu.txt --profile uugguu
+goldfish suggest examples/uugguu.txt --theme clones --bracket optimized
+
+# paste a list straight in
+pbpaste | goldfish sim - --profile uugguu        # macOS; on Linux use xclip -o, on Windows Get-Clipboard
+```
+
+## Deck input
+
+| Source | How |
+|---|---|
+| Paste | `-` (stdin), or the whole list in quotes |
+| Text file | Moxfield/Archidekt/ManaBox/Arena/MTGO text exports. `1 Card`, `1x Card`, `Card (SET) 123 *F*`, section headers (`Commander`, `Deck`, `Sideboard`, `Maybeboard`) and `*CMDR*` tags all work. Without a header, a trailing block of 1–2 cards after a blank line is taken as the commander. |
+| MTGO | `.dek` files (commander from the sideboard), or an mtgo.com decklist URL (add `#playername` to pick a deck) |
+| Moxfield | `https://moxfield.com/decks/<id>`. Moxfield often blocks scripts; if it does, use More → Export and paste. |
+| Archidekt | `https://archidekt.com/decks/<id>/...` |
+| MTGGoldfish | `https://www.mtggoldfish.com/deck/<id>` (uses the text download) |
+| ManaBox | `https://manabox.app/decks/<id>`, best effort. If it fails, Share → Copy as text and paste. |
+
+Use `--commander "Name"` (repeat for partners) if the commander isn't marked.
+
+## Profiles
+
+A profile (TOML) tells the simulator what your deck is trying to do. `profiles/uugguu.toml` is a
+full example; `profiles/template.toml` is a starting point. Cards a profile mentions that aren't
+in your deck are ignored, so it's fine to leave lines in for cards you're only considering.
+
+* **`[mana.rocks]`** permanents (cost, extra mana per turn from next turn, colours)
+* **`[mana.oneshot]`** rituals, Petal, LED: used on the combo turn
+* **`[mana.commander_mox]`** Mox Amber-style; **`[mana.land_mox]`** Mox Diamond-style
+* **`[draw]`** cantrips: cost on an earlier turn, extra cards seen
+* **`[[tutor]]`** `finds` uses a small filter language: `any`, card types, colour words,
+  `multicolored`, `legendary`, `nonland`, `mv<=2` / `mv=3` / `mv>=6`, with `|` for "or".
+  `timing`: `now`, `next_turn` (sorcery to top), `instant_top` (instant to top, same turn from turn 2).
+* **`[enablers]`** for decks like Uugguu that need a type-changer; `free_in_opening_hand` for Leyline-style cards
+* **`[[kit]]`** a win line: slots of `{card = combo-turn cost}`, `commander`, `enabler`, `extra` mana, and `setup` pieces that may be cast on earlier turns. `[groups]` lets you reuse slot sets as `"@NAME"`.
+* **`[[win]]`** the easy way: a **winning board state** as a list of cards (`"A|B"` for alternatives). Costs come from Scryfall, and permanents count as setup. You can also pass these on the command line with `--win "A + B + C"`.
+
+## Win-condition finder
+
+`goldfish wincons DECK` asks Commander Spellbook which combos are complete in your list and which are
+one card away. It ranks the one-away cards by how many winning combos they'd complete, and adds
+EDHREC's most-played combos for your commander. Combos that make something infinite but don't win on
+their own (infinite deaths, ETBs, storm) are paired with payoffs found in your list (e.g. Blood
+Artist, Zulaport Cutthroat, storm cards).
+
+`--auto-wincons` on `sim`/`compare` turns all of those into simulator kits. `--write-kits FILE`
+saves them as TOML so you can edit them into a profile.
+
+## Suggestions
+
+`goldfish suggest` compares card types and the nonland mana curve with EDHREC. It uses the cEDH
+bracket automatically for lists with 4+ Game Changers and ≤31 lands, or set `--bracket` / `--theme`.
+It then lists:
+
+* **adds** from EDHREC's pages for your commander, weighted toward the types and mana values you're short on
+* **gap fillers** from Scryfall (in your colours, legal in Commander, sorted by EDHREC popularity)
+* **cuts**: lowest-inclusion cards in over-full types and mana values. Pieces of your profile's lines
+  and of any complete Spellbook combo are protected. Interaction is down-weighted, since a goldfish
+  can't measure it.
+
+Game Changers are flagged. Small brackets (e.g. cEDH pages for niche commanders) are built from few
+decks, so read their averages loosely.
+
+## What the model does and doesn't do
+
+* Multiplayer: you draw on turn 1. Free mulligan to 7, then London mulligans to 6 and 5, with a simple
+  keep rule (land count plus a key card from `keep_if_any`). Bottomed cards: extra lands first, then
+  interaction.
+* One land per turn. Rocks/dorks are cast as early as possible. Colours are checked for **casting the
+  commander only** (lands, fetches, dorks, rituals, moxen). Other spells' colours aren't checked yet.
+* A line counts as "set up" when its pieces are in hand (or tutorable, up to two tutors deep) and the
+  mana works out: setup pieces fit in earlier turns, everything else on the combo turn.
+* Nobody interacts, and lines are assumed to work once assembled. Counterspells and removal show up as
+  dead cards. Use the sim to compare versions of your deck, not as a prediction of real games.
+* Typical speed: about 1,000 games/second per core for a profile with ~30 lines.
+
+## Data sources
+
+Card data from [Scryfall](https://scryfall.com/docs/api), combos from
+[Commander Spellbook](https://commanderspellbook.com), averages and recommendations from
+[EDHREC](https://edhrec.com). Responses are cached in `~/.cache/edh-goldfish` (set
+`EDH_GOLDFISH_CACHE` to move it), and requests are rate-limited. Please be kind to these free services.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+MIT licensed. Not affiliated with Wizards of the Coast or any of the sites above.
