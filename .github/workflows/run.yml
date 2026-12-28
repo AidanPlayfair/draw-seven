@@ -1,0 +1,61 @@
+# "Run goldfish" button: Actions tab -> Run goldfish -> Run workflow.
+# Runs on GitHub's servers, so deck links and Commander Spellbook work (unlike the web page).
+# The report appears on the run's summary page and as a downloadable artifact.
+name: Run goldfish
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "What to run"
+        type: choice
+        options: [sim, compare, wincons, suggest, import]
+        default: sim
+      deck:
+        description: "Deck: a link (Moxfield/Archidekt/MTGGoldfish/ManaBox/mtgo.com) or a file in this repo, e.g. decks/mydeck.txt"
+        default: examples/uugguu.txt
+      profile:
+        description: "Profile name from profiles/ (blank for none)"
+        default: uugguu
+      options:
+        description: 'Extra options, e.g.  --games 20000 --auto-wincons   or   --add "Vampiric Tutor" --cut "Junji, the Midnight Sky"'
+        default: "--games 10000"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache card data
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/edh-goldfish
+          key: goldfish-cache-${{ github.run_id }}
+          restore-keys: goldfish-cache-
+      - name: Run
+        env:
+          CMD: ${{ inputs.command }}
+          DECK: ${{ inputs.deck }}
+          PROFILE: ${{ inputs.profile }}
+          OPTIONS: ${{ inputs.options }}
+        run: |
+          set -o pipefail
+          args=("$CMD" "$DECK")
+          if [ -n "$PROFILE" ]; then args+=(--profile "$PROFILE"); fi
+          eval "extra=($OPTIONS)"
+          python -m goldfish "${args[@]}" "${extra[@]}" 2>&1 | tee report.txt
+          {
+            echo "## goldfish $CMD"
+            echo
+            echo '```'
+            cat report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldfish-report
+          path: report.txt

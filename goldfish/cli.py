@@ -109,6 +109,30 @@ def _print_result(label, res, n, kits=True):
             print(f"    {k:<46} {v / n:6.2%}")
 
 
+ROLE_ORDER = ["land", "ramp", "draw", "tutor", "enabler", "combo piece", "sac outlet", "reanimation",
+              "recursion", "counterspell", "removal", "board wipe", "protection"]
+
+
+def _print_roles(sim, res):
+    deck_roles = sim.deck_roles()
+    turns = sorted(res.role_games)
+    if not turns:
+        return
+    n = res.games
+    head = f"  {'role':<13}{'in deck':>9}{'% deck':>8}" + "".join(f"{'≥1 by T' + str(t):>11}" for t in turns) \
+        + f"{'avg by T' + str(turns[-1]):>11}"
+    print("\n  card roles: share of the deck, and how often you'd seen one")
+    print(head)
+    roles = [r for r in ROLE_ORDER if deck_roles.get(r)] + sorted(r for r in deck_roles if r not in ROLE_ORDER)
+    for r in roles:
+        line = f"  {r:<13}{deck_roles[r]:>9}{deck_roles[r] / 99:>8.0%}"
+        for t in turns:
+            line += f"{res.role_games[t].get(r, 0) / n:>11.0%}"
+        line += f"{res.role_cards[turns[-1]].get(r, 0) / n:>11.1f}"
+        print(line)
+    print("  (roles come from your profile plus rules-text matching; a card can have several)")
+
+
 def cmd_import(args):
     deck = _load(args)
     db = _db(args)
@@ -132,9 +156,13 @@ def cmd_sim(args):
     t0 = time.time()
     res, _ = run_parallel(sim, args.games, args.seed, args.workers)
     if args.json:
-        print(json.dumps({"games": res.games, "by_turn": res.cumulative(), "by_kit": dict(res.by_kit)}, indent=2))
+        print(json.dumps({"games": res.games, "by_turn": res.cumulative(), "by_kit": dict(res.by_kit),
+                          "deck_roles": dict(sim.deck_roles()),
+                          "roles_seen": {f"T{t}": {r: v / res.games for r, v in c.items()} for t, c in res.role_games.items()}},
+                         indent=2))
         return
     _print_result(deck.name or "deck", res, res.games)
+    _print_roles(sim, res)
     empties = sim.cards.count(EMPTY)
     if empties:
         print(f"  note: {empties} empty slot(s) counted as blank cards (deck has {deck.size} of 100)")

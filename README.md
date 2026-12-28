@@ -6,6 +6,8 @@ A goldfish simulator and deck-tuning helper for Commander combo decks.
 * **`compare`**: paired test of a change: same shuffles with and without the cards you add or cut.
 * **`wincons`**: finds win conditions in your list using [Commander Spellbook](https://commanderspellbook.com)
   and EDHREC, including combos you're one card away from.
+* **Role breakdown** (in `sim`): what share of the deck is ramp, draw, tutors, removal, combo pieces
+  and so on, how often you've seen at least one by turn 3 and turn 5, and how many on average.
 * **`suggest`**: compares your card types and mana curve with EDHREC decks for your commander (by
   bracket or theme), and suggests cards to add and cut, using EDHREC and Scryfall.
 * **`import`**: loads a deck from a paste, a file or a link and prints a clean list.
@@ -14,6 +16,20 @@ Decks can come from a **pasted list**, a **file** (`.txt` or MTGO `.dek`), or a 
 Moxfield, Archidekt, MTGGoldfish, ManaBox or an mtgo.com decklist page.
 
 Python 3.11+, standard library only.
+
+## Run it from the repo page (no install)
+
+**Web page (GitHub Pages).** Repo **Settings → Pages → Source: GitHub Actions**. The
+"Deploy web page" workflow then publishes `https://<you>.github.io/edh-goldfish/` on every push. The
+page runs the same Python code in your browser through [Pyodide](https://pyodide.org): paste a list,
+pick a profile, and use the Simulate / Compare / Win cons / Suggest tabs. Your inputs are remembered
+in that browser. Browsers block reading Moxfield/Archidekt/etc. links from a web page, so paste the
+list there. Commander Spellbook may also block the page; the button below always works.
+
+**"Run goldfish" button (GitHub Actions).** **Actions → Run goldfish → Run workflow**. Choose the
+command, give a deck link or a file in the repo (put your lists in `decks/`), a profile, and options.
+It runs on GitHub's servers, so deck links and Commander Spellbook work. The report shows on the
+run's summary page and as a downloadable file.
 
 ## Install
 

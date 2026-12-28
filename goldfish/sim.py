@@ -18,7 +18,6 @@ import math
 import random
 from collections import Counter
 from dataclasses import dataclass, field
-from multiprocessing import get_context
 
 from .cards import Card, CardDB, WUBRG
 from .profile import Kit, Profile
@@ -32,6 +31,9 @@ class Result:
     first_win: Counter = field(default_factory=Counter)        # turn -> games first winning then
     by_kit: Counter = field(default_factory=Counter)
     max_turn: int = 5
+    # role -> games with at least one card of that role seen by turn T, and total cards seen
+    role_games: dict = field(default_factory=dict)     # T -> Counter
+    role_cards: dict = field(default_factory=dict)     # T -> Counter
 
     def cumulative(self) -> list[float]:
         out, c = [], 0
@@ -44,6 +46,20 @@ class Result:
         self.games += other.games
         self.first_win.update(other.first_win)
         self.by_kit.update(other.by_kit)
+        for src, dst in ((other.role_games, self.role_games), (other.role_cards, self.role_cards)):
+            for t, c in src.items():
+                dst.setdefault(t, Counter()).update(c)
+
+    def record_roles(self, seen_by_turn: dict, roles: dict):
+        for t, cards in seen_by_turn.items():
+            g = self.role_games.setdefault(t, Counter())
+            n = self.role_cards.setdefault(t, Counter())
+            present = Counter()
+            for c in cards:
+                for r in roles.get(c, ()):
+                    present[r] += 1
+            n.update(present)
+            g.update({r: 1 for r in present})
 
 
 def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -92,6 +108,24 @@ class Simulator:
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
+        from .suggest import role_tags
+        pieces = self.p.known_cards()
+        self.roles: dict[str, set] = {}
+        for n, c in self.card.items():
+            r = set(role_tags(c)) if c else set()
+            if c and c.is_land:
+                r.add("land")
+            if n in self.p.combo_pieces():
+                r.add("combo piece")
+            if n in self.p.enablers or n in self.p.free_enablers:
+                r.add("enabler")
+            if n in self.tutor_by_name:
+                r.add("tutor")
+            if n in self.p.draw:
+                r.add("draw")
+            if n in self.p.rocks or n in self.p.oneshot or n in self.p.commander_mox or n in self.p.land_mox:
+                r.add("ramp")
+            self.roles[n] = r
 
     def _bottom_order(self) -> list[str]:
         order = list(self.p.bottom_first)
@@ -371,19 +405,31 @@ class Simulator:
         return self.check(order, hsz + extra, T, spent=spent)
 
     # -------------------------------------------------------------------- run
-    def play(self, rng, index_order=None, deck=None) -> tuple[int | None, str | None]:
+    def role_turns(self) -> list[int]:
+        return sorted({min(3, self.p.max_turn), self.p.max_turn})
+
+    def play(self, rng, index_order=None, deck=None, res: "Result | None" = None) -> tuple[int | None, str | None]:
         order, hsz = self.deal(rng, index_order, deck)
+        if res is not None:   # what the player has seen by each turn, for the role breakdown
+            res.record_roles({t: order[: hsz + t] for t in self.role_turns()}, self.roles)
         for T in range(1, self.p.max_turn + 1):
             k = self.check_with_draw(order, hsz, T)
             if k:
                 return T, k
         return None, None
 
+    def deck_roles(self) -> Counter:
+        c = Counter()
+        for n in self.cards:
+            for r in self.roles.get(n, ()):
+                c[r] += 1
+        return c
+
     def run(self, games: int, seed: int = 1) -> Result:
         rng = random.Random(seed)
         res = Result(0, max_turn=self.p.max_turn)
         for _ in range(games):
-            t, k = self.play(rng)
+            t, k = self.play(rng, res=res)
             res.games += 1
             if t:
                 res.first_win[t] += 1
@@ -412,7 +458,7 @@ def _worker_run(args):
         for sim, res in ((a, ra), (b, rb)):
             if sim is None:
                 continue
-            t, k = sim.play(random.Random(s), index_order=idx)
+            t, k = sim.play(random.Random(s), index_order=idx, res=res)
             res.games += 1
             if t:
                 res.first_win[t] += 1
@@ -438,6 +484,7 @@ def run_parallel(sim_a: Simulator, games: int, seed: int = 1, workers: int = 1,
         _worker_init(sim_a, sim_b)
         outs = map(_worker_run, jobs)
     else:
+        from multiprocessing import get_context
         ctx = get_context("fork")
         pool = ctx.Pool(workers, initializer=_worker_init, initargs=(sim_a, sim_b))
         outs = pool.imap_unordered(_worker_run, jobs)

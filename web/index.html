@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>edh-goldfish</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6860; --line: #e2dfd7;
+    --accent: #2f5d50; --accent-ink: #ffffff; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1e1e1c; --ink: #ecebe6; --muted: #a19e95; --line: #33322f; --accent: #6fb39c; --accent-ink: #0e1a16; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { padding: 28px 20px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
+  label:first-child { margin-top: 0; }
+  .hint { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  textarea, input, select { width: 100%; font: 13px/1.45 var(--mono); color: var(--ink); background: transparent;
+    border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  textarea { resize: vertical; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > div { flex: 1 1 120px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .tab { border: 0; background: none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .pane { display: none; } .pane.on { display: block; }
+  button.run { margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  button.run:disabled { opacity: .55; cursor: wait; }
+  button.link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 12.5px; text-decoration: underline; }
+  pre#out { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 var(--mono); min-height: 320px; }
+  #status { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-top: 12px; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .check input { width: auto; }
+  footer { max-width: 1100px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: 12.5px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>edh-goldfish</h1>
+  <p>Goldfish win rates, paired card tests, win-condition finding and EDHREC-based suggestions for Commander decks. Runs entirely in your browser.</p>
+</header>
+
+<main>
+  <section>
+    <label for="deck">Decklist <span class="hint">— paste any export (Moxfield, Archidekt, ManaBox, MTGGoldfish, MTGO text). <button class="link" id="example">Load example</button></span></label>
+    <textarea id="deck" rows="14" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;...&#10;&#10;Commander&#10;1 Uugguu, the Omniplasm"></textarea>
+
+    <label for="profileSel">Profile <span class="hint">— the win lines, tutors and mana the simulator knows about</span></label>
+    <select id="profileSel">
+      <option value="profiles/uugguu.toml">Uugguu, the Omniplasm</option>
+      <option value="profiles/template.toml">Template (start your own)</option>
+      <option value="">None (board states / Spellbook only)</option>
+    </select>
+    <details>
+      <summary>Edit profile</summary>
+      <textarea id="profile" rows="14" spellcheck="false"></textarea>
+    </details>
+
+    <label for="wins">Winning board states <span class="hint">— one per line, e.g. <code>Gravecrawler + Phyrexian Altar + Blood Artist|Zulaport Cutthroat</code>. Include your commander's name to require it.</span></label>
+    <textarea id="wins" rows="3" spellcheck="false"></textarea>
+  </section>
+
+  <section>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-pane="sim" aria-selected="true">Simulate</button>
+      <button class="tab" role="tab" data-pane="compare" aria-selected="false">Compare</button>
+      <button class="tab" role="tab" data-pane="wincons" aria-selected="false">Win cons</button>
+      <button class="tab" role="tab" data-pane="suggest" aria-selected="false">Suggest</button>
+    </div>
+
+    <div class="pane on" id="pane-sim">
+      <div class="row">
+        <div><label for="games">Games</label><input id="games" type="number" min="100" step="100" value="2000"></div>
+        <div><label for="turns">Last turn</label><input id="turns" type="number" min="1" max="10" value="5"></div>
+        <div><label for="seed">Seed</label><input id="seed" type="number" value="1"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="nomull"> No mulligans</label>
+      <label class="check"><input type="checkbox" id="auto"> Also count every winning combo Commander Spellbook finds in the deck</label>
+    </div>
+
+    <div class="pane" id="pane-compare">
+      <div class="row">
+        <div><label for="adds">Add <span class="hint">(one per line)</span></label><textarea id="adds" rows="4">Artificial Evolution</textarea></div>
+        <div><label for="cuts">Cut <span class="hint">(one per line)</span></label><textarea id="cuts" rows="4">Junji, the Midnight Sky</textarea></div>
+      </div>
+      <p class="hint">Both versions play the same shuffles, so the difference is reliable even with fewer games. Uses the games / turns settings from Simulate.</p>
+    </div>
+
+    <div class="pane" id="pane-wincons">
+      <p class="hint">Lists combos complete in your deck and the cards that would complete the most combos you're one card away from (Commander Spellbook), plus EDHREC's most-played combos. If Commander Spellbook blocks requests from this page, you'll get the EDHREC part only; the <b>Run goldfish</b> GitHub Action and the command line always get the full report.</p>
+    </div>
+
+    <div class="pane" id="pane-suggest">
+      <div class="row">
+        <div><label for="bracket">Compare with</label>
+          <select id="bracket">
+            <option value="auto">Auto (from Game Changers and lands)</option>
+            <option value="all">All decks</option>
+            <option value="exhibition">Exhibition</option><option value="core">Core</option>
+            <option value="upgraded">Upgraded</option><option value="optimized">Optimized</option><option value="cedh">cEDH</option>
+          </select></div>
+        <div><label for="theme">EDHREC theme <span class="hint">(optional)</span></label><input id="theme" placeholder="clones, reanimator…"></div>
+        <div><label for="count">Suggestions</label><input id="count" type="number" min="3" max="30" value="10"></div>
+      </div>
+    </div>
+
+    <button class="run" id="run" disabled>Loading…</button>
+    <p id="status">Starting Python (first load takes a few seconds)…</p>
+    <pre id="out"></pre>
+  </section>
+</main>
+
+<footer>
+  Card data from <a href="https://scryfall.com">Scryfall</a>, averages and combos from <a href="https://edhrec.com">EDHREC</a>,
+  combos from <a href="https://commanderspellbook.com">Commander Spellbook</a>. Deck links (Moxfield, Archidekt, …) can't be read from a
+  web page because those sites block it: paste the list, or use the command line / GitHub Action. Not affiliated with Wizards of the Coast.
+</footer>
+
+<script>
+const FILES = [
+  "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
+  "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/cli.py",
+  "goldfish/web.py", "profiles/uugguu.toml", "profiles/template.toml", "examples/uugguu.txt",
+];
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+const base = new URL(".", location.href).href;
+const $ = (id) => document.getElementById(id);
+const store = (k, v) => { try { v === undefined ? null : localStorage.setItem("gf:" + k, v); return localStorage.getItem("gf:" + k); } catch { return null; } };
+
+// Python runs in a Web Worker so the page stays responsive and synchronous requests are allowed.
+const workerSrc = `
+importScripts("${PYODIDE}pyodide.js");
+let py;
+const ready = (async () => {
+  py = await loadPyodide({ indexURL: "${PYODIDE}" });
+  for (const f of ${JSON.stringify(FILES)}) {
+    const r = await fetch("${base}" + f);
+    if (!r.ok) throw new Error("couldn't load " + f);
+    const path = "/app/" + f;
+    py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+    py.FS.writeFile(path, await r.text());
+  }
+  py.runPython("import sys; sys.path.insert(0, '/app'); from goldfish.web import handle");
+  postMessage({ ready: true });
+})().catch((e) => postMessage({ error: String(e) }));
+onmessage = async (e) => {
+  await ready;
+  if (e.data.file) { postMessage({ file: e.data.file, text: py.FS.readFile("/app/" + e.data.file, { encoding: "utf8" }) }); return; }
+  py.globals.set("REQ", py.toPy(e.data));
+  try { postMessage({ out: py.runPython("handle(REQ)") }); }
+  catch (err) { postMessage({ out: "Error: " + err }); }
+};`;
+const worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" })));
+let started = 0;
+worker.onmessage = (e) => {
+  const d = e.data;
+  if (d.error) { $("status").textContent = "Couldn't start: " + d.error; return; }
+  if (d.ready) {
+    $("run").disabled = false; $("run").textContent = "Run";
+    $("status").textContent = "Ready.";
+    if (!$("profile").value) loadProfile();
+    return;
+  }
+  if (d.file) {
+    if (d.file.startsWith("profiles/")) $("profile").value = d.text;
+    else $("deck").value = d.text;
+    return;
+  }
+  if ("out" in d) {
+    $("out").textContent = d.out || "(no output)";
+    $("status").textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s.`;
+    $("run").disabled = false; $("run").textContent = "Run";
+  }
+};
+
+function loadProfile() {
+  const f = $("profileSel").value;
+  if (!f) { $("profile").value = ""; return; }
+  worker.postMessage({ file: f });
+}
+$("profileSel").onchange = loadProfile;
+$("example").onclick = () => worker.postMessage({ file: "examples/uugguu.txt" });
+
+let pane = "sim";
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + t.dataset.pane));
+  pane = t.dataset.pane;
+});
+
+// remember inputs between visits (this browser only)
+for (const id of ["deck", "wins", "adds", "cuts", "games", "turns", "theme"]) {
+  const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
+  $(id).addEventListener("input", () => store(id, $(id).value));
+}
+
+const q = (s) => '"' + s.replace(/"/g, '\\"') + '"';
+const lines = (id) => $(id).value.split("\n").map((s) => s.trim()).filter(Boolean);
+
+$("run").onclick = () => {
+  if (!$("deck").value.trim()) { $("status").textContent = "Paste a decklist first."; return; }
+  const args = [];
+  if (pane === "sim" || pane === "compare") {
+    args.push("--games", $("games").value || "2000", "--turns", $("turns").value || "5", "--seed", $("seed").value || "1");
+    if ($("nomull").checked) args.push("--no-mulligan");
+    if ($("auto").checked) args.push("--auto-wincons");
+    for (const w of lines("wins")) args.push("--win", q(w));
+  }
+  if (pane === "compare") {
+    for (const a of lines("adds")) args.push("--add", q(a));
+    for (const c of lines("cuts")) args.push("--cut", q(c));
+  }
+  if (pane === "wincons") args.push("--count", "15");
+  if (pane === "suggest") {
+    args.push("--bracket", $("bracket").value, "--count", $("count").value || "10");
+    if ($("theme").value.trim()) args.push("--theme", $("theme").value.trim());
+  }
+  $("run").disabled = true; $("run").textContent = "Running…";
+  $("status").textContent = pane === "suggest" || pane === "wincons"
+    ? "Fetching EDHREC and Scryfall data…" : "Simulating (looking up card data first)…";
+  $("out").textContent = "";
+  started = performance.now();
+  worker.postMessage({ command: pane, deck: $("deck").value, profile: $("profile").value, args: args.join(" ") });
+};
+</script>
+</body>
+</html>

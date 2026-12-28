@@ -76,11 +76,17 @@ def role_tags(c: Card) -> set[str]:
         tags.add("counterspell")
     if re.search(r"(destroy|exile) target (creature|artifact|enchantment|permanent|nonland)", o):
         tags.add("removal")
-    if re.search(r"return target creature card from (your|a) graveyard to the battlefield", o) or \
-       "return target creature card from a graveyard" in o:
+    if re.search(r"(put|return)s? (target|a|up to one target) creature card from (a|your|their|an opponent's) "
+                 r"graveyard (onto|to) the battlefield", o):
         tags.add("reanimation")
     if "sacrifice a creature" in o and ":" in o:
         tags.add("sac outlet")
+    if re.search(r"(destroy|exile) all (creatures|nonland permanents|artifacts|other)", o):
+        tags.add("board wipe")
+    if re.search(r"return (target|up to \w+ target) [^.]*card[^.]* from your graveyard to your hand", o):
+        tags.add("recursion")
+    if re.search(r"(gains?|have) (hexproof|indestructible|shroud)", o):
+        tags.add("protection")
     return tags
 
 
@@ -276,8 +282,10 @@ def format_report(r: dict) -> str:
         if sh.curve.get(k, 0) or r["target_curve"].get(k, 0) >= 0.5:
             L.append(f"{k:<5}{sh.curve.get(k, 0):>5}{r['target_curve'][k]:>7.1f}{r['curve_delta'][k]:>+7.1f}")
     L.append("")
-    L.append("## Roles (rough, from rules text)")
-    L.append(", ".join(f"{k} {v}" for k, v in sorted(sh.roles.items(), key=lambda x: -x[1])))
+    L.append("## Roles (from rules text; a card can have several)")
+    total = max(1, sh.lands + sh.nonland)
+    for k, v in sorted(sh.roles.items(), key=lambda x: -x[1]):
+        L.append(f"{k:<13}{v:>4}  {v / total:>4.0%} of the deck")
     L.append("")
     adds = []
     if r["need_types"]:

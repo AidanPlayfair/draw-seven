@@ -210,10 +210,18 @@ def auto_kits(deck: Deck, db: CardDB) -> list[Kit]:
 
 
 def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None, limit: int = 15) -> str:
-    res = spellbook(deck)
+    try:
+        res = spellbook(deck)
+        sb_error = None
+    except FetchError as e:
+        res, sb_error = {"included": [], "almost": []}, str(e)
     db.ensure({c for cb in res["included"] + res["almost"] for c in cb.cards})
     pay = deck_payoffs(deck, db)
     L = [f"# Win conditions for {' + '.join(deck.commanders) or 'deck'}", ""]
+    if sb_error:
+        L += [f"Commander Spellbook couldn't be reached ({sb_error}).",
+              "In the web page this is expected: Spellbook doesn't allow browser requests. Run the "
+              "'Run goldfish' GitHub Action or the command line for the full report.", ""]
 
     inc = sorted(res["included"], key=lambda c: (-c.wins, -c.popularity))
     wins = [c for c in inc if c.wins]

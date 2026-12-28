@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
+
+IN_BROWSER = sys.platform == "emscripten"      # running under Pyodide (the web page)
 
 USER_AGENT = "edh-goldfish/0.1 (deck goldfish simulator)"
 BROWSER_UA = (
@@ -18,8 +21,29 @@ class FetchError(RuntimeError):
     pass
 
 
+def _fetch_browser(url: str, data: bytes | None, headers: dict | None) -> bytes:
+    """Synchronous XMLHttpRequest (we run inside a Web Worker, where that's allowed)."""
+    import js  # type: ignore
+    xhr = js.XMLHttpRequest.new()
+    xhr.open("POST" if data is not None else "GET", url, False)
+    for k, v in (headers or {}).items():
+        if k.lower() not in ("user-agent",):
+            xhr.setRequestHeader(k, v)
+    try:
+        xhr.send(data.decode() if data is not None else None)
+    except Exception as e:  # network error or blocked by CORS
+        raise FetchError(f"{url} -> blocked by the browser (CORS) or offline") from e
+    if xhr.status == 0:
+        raise FetchError(f"{url} -> blocked by the browser (CORS) or offline")
+    if xhr.status >= 400:
+        raise FetchError(f"{url} -> HTTP {xhr.status}")
+    return str(xhr.responseText).encode("utf-8")
+
+
 def fetch(url: str, data: bytes | None = None, headers: dict | None = None,
           browser: bool = False, retries: int = 3, timeout: int = 30) -> bytes:
+    if IN_BROWSER:
+        return _fetch_browser(url, data, headers)
     hdrs = {"User-Agent": BROWSER_UA if browser else USER_AGENT, "Accept": "*/*"}
     if headers:
         hdrs.update(headers)
