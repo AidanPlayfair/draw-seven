@@ -160,9 +160,40 @@ def pick_bracket(sh: "Shape") -> str | None:
     return None
 
 
+GC_LIMITS = {"exhibition": 0, "core": 0, "upgraded": 3, "optimized": None, "cedh": None}
+
+
+@dataclass
+class Filters:
+    max_price: float | None = None     # USD, cheapest printing
+    game_changers: str = "auto"        # auto (by bracket) | allow | none
+    gc_limit: int | None = None        # explicit cap on Game Changers in the deck
+    max_mv: int | None = None
+
+    def ok(self, c: Card, gc_room: int | None) -> bool:
+        if self.max_mv is not None and c.mv > self.max_mv:
+            return False
+        if self.max_price is not None and (c.price is None or c.price > self.max_price):
+            return False
+        if c.game_changer and (self.game_changers == "none" or (gc_room is not None and gc_room <= 0)):
+            return False
+        return True
+
+
+def gc_room(filters: Filters, bracket: str | None, current: int) -> int | None:
+    """How many more Game Changers fit (None = no limit)."""
+    if filters.game_changers == "none":
+        return 0
+    if filters.gc_limit is not None:
+        return filters.gc_limit - current
+    if filters.game_changers == "auto" and bracket in GC_LIMITS and GC_LIMITS[bracket] is not None:
+        return GC_LIMITS[bracket] - current
+    return None
+
+
 def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
             protect: set[str] | None = None, scryfall_fill: bool = True, max_mv: int | None = None,
-            bracket: str | None = "auto") -> dict:
+            bracket: str | None = "auto", filters: "Filters | None" = None) -> dict:
     if not deck.commanders:
         raise ValueError("No commander found in the deck. Add a 'Commander' section or pass --commander.")
     db.ensure(deck.all_names())
@@ -191,15 +222,19 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
     over_types = {k for k, d in type_delta.items() if d >= 1.5 and k != "Land"}
     over_mv = {k for k, d in curve_delta.items() if d >= 1.5}
 
+    filters = filters or Filters()
+    if max_mv is not None:
+        filters.max_mv = max_mv
+    room = gc_room(filters, bracket, len(sh.game_changers))
     pool = edhrec_cards(edh)
-    db.ensure(pool.keys())
+    db.ensure(pool.keys(), prices=filters.max_price is not None)
     in_deck = {n.lower() for n in deck.all_names()}
     adds: list[Suggestion] = []
     for name, info in pool.items():
         c = db.get(name)
         if c is None or name.lower() in in_deck or c.is_land:
             continue
-        if max_mv is not None and c.mv > max_mv:
+        if not filters.ok(c, room):
             continue
         if not set(c.color_identity) <= set(identity):
             continue
@@ -219,8 +254,14 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
             for mvb in sorted(need_mv) or [None]:
                 mv_q = "" if mvb is None else (" mv>=7" if mvb == "7+" else f" mv={mvb}")
                 q = f"id<={identity} t:{t.lower()}{mv_q} f:commander -t:land"
+                if filters.max_price is not None:
+                    q += f" usd<={filters.max_price}"
+                if filters.game_changers == "none" or (room is not None and room <= 0):
+                    q += " -is:gamechanger"
                 for c in db.search(q, limit=6):
                     if c.name.lower() in in_deck or any(s.name == c.name for s in adds[:count] + fill):
+                        continue
+                    if not filters.ok(c, room):
                         continue
                     fill.append(Suggestion(c.name, f"Scryfall: popular {t.lower()}" + (f" at MV {mvb}" if mvb else ""), c,
                                            1.0 / (1 + (c.edhrec_rank or 99999) / 1000)))
@@ -256,6 +297,7 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
         "target_types": t_types, "target_curve": t_curve, "type_delta": type_delta, "curve_delta": curve_delta,
         "need_types": need_types, "need_mv": need_mv, "over_types": over_types, "over_mv": over_mv,
         "adds": adds[:count], "fill": fill[:count], "cuts": cuts[:count], "themes": themes,
+        "filters": filters, "gc_room": room,
         "deck_size": deck.size,
     }
 
@@ -269,6 +311,17 @@ def format_report(r: dict) -> str:
     L.append(f"Deck size: {r['deck_size']} (lands {sh.lands}, nonland {sh.nonland})")
     if sh.game_changers:
         L.append(f"Game Changers ({len(sh.game_changers)}): " + ", ".join(sorted(sh.game_changers)))
+    f = r.get("filters")
+    if f:
+        bits = []
+        if f.max_price is not None:
+            bits.append(f"price ≤ ${f.max_price:g}")
+        if r.get("gc_room") is not None:
+            bits.append("no more Game Changers" if r["gc_room"] <= 0 else f"up to {r['gc_room']} more Game Changer(s)")
+        if f.max_mv is not None:
+            bits.append(f"MV ≤ {f.max_mv}")
+        if bits:
+            L.append("Suggestion filters: " + ", ".join(bits))
     L.append("")
     L.append("## Card types vs EDHREC average")
     L.append(f"{'type':<13}{'you':>5}{'avg':>7}{'diff':>7}")
@@ -302,15 +355,17 @@ def format_report(r: dict) -> str:
     L.append("Over on  → " + ("; ".join(cuts) if cuts else "nothing notable"))
     L.append("")
     L.append("## Suggested adds (EDHREC)")
+    def price(c):
+        return f", ${c.price:.2f}" if c and c.price is not None else ""
     for s in r["adds"]:
         gc = " [Game Changer]" if s.card and s.card.game_changer else ""
-        L.append(f"+ {s.name} — {s.card.main_type if s.card else '?'}, MV {int(s.card.mv) if s.card else '?'}{gc}: {s.why}")
+        L.append(f"+ {s.name} — {s.card.main_type if s.card else '?'}, MV {int(s.card.mv) if s.card else '?'}{price(s.card)}{gc}: {s.why}")
     if r["fill"]:
         L.append("")
         L.append("## More options for the gaps (Scryfall, sorted by EDHREC popularity)")
         for s in r["fill"]:
             gc = " [Game Changer]" if s.card and s.card.game_changer else ""
-            L.append(f"+ {s.name} — {s.card.main_type}, MV {int(s.card.mv)}{gc}: {s.why}")
+            L.append(f"+ {s.name} — {s.card.main_type}, MV {int(s.card.mv)}{price(s.card)}{gc}: {s.why}")
     L.append("")
     L.append("## Suggested cuts (combo pieces from your profile are protected)")
     for s in r["cuts"]:

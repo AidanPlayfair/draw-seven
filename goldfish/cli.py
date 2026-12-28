@@ -11,9 +11,10 @@ import time
 from .cards import CardDB
 from .importers import ImportFailed, load_deck
 from .net import FetchError
-from .profile import Profile, load_profile
+from .profile import Profile, auto_fill, load_profile
+from . import optimize as opt
 from .sim import EMPTY, Simulator, run_parallel, wilson
-from .suggest import format_report, suggest
+from .suggest import Filters, format_report, suggest
 from . import wincons
 from .decklist import Deck
 
@@ -71,7 +72,7 @@ def _extra_kits(args, deck, prof, db, adds=()):
     return kits
 
 
-def _sim_for(deck, profile, db, mulligans, swap=None) -> Simulator:
+def _sim_for(deck, profile, db, mulligans, swap=None, args=None) -> Simulator:
     cards = deck.cards()
     if swap:
         cuts, adds = swap
@@ -94,7 +95,11 @@ def _sim_for(deck, profile, db, mulligans, swap=None) -> Simulator:
     cmd_name = profile.commander or (deck.commanders[0] if deck.commanders else None)
     if not cmd_name or db.get(cmd_name) is None:
         sys.exit("No commander: add a Commander section to the list, or pass --commander.")
-    return Simulator(cards, db.get(cmd_name), db, profile, mulligans=mulligans)
+    if args is None or not getattr(args, "no_auto_roles", False):
+        auto_fill(profile, set(cards), db, db.get(cmd_name).color_identity)
+    sim = Simulator(cards, db.get(cmd_name), db, profile, mulligans=mulligans)
+    sim.check_colors = not (args is not None and getattr(args, "no_colors", False))
+    return sim
 
 
 def _print_result(label, res, n, kits=True):
@@ -133,6 +138,153 @@ def _print_roles(sim, res):
     print("  (roles come from your profile plus rules-text matching; a card can have several)")
 
 
+def _write_csv(path, header, rows):
+    import csv
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+    print(f"  wrote {path}", file=sys.stderr)
+
+
+def _csv_sim(path, res, sim):
+    rows = [["win_by_turn", t, f"{p:.4f}", ""] for t, p in enumerate(res.cumulative(), 1)]
+    rows += [["first_win_line", k, f"{v / res.games:.4f}", v] for k, v in res.by_kit.most_common()]
+    last = max(res.role_games) if res.role_games else None
+    for r, n in sim.deck_roles().items():
+        rows.append(["role", r, f"{res.role_games[last].get(r, 0) / res.games:.4f}" if last else "", n])
+    _write_csv(path, ["section", "name", "rate", "count"], rows)
+
+
+def _progress(i, n, what):
+    print(f"\r  [{i}/{n}] {what[:60]:<60}", end="", file=sys.stderr, flush=True)
+    if i == n:
+        print(file=sys.stderr)
+
+
+def _prepared(args):
+    deck = _load(args)
+    prof = _profile(args, deck)
+    if args.turns:
+        prof.max_turn = args.turns
+    db = _db(args)
+    return deck, prof, db
+
+
+def cmd_optimize(args):
+    deck, prof, db = _prepared(args)
+    turn = prof.max_turn
+    # candidates: profile cards not in the deck, cards that complete a Spellbook combo, and --try
+    cands = list(args.try_card or [])
+    if not args.only_try:
+        profile_cands = sorted(prof.known_cards() - set(deck.main) - set(deck.commanders))
+        try:
+            res = wincons.spellbook(deck)
+            near = {}
+            for cb in res["almost"]:
+                if len(cb.missing) == 1 and cb.wins and not cb.conditional:
+                    near[cb.missing[0]] = max(near.get(cb.missing[0], 0), cb.popularity)
+            cands += [c for c, _ in sorted(near.items(), key=lambda kv: -kv[1])][: args.spellbook_candidates]
+            # their combos need to be in the simulator for the candidate to count
+            union = Deck(commanders=list(deck.commanders), main=deck.main.copy())
+            for c in near:
+                union.main[c] += 1
+            prof.kits += wincons.auto_kits(union, db)
+        except FetchError as e:
+            print(f"  (Commander Spellbook unavailable: {e})", file=sys.stderr)
+        cands += profile_cands
+    prof.kits += _extra_kits(args, deck, prof, db)
+    seen, ordered = set(), []
+    for c in cands:
+        if c not in seen:
+            seen.add(c)
+            ordered.append(c)
+    db.ensure(set(ordered) | set(deck.cards()) | set(deck.commanders), prices=args.max_price is not None)
+    cmd_card = db.get(prof.commander or deck.commanders[0])
+    filters = _filters(args)
+    from .suggest import gc_room
+    room = gc_room(filters, None, sum(1 for n in deck.main if db.get(n) and db.get(n).game_changer))
+    ordered = [c for c in ordered if db.get(c) and set(db.get(c).color_identity) <= set(cmd_card.color_identity)
+               and not db.get(c).is_land and filters.ok(db.get(c), room)][: args.candidates]
+    cards = deck.cards()
+    if not args.no_auto_roles:
+        auto_fill(prof, set(cards) | set(ordered), db, cmd_card.color_identity)
+    colors = not args.no_colors
+    out = {"kind": "optimize", "turn": turn}
+    if ordered:
+        print(f"Testing {len(ordered)} candidate adds over {args.games} games each…", file=sys.stderr)
+        try:
+            base, vs, replaced = opt.best_adds(cards, cmd_card, db, prof, ordered, args.games, args.seed,
+                                               args.workers, replace=args.replace, colors=colors, progress=_progress)
+        except ValueError as e:
+            sys.exit(str(e))
+        vs.sort(key=lambda v: (-v.gain(turn), -v.gain(max(1, turn - 1))))
+        out["base"] = base.to_dict()
+        out["adds"] = [{"card": v.label, "by_turn": v.result.cumulative(), "delta": v.delta} for v in vs]
+        out["replaced"] = replaced
+        if not args.json:
+            where = f"in place of {replaced}" if replaced else "in an empty slot"
+            print(f"\nBaseline: {opt.ci_text(base.cumulative()[turn - 1], base.games)} set up by turn {turn}")
+            print(f"\nBest adds ({where}), change in games set up to win:")
+            print(f"  {'card':<36}{'by T' + str(turn - 1):>9}{'by T' + str(turn):>9}{'new T' + str(turn):>9}  price")
+            for v in vs[: args.show]:
+                c = db.get(v.label)
+                price = f"${c.price:.2f}" if c and c.price is not None else ""
+                print(f"  {v.label[:36]:<36}{100 * v.gain(turn - 1):>+8.1f} {100 * v.gain(turn):>+8.1f} "
+                      f"{v.result.cumulative()[turn - 1]:>8.1%}  {price}{' [GC]' if c and c.game_changer else ''}")
+    if args.cuts:
+        print(f"Measuring each card's value (leave-one-out, {args.games} games each)…", file=sys.stderr)
+        base, vs = opt.card_values(cards, cmd_card, db, prof, args.games, args.seed, args.workers,
+                                   include_lands=args.include_lands, colors=colors, progress=_progress)
+        vs.sort(key=lambda v: (-v.gain(turn), -v.gain(max(1, turn - 1))))
+        out["values"] = [{"card": v.label, "delta": v.delta} for v in vs]
+        if not args.json:
+            print(f"\nLeast valuable cards (change in games set up by turn {turn} if replaced by a blank):")
+            for v in vs[: args.show]:
+                print(f"  {v.label[:40]:<40}{100 * v.gain(turn - 1):>+8.1f} by T{turn - 1} {100 * v.gain(turn):>+8.1f} by T{turn}")
+            print("\nMost valuable:")
+            for v in vs[::-1][: min(8, args.show)]:
+                print(f"  {v.label[:40]:<40}{100 * v.gain(turn):>+8.1f} by T{turn}")
+            print("  (counterspells and removal always look worthless to a goldfish)")
+    if args.csv:
+        rows = [["add", a["card"]] + [f"{100 * d:.2f}" for d in a["delta"]] for a in out.get("adds", [])]
+        rows += [["cut", v["card"]] + [f"{100 * d:.2f}" for d in v["delta"]] for v in out.get("values", [])]
+        _write_csv(args.csv, ["kind", "card"] + [f"delta_T{t}_points" for t in range(1, turn + 1)], rows)
+    if args.json:
+        print(json.dumps(out))
+
+
+def cmd_mulligan(args):
+    deck, prof, db = _prepared(args)
+    prof.kits += _extra_kits(args, deck, prof, db)
+    sim = _sim_for(deck, prof, db, 3, args=args)       # ensures card data + auto roles
+    turn = prof.max_turn
+    print(f"Trying keep rules over {args.games} games each…", file=sys.stderr)
+    results = opt.tune_mulligans(sim.cards, sim.commander, db, prof, args.games, args.seed, args.workers,
+                                 colors=sim.check_colors, progress=_progress)
+    results.sort(key=lambda cr: (-cr[1].cumulative()[turn - 1], -cr[1].cumulative()[max(0, turn - 2)]))
+    if args.json:
+        print(json.dumps({"kind": "mulligan", "turn": turn,
+                          "rules": [{"rule": opt.describe_keep(c), **c, "result": r.to_dict()} for c, r in results]}))
+        return
+    cur = next((r for c, r in results if c["mulligans"] == 3 and c["keep7"] == 3
+                and (c["min_lands"], c["max_lands"]) == (prof.min_lands, prof.max_lands)), None)
+    print(f"\nKeep rules ranked by games set up by turn {turn}:")
+    for c, r in results[: args.show]:
+        cum = r.cumulative()
+        mark = "  ← current" if r is cur else ""
+        print(f"  {cum[turn - 1]:6.1%} by T{turn}  {cum[max(0, turn - 2)]:6.1%} by T{turn - 1}   {opt.describe_keep(c)}{mark}")
+    if cur and all(r is not cur for _, r in results[: args.show]):
+        print(f"  current rule: {cur.cumulative()[turn - 1]:.1%} by T{turn}")
+    best = results[0][0]
+    print(f"\nTo use the best rule, set in the profile: [mulligan] min_lands = {best['min_lands']}, "
+          f"max_lands = {best['max_lands']}, keep_score = {best['keep7']}, mulligans = {best['mulligans']}")
+    if args.csv:
+        _write_csv(args.csv, ["rule", "mulligans", "keep7", "min_lands", "max_lands"] + [f"by_T{t}" for t in range(1, turn + 1)],
+                   [[opt.describe_keep(c), c["mulligans"], c["keep7"], c["min_lands"], c["max_lands"]]
+                    + [f"{x:.4f}" for x in r.cumulative()] for c, r in results])
+
+
 def cmd_import(args):
     deck = _load(args)
     db = _db(args)
@@ -152,14 +304,13 @@ def cmd_sim(args):
     prof.kits += _extra_kits(args, deck, prof, db)
     if not prof.kits:
         sys.exit("No win lines: pass --profile, --win \"A + B + C\", or --auto-wincons.")
-    sim = _sim_for(deck, prof, db, 0 if args.no_mulligan else 3)
+    sim = _sim_for(deck, prof, db, 0 if args.no_mulligan else prof.mulligans, args=args)
     t0 = time.time()
     res, _ = run_parallel(sim, args.games, args.seed, args.workers)
+    if args.csv:
+        _csv_sim(args.csv, res, sim)
     if args.json:
-        print(json.dumps({"games": res.games, "by_turn": res.cumulative(), "by_kit": dict(res.by_kit),
-                          "deck_roles": dict(sim.deck_roles()),
-                          "roles_seen": {f"T{t}": {r: v / res.games for r, v in c.items()} for t, c in res.role_games.items()}},
-                         indent=2))
+        print(json.dumps({"kind": "sim", "result": res.to_dict(), "deck_roles": dict(sim.deck_roles())}))
         return
     _print_result(deck.name or "deck", res, res.games)
     _print_roles(sim, res)
@@ -178,16 +329,36 @@ def cmd_compare(args):
     prof.kits += _extra_kits(args, deck, prof, db, adds=args.add or [])
     if not prof.kits:
         sys.exit("No win lines: pass --profile, --win \"A + B + C\", or --auto-wincons.")
-    mull = 0 if args.no_mulligan else 3
-    a = _sim_for(deck, prof, db, mull)
-    b = _sim_for(deck, prof, db, mull, swap=(args.cut or [], args.add or []))
+    mull = 0 if args.no_mulligan else prof.mulligans
+    a = _sim_for(deck, prof, db, mull, args=args)
+    b = _sim_for(deck, prof, db, mull, swap=(args.cut or [], args.add or []), args=args)
     ra, rb = run_parallel(a, args.games, args.seed, args.workers, sim_b=b)
-    _print_result("current", ra, ra.games, kits=False)
     label = " ".join([f"+{x}" for x in args.add or []] + [f"-{x}" for x in args.cut or []])
+    if args.csv:
+        _write_csv(args.csv, ["turn", "current", label, "difference_points"],
+                   [[t, f"{x:.4f}", f"{y:.4f}", f"{100 * (y - x):.2f}"]
+                    for t, (x, y) in enumerate(zip(ra.cumulative(), rb.cumulative()), 1)])
+    if args.json:
+        print(json.dumps({"kind": "compare", "label": label, "a": ra.to_dict(), "b": rb.to_dict()}))
+        return
+    _print_result("current", ra, ra.games, kits=False)
     _print_result(f"with {label}", rb, rb.games)
     print("\n  difference (same shuffles):")
     for t, (x, y) in enumerate(zip(ra.cumulative(), rb.cumulative()), 1):
         print(f"    by turn {t}: {100 * (y - x):+.1f} points")
+
+
+def _filters(args) -> Filters:
+    return Filters(max_price=getattr(args, "max_price", None),
+                   game_changers="none" if getattr(args, "no_game_changers", False) else "auto",
+                   gc_limit=getattr(args, "gc_limit", None), max_mv=getattr(args, "max_mv", None))
+
+
+def _add_filter_args(p):
+    p.add_argument("--max-price", type=float, metavar="USD", help="only suggest cards up to this price (cheapest printing)")
+    p.add_argument("--no-game-changers", action="store_true", help="never suggest Game Changers")
+    p.add_argument("--gc-limit", type=int, metavar="N",
+                   help="Game Changer cap for the deck (default: by bracket: 0 for exhibition/core, 3 for upgraded)")
 
 
 def cmd_wincons(args):
@@ -218,7 +389,8 @@ def cmd_suggest(args):
         pass
     try:
         r = suggest(deck, db, theme=args.theme, count=args.count, protect=protect,
-                    scryfall_fill=not args.no_scryfall, max_mv=args.max_mv, bracket=args.bracket)
+                    scryfall_fill=not args.no_scryfall, max_mv=args.max_mv, bracket=args.bracket,
+                    filters=_filters(args))
     except (FetchError, ValueError) as e:
         sys.exit(str(e))
     print(format_report(r))
@@ -242,6 +414,10 @@ def main(argv=None):
             p.add_argument("--turns", type=int, help="last turn to check (default from profile, 5)")
             p.add_argument("--no-mulligan", action="store_true")
             p.add_argument("--json", action="store_true")
+            p.add_argument("--csv", metavar="FILE", help="also write the results as CSV")
+            p.add_argument("--no-colors", action="store_true", help="don't check coloured mana for spells")
+            p.add_argument("--no-auto-roles", action="store_true",
+                           help="don't guess roles (mana, tutors, draw) for cards the profile doesn't mention")
             p.add_argument("--win", action="append", metavar='"A + B + C"',
                            help="a winning board state to count (commander allowed; 'A|B' for alternatives)")
             p.add_argument("--auto-wincons", action="store_true",
@@ -261,6 +437,25 @@ def main(argv=None):
     p.add_argument("--cut", action="append", help="card to cut (repeatable)")
     p.set_defaults(fn=cmd_compare)
 
+    p = sub.add_parser("optimize", help="rank candidate adds and find the cards that matter least")
+    common(p)
+    p.add_argument("--try", dest="try_card", action="append", metavar="CARD", help="a card to test (repeatable)")
+    p.add_argument("--only-try", action="store_true", help="test only the --try cards")
+    p.add_argument("--candidates", type=int, default=25, help="max candidates to test")
+    p.add_argument("--spellbook-candidates", type=int, default=15,
+                   help="how many one-card-away combo pieces from Commander Spellbook to include")
+    p.add_argument("--replace", metavar="CARD", help="card the candidates replace when the deck is full")
+    p.add_argument("--cuts", action="store_true", help="also rank every card by leave-one-out value")
+    p.add_argument("--include-lands", action="store_true", help="include lands in --cuts")
+    p.add_argument("--show", type=int, default=15)
+    _add_filter_args(p)
+    p.set_defaults(fn=cmd_optimize, games=1500)
+
+    p = sub.add_parser("mulligan", help="find the keep rule that wins most")
+    common(p)
+    p.add_argument("--show", type=int, default=10)
+    p.set_defaults(fn=cmd_mulligan, games=1500)
+
     p = sub.add_parser("wincons", help="find win conditions: Commander Spellbook + EDHREC combos")
     common(p, sim=False)
     p.add_argument("--count", type=int, default=15)
@@ -275,6 +470,7 @@ def main(argv=None):
     p.add_argument("--bracket", default="auto",
                    choices=["auto", "all", "exhibition", "core", "upgraded", "optimized", "cedh"],
                    help="which EDHREC decks to compare with (auto guesses from Game Changers and land count)")
+    _add_filter_args(p)
     p.add_argument("--no-scryfall", action="store_true", help="skip the Scryfall gap-filling search")
     p.set_defaults(fn=cmd_suggest)
 

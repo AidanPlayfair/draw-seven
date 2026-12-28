@@ -4,6 +4,9 @@ A goldfish simulator and deck-tuning helper for Commander combo decks.
 
 * **`sim`**: how often your deck has a win set up by turns 1–5 with nobody interacting.
 * **`compare`**: paired test of a change: same shuffles with and without the cards you add or cut.
+* **`optimize`**: ranks candidate adds by how many more games they win, and (with `--cuts`) every
+  card in the deck by how much worse the deck is without it.
+* **`mulligan`**: tries keep rules (mulligan depth, what a 7 needs, land range) and ranks them.
 * **`wincons`**: finds win conditions in your list using [Commander Spellbook](https://commanderspellbook.com)
   and EDHREC, including combos you're one card away from.
 * **Role breakdown** (in `sim`): what share of the deck is ramp, draw, tutors, removal, combo pieces
@@ -52,6 +55,12 @@ goldfish sim examples/uugguu.txt --profile uugguu --auto-wincons \
 # does Artificial Evolution help, in place of Junji?
 goldfish compare examples/uugguu.txt --profile uugguu --add "Artificial Evolution" --cut "Junji, the Midnight Sky"
 
+# which cards would help most, and which matter least? (results also as CSV)
+goldfish optimize examples/uugguu.txt --profile uugguu --cuts --max-price 30 --csv optimize.csv
+
+# best mulligan rule for this deck
+goldfish mulligan examples/uugguu.txt --profile uugguu
+
 # win conditions: complete combos, one-card-away combos, EDHREC's most-played combos
 goldfish wincons https://archidekt.com/decks/123456 --write-kits found.toml
 
@@ -94,6 +103,35 @@ in your deck are ignored, so it's fine to leave lines in for cards you're only c
 * **`[[kit]]`** a win line: slots of `{card = combo-turn cost}`, `commander`, `enabler`, `extra` mana, and `setup` pieces that may be cast on earlier turns. `[groups]` lets you reuse slot sets as `"@NAME"`.
 * **`[[win]]`** the easy way: a **winning board state** as a list of cards (`"A|B"` for alternatives). Costs come from Scryfall, and permanents count as setup. You can also pass these on the command line with `--win "A + B + C"`.
 
+## Optimize and mulligan tuning
+
+`goldfish optimize` tests candidates one at a time on the same shuffles as your current list. It
+puts each one in an empty slot, or in place of `--replace CARD` if the deck is full. Candidates are:
+
+* cards your profile knows that aren't in the deck
+* the pieces that would complete the most winning Commander Spellbook combos
+* anything you pass with `--try`
+
+`--cuts` does leave-one-out: it replaces each card with a blank and reports the change, least
+valuable first. Interaction always scores zero here, because nobody interacts with a goldfish.
+
+`goldfish mulligan` tries every combination of:
+
+* mulligan depth: none, free 7, down to 6, down to 5
+* what a 7 needs to keep: the right land count, a key card from `keep_if_any`, or both
+* several land ranges
+
+It prints the lines to put in your profile's `[mulligan]` section.
+
+Both commands accept `--max-price`, `--no-game-changers` and `--gc-limit`.
+
+## Output: charts, CSV and share links
+
+* `--csv FILE` on `sim`, `compare`, `optimize` and `mulligan`; `--json` for scripts.
+* The web page draws a win-by-turn chart and tables for each result. It has **Copy CSV**,
+  **Download CSV** and **Copy share link**. The link holds your deck and settings, compressed into
+  the URL (`#s=…`). Nothing is uploaded anywhere: whoever opens it gets the same inputs and presses Run.
+
 ## Win-condition finder
 
 `goldfish wincons DECK` asks Commander Spellbook which combos are complete in your list and which are
@@ -101,6 +139,15 @@ one card away. It ranks the one-away cards by how many winning combos they'd com
 EDHREC's most-played combos for your commander. Combos that make something infinite but don't win on
 their own (infinite deaths, ETBs, storm) are paired with payoffs found in your list (e.g. Blood
 Artist, Zulaport Cutthroat, storm cards).
+
+Commander Spellbook's requirements are read too:
+
+* **Templates** like "a Zombie" or "a permanent castable for {C}" are matched against your deck with
+  the template's Scryfall query.
+* **Zones** matter: battlefield pieces count as setup, and graveyard pieces just need to be in the deck.
+* The **mana a combo needs** is added to the combo turn.
+* **Conditional combos** are listed but not simulated: ones that only go near-infinite, or that need
+  "sufficient" creatures in graveyards and the like.
 
 `--auto-wincons` on `sim`/`compare` turns all of those into simulator kits. `--write-kits FILE`
 saves them as TOML so you can edit them into a profile.
@@ -117,7 +164,9 @@ It then lists:
   and of any complete Spellbook combo are protected. Interaction is down-weighted, since a goldfish
   can't measure it.
 
-Game Changers are flagged. Small brackets (e.g. cEDH pages for niche commanders) are built from few
+Filters: `--max-price USD` (cheapest printing, from Scryfall) and `--no-game-changers`. Game
+Changer limits follow the bracket you compare with: none for exhibition and core, up to 3 for
+upgraded, or set `--gc-limit N`. Game Changers and prices are shown next to each card. Small brackets (e.g. cEDH pages for niche commanders) are built from few
 decks, so read their averages loosely.
 
 ## What the model does and doesn't do
@@ -125,13 +174,18 @@ decks, so read their averages loosely.
 * Multiplayer: you draw on turn 1. Free mulligan to 7, then London mulligans to 6 and 5, with a simple
   keep rule (land count plus a key card from `keep_if_any`). Bottomed cards: extra lands first, then
   interaction.
-* One land per turn. Rocks/dorks are cast as early as possible. Colours are checked for **casting the
-  commander only** (lands, fetches, dorks, rituals, moxen). Other spells' colours aren't checked yet.
+* One land per turn. Rocks/dorks are cast as early as possible.
+* **Colours are checked:** the commander must be castable (lands, fetches, dorks, rituals, moxen). Every
+  coloured pip of the spells cast on the combo turn must be payable from that turn's sources (checked
+  as a matching problem). Turn this off with `--no-colors`.
+* **Cards the profile doesn't mention** get a simple automatic role where it's clear-cut: mana
+  rocks/dorks, "search for a card" tutors, cheap card draw. Turn this off with `--no-auto-roles`.
 * A line counts as "set up" when its pieces are in hand (or tutorable, up to two tutors deep) and the
   mana works out: setup pieces fit in earlier turns, everything else on the combo turn.
 * Nobody interacts, and lines are assumed to work once assembled. Counterspells and removal show up as
   dead cards. Use the sim to compare versions of your deck, not as a prediction of real games.
-* Typical speed: about 1,000 games/second per core for a profile with ~30 lines.
+* Typical speed: about 1,200 games/second per core for a profile with ~30 lines. The command line
+  uses all cores but one (`--workers`). The web page runs one Python worker per core, up to 4.
 
 ## Data sources
 

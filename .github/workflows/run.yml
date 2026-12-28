@@ -9,7 +9,7 @@ on:
       command:
         description: "What to run"
         type: choice
-        options: [sim, compare, wincons, suggest, import]
+        options: [sim, compare, optimize, mulligan, wincons, suggest, import]
         default: sim
       deck:
         description: "Deck: a link (Moxfield/Archidekt/MTGGoldfish/ManaBox/mtgo.com) or a file in this repo, e.g. decks/mydeck.txt"
@@ -18,7 +18,7 @@ on:
         description: "Profile name from profiles/ (blank for none)"
         default: uugguu
       options:
-        description: 'Extra options, e.g.  --games 20000 --auto-wincons   or   --add "Vampiric Tutor" --cut "Junji, the Midnight Sky"'
+        description: 'Extra options, e.g.  --games 20000 --auto-wincons   or   --add "Vampiric Tutor" --cut "Junji, the Midnight Sky"   or   --cuts --max-price 20'
         default: "--games 10000"
 
 jobs:

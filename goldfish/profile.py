@@ -42,6 +42,8 @@ class Profile:
     keep_if_any: set[str] = field(default_factory=set)
     min_lands: int = 2
     max_lands: int = 4
+    keep_score: int = 3        # 1 = right land count, 2 = a key card, 3 = both
+    mulligans: int = 3         # 0 = keep any 7; 3 = free 7, then 6, then 5
     bottom_first: list[str] = field(default_factory=list)
     rocks: dict[str, dict] = field(default_factory=dict)
     oneshot: dict[str, dict] = field(default_factory=dict)
@@ -94,6 +96,8 @@ def load_profile(path: str) -> Profile:
         keep_if_any=set(mull.get("keep_if_any", [])),
         min_lands=int(mull.get("min_lands", 2)),
         max_lands=int(mull.get("max_lands", 4)),
+        keep_score=int(mull.get("keep_score", 3)),
+        mulligans=int(mull.get("mulligans", 3)),
         bottom_first=list(mull.get("bottom_first", [])),
         rocks=dict(mana.get("rocks", {})),
         oneshot=dict(mana.get("oneshot", {})),
@@ -149,3 +153,37 @@ def _term(t: str, c: Card) -> bool:
         op, n = m.group(1), int(m.group(2))
         return {"<=": c.mv <= n, ">=": c.mv >= n, "=": c.mv == n, "<": c.mv < n, ">": c.mv > n}[op]
     return c.is_type(t)
+
+
+# --- automatic roles for cards the profile doesn't mention -----------------------------------
+def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
+    """Give unknown cards a simple role so the simulator can value them: mana rocks/dorks, tutors
+    that find any card, and cheap card draw. Returns the names it added. Conservative on purpose:
+    anything unusual should go in the profile by hand."""
+    known = p.known_cards()
+    added = []
+    for n in sorted(set(names)):
+        if n in known:
+            continue
+        c = db.get(n)
+        if c is None or c.is_land:
+            continue
+        o = c.oracle.lower().replace("\n", " ")
+        perm = not (c.is_type("instant") or c.is_type("sorcery"))
+        if perm and c.produced and c.mv <= 3 and re.search(r"\{t\}: add ", o) and "sacrifice" not in o.split("{t}: add")[0][-40:]:
+            gain = 2 if "{c}{c}" in o else 1
+            cols = "".join(x for x in c.produced if x in identity)
+            p.rocks[n] = {"cost": int(c.mv), "gain": gain,
+                          "colors": "*" if set(identity) <= set(cols) else (cols or "C")}
+            added.append(f"{n} (mana)")
+        elif not perm and c.mv <= 3 and re.search(r"search your library for (a|an) card", o):
+            timing = "now"
+            if "on top" in o:
+                timing = "instant_top" if c.is_type("instant") else "next_turn"
+            p.tutors.append(Tutor(n, int(c.mv), "any", timing))
+            added.append(f"{n} (tutor)")
+        elif not perm and c.mv <= 2 and re.search(r"draw (two|three) cards|draw a card", o):
+            cards = 3 if "draw three" in o else 2
+            p.draw[n] = {"cost": int(c.mv), "cards": cards}
+            added.append(f"{n} (draw)")
+    return added

@@ -48,10 +48,19 @@ class Combo:
     popularity: int = 0
     bracket: str = ""
     missing: list[str] = field(default_factory=list)
+    templates: list[tuple[str, str, int]] = field(default_factory=list)   # (name, scryfall query, quantity)
 
     @property
     def wins(self) -> bool:
         return any(WIN_RE.search(p) for p in self.produces)
+
+    @property
+    def conditional(self) -> bool:
+        """Needs a board/graveyard/life condition the simulator can't check (e.g. 'sufficient creature
+        cards in graveyards'), or only goes near-infinite."""
+        pre = self.prerequisites.lower()
+        return any(p.lower().startswith("near-infinite") for p in self.produces) or \
+            any(w in pre for w in ("sufficient", "at least", "or more", "enough "))
 
     @property
     def url(self) -> str:
@@ -75,6 +84,8 @@ def _parse(v: dict, deck_names: set[str], commanders: set[str]) -> Combo:
         mana_value_needed=int(v.get("manaValueNeeded") or 0),
         prerequisites=((v.get("easyPrerequisites") or "") + " " + (v.get("notablePrerequisites") or "")).strip(),
         popularity=int(v.get("popularity") or 0), bracket=v.get("bracketTag") or "", missing=missing,
+        templates=[(r["template"].get("name", ""), r["template"].get("scryfallQuery", ""), int(r.get("quantity", 1)))
+                   for r in v.get("requires", []) if r.get("template")],
     )
 
 
@@ -148,7 +159,31 @@ def _is_permanent(db: CardDB, name: str) -> bool:
     return bool(c) and not (c.is_type("instant") or c.is_type("sorcery"))
 
 
-def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]]) -> Kit | None:
+_TEMPLATE_MEMO: dict[str, list[str]] = {}
+
+
+def template_cards(query: str, deck_names: set[str], db: CardDB) -> list[str]:
+    """Deck cards matching a Commander Spellbook template (a Scryfall query), e.g. "a Zombie"."""
+    if not query:
+        return []
+    if query not in _TEMPLATE_MEMO:
+        cache = os.path.join(CACHE_DIR, "spellbook", "templates",
+                             hashlib.sha1(query.encode()).hexdigest()[:16] + ".json")
+        if os.path.exists(cache) and time.time() - os.path.getmtime(cache) < 7 * 86400:
+            with open(cache) as f:
+                names = json.load(f)
+        else:
+            names = [c.name for c in db.search(f"({query}) legal:commander", limit=3000, store=False)]
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            with open(cache, "w") as f:
+                json.dump(names, f)
+        _TEMPLATE_MEMO[query] = names
+    lower = {n.lower(): n for n in deck_names}
+    return [lower[n.lower()] for n in _TEMPLATE_MEMO[query] if n.lower() in lower]
+
+
+def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
+                 deck_names: set[str] | None = None) -> Kit | None:
     slots, setup = [], set()
     for name in cb.cards:
         zone = cb.zones.get(name, "B")
@@ -158,6 +193,17 @@ def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]]) -> Kit | 
         elif "G" in zone or "L" in zone:
             cost = 0           # needs to be in the graveyard/library: having it counts
         slots.append({name: cost})
+    # template requirements ("a Zombie", "a permanent castable for {C}"): any matching deck card
+    for tname, query, qty in cb.templates:
+        if deck_names is None:
+            continue
+        matches = [m for m in template_cards(query, deck_names, db) if m not in cb.cards]
+        if len(matches) < qty:
+            return None
+        group = {m: _cost(db, m) for m in matches}
+        for _ in range(qty):
+            slots.append(dict(group))
+        setup |= {m for m in matches if _is_permanent(db, m)}
     if not cb.wins:
         group = None
         for feat in cb.produces:
@@ -196,9 +242,12 @@ def auto_kits(deck: Deck, db: CardDB) -> list[Kit]:
     res = spellbook(deck)
     db.ensure({c for cb in res["included"] for c in cb.cards})
     pay = deck_payoffs(deck, db)
+    names = set(deck.main)
     kits, seen = [], set()
     for cb in sorted(res["included"], key=lambda c: -c.popularity):
-        k = combo_to_kit(cb, db, pay)
+        if cb.conditional:
+            continue
+        k = combo_to_kit(cb, db, pay, names)
         if k is None:
             continue
         sig = tuple(sorted(tuple(sorted(s)) for s in k.slots))
@@ -229,7 +278,7 @@ def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None
     L.append(f"## Complete in your deck: {len(inc)} combos ({len(wins)} win on their own)")
     for cb in wins[:limit]:
         L.append(f"* {' + '.join(cb.cards)}{' (+ commander)' if cb.needs_commander else ''} — "
-                 f"{', '.join(cb.produces[:3])}  [{cb.url}]")
+                 f"{', '.join(cb.produces[:3])}{'  (conditional: not simulated)' if cb.conditional else ''}  [{cb.url}]")
         if cb.prerequisites:
             L.append(f"    needs: {cb.prerequisites[:160]}")
     if engines:

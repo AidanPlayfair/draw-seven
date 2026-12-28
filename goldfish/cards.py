@@ -36,6 +36,8 @@ class Card:
     game_changer: bool = False
     edhrec_rank: int | None = None
     keywords: list = field(default_factory=list)
+    price: float | None = None        # cheapest USD price on Scryfall (None = unknown)
+    priced: bool = False              # True once Scryfall price data has been read
 
     # --- type helpers ---------------------------------------------------
     @property
@@ -90,6 +92,7 @@ class Card:
         mana_cost = d.get("mana_cost") or (faces[0].get("mana_cost", "") if faces else "")
         oracle = d.get("oracle_text") or " // ".join(f.get("oracle_text", "") for f in faces)
         colors = d.get("colors") or (faces[0].get("colors", []) if faces else [])
+        prices = [float(v) for k, v in (d.get("prices") or {}).items() if k.startswith("usd") and v]
         return cls(
             name=d["name"],
             mv=float(d.get("cmc", 0) or 0),
@@ -102,6 +105,8 @@ class Card:
             game_changer=bool(d.get("game_changer", False)),
             edhrec_rank=d.get("edhrec_rank"),
             keywords=list(d.get("keywords", [])),
+            price=min(prices) if prices else None,
+            priced=True,
         )
 
     def to_dict(self) -> dict:
@@ -140,9 +145,10 @@ class CardDB:
             raise KeyError(name)
         return c
 
-    def ensure(self, names) -> list[str]:
-        """Fetch any names not cached yet. Returns names Scryfall couldn't find."""
-        missing = sorted({n for n in names if self.get(n) is None})
+    def ensure(self, names, prices: bool = False) -> list[str]:
+        """Fetch any names not cached yet (or cached without prices, if prices=True).
+        Returns names Scryfall couldn't find."""
+        missing = sorted({n for n in names if self.get(n) is None or (prices and not self.get(n).priced)})
         if not missing or self.offline:
             return missing
         not_found = []
@@ -173,8 +179,8 @@ class CardDB:
         self.save()
         return still
 
-    def search(self, query: str, limit: int = 40, order: str = "edhrec") -> list[Card]:
-        """Scryfall full-text search. Results are cached into the DB too."""
+    def search(self, query: str, limit: int = 40, order: str = "edhrec", store: bool = True) -> list[Card]:
+        """Scryfall full-text search. Results are cached into the DB too (unless store=False)."""
         if self.offline:
             return []
         url = f"{SCRYFALL}/cards/search?" + urllib.parse.urlencode({"q": query, "order": order})
@@ -186,9 +192,11 @@ class CardDB:
                 break
             for d in res.get("data", []):
                 c = Card.from_scryfall(d)
-                self.add(c)
+                if store:
+                    self.add(c)
                 out.append(c)
             url = res.get("next_page") if res.get("has_more") else None
             time.sleep(0.1)
-        self.save()
+        if store:
+            self.save()
         return out[:limit]

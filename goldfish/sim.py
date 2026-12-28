@@ -42,6 +42,13 @@ class Result:
             out.append(c / self.games if self.games else 0.0)
         return out
 
+    def to_dict(self) -> dict:
+        return {"games": self.games, "max_turn": self.max_turn,
+                "first_win": {str(k): v for k, v in self.first_win.items()},
+                "by_turn": self.cumulative(), "by_kit": dict(self.by_kit),
+                "role_games": {str(t): dict(c) for t, c in self.role_games.items()},
+                "role_cards": {str(t): dict(c) for t, c in self.role_cards.items()}}
+
     def merge(self, other: "Result"):
         self.games += other.games
         self.first_win.update(other.first_win)
@@ -78,6 +85,8 @@ class Simulator:
         self.commander = commander
         self.identity = commander.color_identity or "WUBRG"
         self.mulligans = mulligans
+        self.keep7 = profile.keep_score   # keep-score needed for a 7 (lands in range +1, key card +2)
+        self.keep6 = min(2, self.keep7)
         self.cards = list(cards) + [EMPTY] * max(0, 99 - len(cards))
         self._prep()
 
@@ -108,6 +117,11 @@ class Simulator:
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
+        self._cmd_cache: dict = {}
+        self._pips: dict[str, str] = {}
+        self.check_colors = True
+        self._supply = None
+        self._led = {n for n, o in self.p.oneshot.items() if o.get("empties_hand")}
         from .suggest import role_tags
         pieces = self.p.known_cards()
         self.roles: dict[str, set] = {}
@@ -189,7 +203,7 @@ class Simulator:
                 bottomed.remove(c)
             lib = order[7:] + bottomed
             last = i == len(sizes) - 1
-            need = 3 if size == 7 else 2
+            need = self.keep7 if size == 7 else self.keep6
             if last or self._keep_score(hand) >= need:
                 return hand + lib, size
         raise AssertionError
@@ -261,6 +275,17 @@ class Simulator:
         return self._pay_commander(src)
 
     def commander_turns(self, order: list[str], hsz: int, T: int) -> tuple[int | None, int | None]:
+        key = (id(order), hsz)
+        hit = self._cmd_cache.get(key)
+        if hit is not None and hit[3] is order:
+            f, a = hit[1], hit[2]
+            return (f if f is not None and f <= T else None, a if a is not None and a <= T else None)
+        res = self._commander_turns(order, hsz, self.p.max_turn)
+        self._cmd_cache = {key: (self.p.max_turn,) + res + (order,)}
+        f, a = res
+        return (f if f is not None and f <= T else None, a if a is not None and a <= T else None)
+
+    def _commander_turns(self, order: list[str], hsz: int, T: int) -> tuple[int | None, int | None]:
         free = anyt = None
         for t in range(1, T + 1):
             h = order[: hsz + t]
@@ -325,9 +350,9 @@ class Simulator:
                 for card, cost in slot.items():
                     for used, sc in self._sources(card, hs, T, 2, memo):
                         if card in kit.setup and cost > 0:
-                            o = (used, 0, tuple(sorted(sc + (cost,))))
+                            o = (used, 0, tuple(sorted(sc + (cost,))), "")
                         else:
-                            o = (used, cost, tuple(sorted(sc)))
+                            o = (used, cost, tuple(sorted(sc)), self.card_pips(card) if cost > 0 else "")
                         opts[o] = True
                 if not opts:
                     ok = False
@@ -345,22 +370,91 @@ class Simulator:
                 if not enab:
                     continue
             slot_opts.sort(key=len)
+            # cheapest possible cost of the remaining slots, for pruning
+            mins = [min(c + sum(sc) for _, c, sc, _ in opts) for opts in slot_opts]
+            suffix = [0] * (len(mins) + 1)
+            for i in range(len(mins) - 1, -1, -1):
+                suffix[i] = suffix[i + 1] + mins[i]
+            base = (self.cmd_mv if kit.commander else 0)
+            if kit.extra + pen + base + suffix[0] > upper:
+                continue
+            self._supply = self._combo_supply(hand, T, kit.commander) if self.check_colors else None
             for e in enab:
-                if self._dfs(slot_opts, 0, set(e[0]), kit.extra + pen, list(e[1]), kit, hs, early, combo, upper):
+                if self._dfs(slot_opts, 0, set(e[0]), kit.extra + pen, list(e[1]), "", kit, hs, early, combo,
+                             upper - base, suffix):
                     return kit.name
         return None
 
-    def _dfs(self, slot_opts, i, used, cc, setup, kit, hs, early, combo, upper):
-        if cc > upper:
+    def _dfs(self, slot_opts, i, used, cc, setup, pips, kit, hs, early, combo, upper, suffix):
+        if cc + sum(setup) + suffix[i] > upper:
             return False
         if i == len(slot_opts):
-            return self._affordable(used, cc, setup, kit, hs, early, combo)
-        for u, c, sc in slot_opts[i]:
-            if used.intersection(u):
+            if not self._affordable(used, cc, setup, kit, hs, early, combo):
+                return False
+            return self._supply is None or self._colors_ok(pips, used)
+        for u, c, sc, pp in slot_opts[i]:
+            if not used.isdisjoint(u):
                 continue
-            if self._dfs(slot_opts, i + 1, used | set(u), cc + c, setup + list(sc), kit, hs, early, combo, upper):
+            if self._dfs(slot_opts, i + 1, used | set(u), cc + c, setup + list(sc), pips + pp, kit, hs, early,
+                         combo, upper, suffix):
                 return True
         return False
+
+    # ----------------------------------------------------------------- colours
+    def card_pips(self, name: str) -> str:
+        p = self._pips.get(name)
+        if p is None:
+            c = self.card.get(name) or self.db.get(name)
+            p = "".join(x for x in (c.pips if c else "") if x in self.identity)
+            self._pips[name] = p
+        return p
+
+    def _combo_supply(self, hand: list[str], T: int, with_cmd: bool) -> list[tuple[str, str]]:
+        """Coloured mana available on the combo turn: (colours, source name) per mana."""
+        lands = sorted((c for c in hand if self.is_land.get(c)), key=lambda c: -len(self.land_colors.get(c, "")))
+        plays = lands[:T]
+        g = "".join(col for n, col in self.global_lands.items() if n in plays)
+        sup = [(self.land_colors.get(c, "C") + g, c) for c in plays]
+        for n, r in self.p.rocks.items():
+            if n in hand and int(r.get("cost", 1)) <= T - 1:
+                cols = r.get("colors", "*")
+                sup += [(self.identity if cols == "*" else cols, n)] * int(r.get("gain", 1))
+        for n, o in self.p.oneshot.items():
+            if n not in hand:
+                continue
+            cols = o.get("colors", "*")
+            if o.get("needs"):
+                sup += [(cols[0], n)] * int(o.get("gain", 1))
+            else:
+                sup += [(self.identity if cols == "*" else cols, n)] * int(o.get("gain", 1))
+        if with_cmd:
+            for n, gn in self.p.commander_mox.items():
+                if n in hand:
+                    sup += [(self.commander.color_identity or self.identity, n)] * int(gn)
+        for n, gn in self.p.land_mox.items():
+            if n in hand:
+                sup += [(self.identity, n)] * int(gn)
+        return sup
+
+    def _colors_ok(self, pips: str, used: set) -> bool:
+        """Can the combo turn's coloured pips all be paid? (bipartite matching, pips <= ~10)"""
+        if not pips:
+            return True
+        sup = [cols for cols, src in self._supply if src not in used or src in self._led]
+        if len(sup) < len(pips):
+            return False
+        match = [-1] * len(sup)
+
+        def aug(i, seen):
+            for j, cols in enumerate(sup):
+                if pips[i] in cols and j not in seen:
+                    seen.add(j)
+                    if match[j] < 0 or aug(match[j], seen):
+                        match[j] = i
+                        return True
+            return False
+
+        return all(aug(i, set()) for i in range(len(pips)))
 
     def _affordable(self, used, cc, setup, kit, hs, early, combo) -> bool:
         budget = combo

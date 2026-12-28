@@ -93,3 +93,52 @@ class TestSim(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNewFeatures(unittest.TestCase):
+    def test_colour_check_blocks_offcolour(self):
+        db = _db()
+        db.add(Card("Blue Piece", 2, "Artifact", "{U}{U}", "U", "U"))
+        # only Swamps and Forests: Uugguu can't even be cast, and UU pieces can't be paid
+        cards = ["Forest"] * 18 + ["Swamp"] * 18 + ["Blue Piece", "Combo B"] + ["Filler"] * 61
+        prof = Profile(kits=[Kit("A+B", [{"Blue Piece": 2}, {"Combo B": 2}], commander=False)])
+        sim = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, prof)
+        res, _ = run_parallel(sim, 300, seed=2, workers=1)
+        self.assertEqual(res.cumulative()[-1], 0.0)
+        sim.check_colors = False
+        res2, _ = run_parallel(sim, 300, seed=2, workers=1)
+        self.assertGreater(res2.cumulative()[-1], 0.0)
+
+    def test_auto_fill_roles(self):
+        from goldfish.profile import auto_fill
+        db = _db()
+        db.add(Card("Talisman X", 2, "Artifact", "{2}", "", "", produced="UB", oracle="{T}: Add {U} or {B}."))
+        db.add(Card("Tutor Spell", 2, "Sorcery", "{1}{B}", "B", "B", oracle="Search your library for a card, put it into your hand."))
+        p = Profile()
+        added = auto_fill(p, ["Talisman X", "Tutor Spell", "Forest"], db, "BGU")
+        self.assertIn("Talisman X", p.rocks)
+        self.assertEqual(p.tutors[0].name, "Tutor Spell")
+        self.assertEqual(len(added), 2)
+
+    def test_conditional_combo(self):
+        from goldfish.wincons import Combo
+        c = Combo("1", ["A", "B"], {}, False, ["Near-infinite lifeloss"], prerequisites="sufficient creatures")
+        self.assertTrue(c.wins and c.conditional)
+
+    def test_template_slot(self):
+        from goldfish import wincons
+        db = _db()
+        wincons._TEMPLATE_MEMO["t:zombie"] = ["Combo B"]
+        cb = wincons.Combo("1", ["Combo A"], {"Combo A": "B"}, False, ["Infinite lifeloss"],
+                           templates=[("A Zombie", "t:zombie", 1)])
+        k = wincons.combo_to_kit(cb, db, {}, {"Combo A", "Combo B"})
+        self.assertEqual(k.slots[-1], {"Combo B": 2})
+        self.assertIsNone(wincons.combo_to_kit(cb, db, {}, {"Combo A"}))
+
+    def test_mulligan_tuner_runs(self):
+        from goldfish import optimize as opt
+        db = _db()
+        cards = ["Forest"] * 12 + ["Island"] * 12 + ["Swamp"] * 12 + ["Combo A", "Combo B"] + ["Filler"] * 61
+        prof = Profile(kits=[Kit("A+B", [{"Combo A": 2}, {"Combo B": 2}], setup={"Combo A", "Combo B"})])
+        out = opt.tune_mulligans(cards, db.get("Uugguu, the Omniplasm"), db, prof, games=100)
+        self.assertTrue(len(out) >= 10)

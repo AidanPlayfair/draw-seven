@@ -7,48 +7,69 @@
 <style>
   :root {
     --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6860; --line: #e2dfd7;
-    --accent: #2f5d50; --accent-ink: #ffffff; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --accent: #2f5d50; --accent-ink: #ffffff; --b: #c9853a; --good: #2f7d4f; --bad: #b4452f;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #151514; --panel: #1e1e1c; --ink: #ecebe6; --muted: #a19e95; --line: #33322f; --accent: #6fb39c; --accent-ink: #0e1a16; }
+    :root { --bg: #151514; --panel: #1e1e1c; --ink: #ecebe6; --muted: #a19e95; --line: #33322f;
+      --accent: #6fb39c; --accent-ink: #0e1a16; --b: #e0a35f; --good: #6fc08d; --bad: #e07a63; }
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
-  header { padding: 28px 20px 8px; max-width: 1100px; margin: 0 auto; }
+  header { padding: 28px 20px 8px; max-width: 1180px; margin: 0 auto; }
   h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
   header p { margin: 4px 0 0; color: var(--muted); }
-  main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  main { max-width: 1180px; margin: 0 auto; padding: 12px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
   label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
   label:first-child { margin-top: 0; }
   .hint { color: var(--muted); font-size: 12.5px; font-weight: 400; }
   textarea, input, select { width: 100%; font: 13px/1.45 var(--mono); color: var(--ink); background: transparent;
     border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  select { font-family: system-ui, sans-serif; }
   textarea { resize: vertical; }
-  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea:focus, input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
   .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
-  .row > div { flex: 1 1 120px; }
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-  .tab { border: 0; background: none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .row > div { flex: 1 1 110px; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-x: auto; }
+  .tab { border: 0; background: none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 8px 11px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
   .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
   .pane { display: none; } .pane.on { display: block; }
-  button.run { margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  button.run:disabled { opacity: .55; cursor: wait; }
+  .btn { margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .ghost { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 6px 10px; font: 13px system-ui, sans-serif; cursor: pointer; }
   button.link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 12.5px; text-decoration: underline; }
-  pre#out { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 var(--mono); min-height: 320px; }
-  #status { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 var(--mono); }
+  #status { color: var(--muted); font-size: 13px; margin: 8px 0 10px; }
   details summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-top: 12px; }
-  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; margin-top: 8px; }
   .check input { width: auto; }
-  footer { max-width: 1100px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: 12.5px; }
+  #actions { display: none; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; }
+  #summary h3 { font-size: 14px; margin: 18px 0 6px; }
+  #summary h3:first-child { margin-top: 4px; }
+  .big { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .big small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  .scroll { overflow-x: auto; }
+  svg text { fill: var(--muted); font: 11px system-ui, sans-serif; }
+  svg .v { fill: var(--ink); font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  #sharebox { display: none; margin-bottom: 10px; }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: 12.5px; }
   a { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
   <h1>edh-goldfish</h1>
-  <p>Goldfish win rates, paired card tests, win-condition finding and EDHREC-based suggestions for Commander decks. Runs entirely in your browser.</p>
+  <p>Goldfish win rates, card tests, mulligan tuning, win-condition finding and EDHREC suggestions for Commander decks. Runs entirely in your browser.</p>
 </header>
 
 <main>
@@ -75,30 +96,52 @@
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-pane="sim" aria-selected="true">Simulate</button>
       <button class="tab" role="tab" data-pane="compare" aria-selected="false">Compare</button>
+      <button class="tab" role="tab" data-pane="optimize" aria-selected="false">Optimize</button>
+      <button class="tab" role="tab" data-pane="mulligan" aria-selected="false">Mulligans</button>
       <button class="tab" role="tab" data-pane="wincons" aria-selected="false">Win cons</button>
       <button class="tab" role="tab" data-pane="suggest" aria-selected="false">Suggest</button>
     </div>
 
-    <div class="pane on" id="pane-sim">
+    <div id="simopts">
       <div class="row">
-        <div><label for="games">Games</label><input id="games" type="number" min="100" step="100" value="2000"></div>
+        <div><label for="games">Games</label><input id="games" type="number" min="100" step="100" value="4000"></div>
         <div><label for="turns">Last turn</label><input id="turns" type="number" min="1" max="10" value="5"></div>
         <div><label for="seed">Seed</label><input id="seed" type="number" value="1"></div>
       </div>
       <label class="check"><input type="checkbox" id="nomull"> No mulligans</label>
-      <label class="check"><input type="checkbox" id="auto"> Also count every winning combo Commander Spellbook finds in the deck</label>
+      <label class="check"><input type="checkbox" id="auto"> Also count every winning combo Commander Spellbook finds</label>
+      <label class="check"><input type="checkbox" id="nocolors"> Don't check coloured mana</label>
     </div>
+
+    <div class="pane on" id="pane-sim"></div>
 
     <div class="pane" id="pane-compare">
       <div class="row">
         <div><label for="adds">Add <span class="hint">(one per line)</span></label><textarea id="adds" rows="4">Artificial Evolution</textarea></div>
         <div><label for="cuts">Cut <span class="hint">(one per line)</span></label><textarea id="cuts" rows="4">Junji, the Midnight Sky</textarea></div>
       </div>
-      <p class="hint">Both versions play the same shuffles, so the difference is reliable even with fewer games. Uses the games / turns settings from Simulate.</p>
+      <p class="hint">Both versions play the same shuffles, so differences are reliable even with fewer games.</p>
+    </div>
+
+    <div class="pane" id="pane-optimize">
+      <div class="row">
+        <div><label for="ncand">Candidates</label><input id="ncand" type="number" min="1" max="60" value="20"></div>
+        <div><label for="oprice">Max price (USD)</label><input id="oprice" type="number" min="0" step="1" placeholder="any"></div>
+        <div><label for="replace">Replace <span class="hint">(if deck is full)</span></label><input id="replace" placeholder="card name"></div>
+      </div>
+      <label for="trylist">Also test <span class="hint">(one per line)</span></label>
+      <textarea id="trylist" rows="3" placeholder="Vampiric Tutor"></textarea>
+      <label class="check"><input type="checkbox" id="ocuts"> Also rank every card by how much the deck needs it (slower)</label>
+      <label class="check"><input type="checkbox" id="onogc"> No Game Changers</label>
+      <p class="hint">Candidates: cards your profile knows that aren't in the deck, cards that complete a Commander Spellbook combo, and your list above. Uses the games setting per card, so start with 1000–2000.</p>
+    </div>
+
+    <div class="pane" id="pane-mulligan">
+      <p class="hint">Tries every combination of mulligan depth (none, free 7, down to 6, down to 5), what a 7 needs to keep (right land count, a key card, or both) and land ranges, on the same shuffles.</p>
     </div>
 
     <div class="pane" id="pane-wincons">
-      <p class="hint">Lists combos complete in your deck and the cards that would complete the most combos you're one card away from (Commander Spellbook), plus EDHREC's most-played combos. If Commander Spellbook blocks requests from this page, you'll get the EDHREC part only; the <b>Run goldfish</b> GitHub Action and the command line always get the full report.</p>
+      <p class="hint">Combos complete in your deck and the cards that would complete the most combos you're one card away from (Commander Spellbook), plus EDHREC's most-played combos. If Commander Spellbook blocks requests from this page you'll get the EDHREC part only; the <b>Run goldfish</b> GitHub Action and the command line always get the full report.</p>
     </div>
 
     <div class="pane" id="pane-suggest">
@@ -110,14 +153,26 @@
             <option value="exhibition">Exhibition</option><option value="core">Core</option>
             <option value="upgraded">Upgraded</option><option value="optimized">Optimized</option><option value="cedh">cEDH</option>
           </select></div>
-        <div><label for="theme">EDHREC theme <span class="hint">(optional)</span></label><input id="theme" placeholder="clones, reanimator…"></div>
+        <div><label for="theme">EDHREC theme</label><input id="theme" placeholder="clones, reanimator…"></div>
         <div><label for="count">Suggestions</label><input id="count" type="number" min="3" max="30" value="10"></div>
       </div>
+      <div class="row">
+        <div><label for="sprice">Max price (USD)</label><input id="sprice" type="number" min="0" step="1" placeholder="any"></div>
+        <div><label for="gclimit">Game Changer cap</label><input id="gclimit" type="number" min="0" placeholder="by bracket"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="snogc"> No Game Changers</label>
     </div>
 
-    <button class="run" id="run" disabled>Loading…</button>
+    <button class="btn" id="run" disabled>Loading…</button>
     <p id="status">Starting Python (first load takes a few seconds)…</p>
-    <pre id="out"></pre>
+    <div id="actions">
+      <button class="ghost" id="copycsv">Copy CSV</button>
+      <button class="ghost" id="dlcsv">Download CSV</button>
+      <button class="ghost" id="share">Copy share link</button>
+    </div>
+    <div id="sharebox"><input id="shareurl" readonly aria-label="Share link"></div>
+    <div id="summary"></div>
+    <details id="textwrap"><summary>Text output</summary><pre id="out"></pre></details>
   </section>
 </main>
 
@@ -128,17 +183,22 @@
 </footer>
 
 <script>
+{
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
-  "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/cli.py",
-  "goldfish/web.py", "profiles/uugguu.toml", "profiles/template.toml", "examples/uugguu.txt",
+  "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/optimize.py",
+  "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/template.toml", "examples/uugguu.txt",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
 const $ = (id) => document.getElementById(id);
-const store = (k, v) => { try { v === undefined ? null : localStorage.setItem("gf:" + k, v); return localStorage.getItem("gf:" + k); } catch { return null; } };
+const SIMKINDS = new Set(["sim", "compare", "optimize", "mulligan"]);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const pts = (x) => { const v = 100 * x; return `<span class="${v > 0.05 ? "pos" : v < -0.05 ? "neg" : ""}">${v >= 0 ? "+" : ""}${v.toFixed(1)}</span>`; };
+const store = (k, v) => { try { if (v !== undefined) localStorage.setItem("gf:" + k, v); return localStorage.getItem("gf:" + k); } catch { return null; } };
 
-// Python runs in a Web Worker so the page stays responsive and synchronous requests are allowed.
+// ---------- Python workers (one per core, up to 4) ----------
 const workerSrc = `
 importScripts("${PYODIDE}pyodide.js");
 let py;
@@ -156,51 +216,63 @@ const ready = (async () => {
 })().catch((e) => postMessage({ error: String(e) }));
 onmessage = async (e) => {
   await ready;
-  if (e.data.file) { postMessage({ file: e.data.file, text: py.FS.readFile("/app/" + e.data.file, { encoding: "utf8" }) }); return; }
-  py.globals.set("REQ", py.toPy(e.data));
-  try { postMessage({ out: py.runPython("handle(REQ)") }); }
-  catch (err) { postMessage({ out: "Error: " + err }); }
+  const { id, file, req } = e.data;
+  if (file) { postMessage({ id, text: py.FS.readFile("/app/" + file, { encoding: "utf8" }) }); return; }
+  py.globals.set("REQ", py.toPy(req));
+  try { postMessage({ id, res: JSON.parse(py.runPython("handle(REQ)")) }); }
+  catch (err) { postMessage({ id, res: { out: "", log: "Error: " + err } }); }
 };`;
-const worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" })));
-let started = 0;
-worker.onmessage = (e) => {
-  const d = e.data;
-  if (d.error) { $("status").textContent = "Couldn't start: " + d.error; return; }
-  if (d.ready) {
-    $("run").disabled = false; $("run").textContent = "Run";
-    $("status").textContent = "Ready.";
-    if (!$("profile").value) loadProfile();
-    return;
-  }
-  if (d.file) {
-    if (d.file.startsWith("profiles/")) $("profile").value = d.text;
-    else $("deck").value = d.text;
-    return;
-  }
-  if ("out" in d) {
-    $("out").textContent = d.out || "(no output)";
-    $("status").textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s.`;
-    $("run").disabled = false; $("run").textContent = "Run";
-  }
-};
+const NW = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+const blobURL = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+const workers = [];
+const pending = new Map();
+let nextId = 1, readyCount = 0;
+function call(w, msg) {
+  return new Promise((resolve) => { const id = nextId++; pending.set(id, resolve); workers[w].postMessage({ ...msg, id }); });
+}
+for (let i = 0; i < NW; i++) {
+  const w = new Worker(blobURL);
+  w.onmessage = (e) => {
+    const d = e.data;
+    if (d.error) { $("status").textContent = "Couldn't start: " + d.error; return; }
+    if (d.ready) {
+      readyCount++;
+      if (readyCount === 1) {
+        $("run").disabled = false; $("run").textContent = "Run";
+        $("status").textContent = NW > 1 ? `Ready (starting ${NW - 1} more worker${NW > 2 ? "s" : ""} in the background).` : "Ready.";
+        initFromHash().then((had) => { if (!had && !$("profile").value) loadProfile(); });
+      } else if (readyCount === NW) {
+        if (!busy) $("status").textContent = `Ready: ${NW} workers.`;
+      }
+      return;
+    }
+    const r = pending.get(d.id); if (r) { pending.delete(d.id); r(d); }
+  };
+  workers.push(w);
+}
 
-function loadProfile() {
+// ---------- UI state ----------
+let pane = "sim", busy = false, last = null, profileLoaded = "";
+async function loadProfile() {
   const f = $("profileSel").value;
-  if (!f) { $("profile").value = ""; return; }
-  worker.postMessage({ file: f });
+  if (!f) { $("profile").value = ""; profileLoaded = ""; return; }
+  const d = await call(0, { file: f });
+  $("profile").value = d.text; profileLoaded = d.text;
 }
 $("profileSel").onchange = loadProfile;
-$("example").onclick = () => worker.postMessage({ file: "examples/uugguu.txt" });
+$("example").onclick = async () => { $("deck").value = (await call(0, { file: "examples/uugguu.txt" })).text; store("deck", $("deck").value); };
 
-let pane = "sim";
-document.querySelectorAll(".tab").forEach((t) => t.onclick = () => {
-  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
-  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + t.dataset.pane));
-  pane = t.dataset.pane;
-});
+function setPane(p) {
+  pane = p;
+  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.pane === p)));
+  document.querySelectorAll(".pane").forEach((x) => x.classList.toggle("on", x.id === "pane-" + p));
+  $("simopts").style.display = SIMKINDS.has(p) ? "" : "none";
+}
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setPane(t.dataset.pane));
 
-// remember inputs between visits (this browser only)
-for (const id of ["deck", "wins", "adds", "cuts", "games", "turns", "theme"]) {
+const FIELDS = ["deck", "wins", "adds", "cuts", "games", "turns", "seed", "theme", "trylist", "ncand", "oprice", "replace", "sprice", "gclimit", "count", "bracket"];
+const CHECKS = ["nomull", "auto", "nocolors", "ocuts", "onogc", "snogc"];
+for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
   $(id).addEventListener("input", () => store(id, $(id).value));
 }
@@ -208,31 +280,262 @@ for (const id of ["deck", "wins", "adds", "cuts", "games", "turns", "theme"]) {
 const q = (s) => '"' + s.replace(/"/g, '\\"') + '"';
 const lines = (id) => $(id).value.split("\n").map((s) => s.trim()).filter(Boolean);
 
-$("run").onclick = () => {
-  if (!$("deck").value.trim()) { $("status").textContent = "Paste a decklist first."; return; }
-  const args = [];
-  if (pane === "sim" || pane === "compare") {
-    args.push("--games", $("games").value || "2000", "--turns", $("turns").value || "5", "--seed", $("seed").value || "1");
-    if ($("nomull").checked) args.push("--no-mulligan");
-    if ($("auto").checked) args.push("--auto-wincons");
-    for (const w of lines("wins")) args.push("--win", q(w));
+function buildArgs(kind) {
+  const a = [];
+  if (SIMKINDS.has(kind)) {
+    a.push("--turns", $("turns").value || "5");
+    if ($("nomull").checked) a.push("--no-mulligan");
+    if ($("auto").checked) a.push("--auto-wincons");
+    if ($("nocolors").checked) a.push("--no-colors");
+    for (const w of lines("wins")) a.push("--win", q(w));
   }
-  if (pane === "compare") {
-    for (const a of lines("adds")) args.push("--add", q(a));
-    for (const c of lines("cuts")) args.push("--cut", q(c));
+  if (kind === "compare") {
+    for (const x of lines("adds")) a.push("--add", q(x));
+    for (const x of lines("cuts")) a.push("--cut", q(x));
   }
-  if (pane === "wincons") args.push("--count", "15");
-  if (pane === "suggest") {
-    args.push("--bracket", $("bracket").value, "--count", $("count").value || "10");
-    if ($("theme").value.trim()) args.push("--theme", $("theme").value.trim());
+  if (kind === "optimize") {
+    a.push("--candidates", $("ncand").value || "20", "--show", "60");
+    for (const x of lines("trylist")) a.push("--try", q(x));
+    if ($("oprice").value) a.push("--max-price", $("oprice").value);
+    if ($("replace").value.trim()) a.push("--replace", q($("replace").value.trim()));
+    if ($("ocuts").checked) a.push("--cuts");
+    if ($("onogc").checked) a.push("--no-game-changers");
   }
-  $("run").disabled = true; $("run").textContent = "Running…";
-  $("status").textContent = pane === "suggest" || pane === "wincons"
-    ? "Fetching EDHREC and Scryfall data…" : "Simulating (looking up card data first)…";
-  $("out").textContent = "";
-  started = performance.now();
-  worker.postMessage({ command: pane, deck: $("deck").value, profile: $("profile").value, args: args.join(" ") });
+  if (kind === "wincons") a.push("--count", "15");
+  if (kind === "suggest") {
+    a.push("--bracket", $("bracket").value, "--count", $("count").value || "10");
+    if ($("theme").value.trim()) a.push("--theme", $("theme").value.trim());
+    if ($("sprice").value) a.push("--max-price", $("sprice").value);
+    if ($("gclimit").value) a.push("--gc-limit", $("gclimit").value);
+    if ($("snogc").checked) a.push("--no-game-changers");
+  }
+  return a.join(" ");
+}
+
+// ---------- merging results from several workers ----------
+function mergeRes(list) {
+  const m = { games: 0, max_turn: list[0].max_turn, first_win: {}, by_kit: {}, role_games: {}, role_cards: {} };
+  const add = (dst, src) => { for (const k in src) dst[k] = (dst[k] || 0) + src[k]; };
+  for (const r of list) {
+    m.games += r.games; add(m.first_win, r.first_win); add(m.by_kit, r.by_kit);
+    for (const t in r.role_games) { m.role_games[t] = m.role_games[t] || {}; add(m.role_games[t], r.role_games[t]); }
+    for (const t in r.role_cards) { m.role_cards[t] = m.role_cards[t] || {}; add(m.role_cards[t], r.role_cards[t]); }
+  }
+  m.by_turn = []; let c = 0;
+  for (let t = 1; t <= m.max_turn; t++) { c += m.first_win[t] || 0; m.by_turn.push(m.games ? c / m.games : 0); }
+  return m;
+}
+function weighted(items, games) {           // average arrays weighted by games
+  const tot = games.reduce((a, b) => a + b, 0), out = items[0].map(() => 0);
+  items.forEach((arr, i) => arr.forEach((v, j) => out[j] += v * games[i] / tot));
+  return out;
+}
+function merge(kind, parts) {
+  if (parts.length === 1) return parts[0];
+  if (kind === "sim") return { kind, result: mergeRes(parts.map((p) => p.result)), deck_roles: parts[0].deck_roles };
+  if (kind === "compare") return { kind, label: parts[0].label, a: mergeRes(parts.map((p) => p.a)), b: mergeRes(parts.map((p) => p.b)) };
+  if (kind === "mulligan") {
+    const by = new Map();
+    for (const p of parts) for (const r of p.rules) {
+      const k = [r.mulligans, r.keep7, r.min_lands, r.max_lands].join();
+      if (!by.has(k)) by.set(k, { ...r, results: [] }); by.get(k).results.push(r.result);
+    }
+    const rules = [...by.values()].map((r) => ({ ...r, result: mergeRes(r.results) }));
+    const T = parts[0].turn;
+    rules.sort((x, y) => y.result.by_turn[T - 1] - x.result.by_turn[T - 1]);
+    return { kind, turn: T, rules };
+  }
+  if (kind === "optimize") {
+    const g = parts.map((p) => (p.base ? p.base.games : 1));
+    const out = { kind, turn: parts[0].turn, replaced: parts[0].replaced };
+    if (parts[0].base) out.base = mergeRes(parts.map((p) => p.base));
+    for (const key of ["adds", "values"]) {
+      if (!parts[0][key]) continue;
+      const by = new Map();
+      parts.forEach((p, i) => (p[key] || []).forEach((v) => {
+        if (!by.has(v.card)) by.set(v.card, { card: v.card, d: [], bt: [], g: [] });
+        const e = by.get(v.card); e.d.push(v.delta); if (v.by_turn) e.bt.push(v.by_turn); e.g.push(g[i]);
+      }));
+      const T = out.turn;
+      out[key] = [...by.values()].map((e) => ({ card: e.card, delta: weighted(e.d, e.g), by_turn: e.bt.length ? weighted(e.bt, e.g) : null }))
+        .sort((x, y) => y.delta[T - 1] - x.delta[T - 1]);
+    }
+    return out;
+  }
+  return parts[0];
+}
+
+// ---------- rendering ----------
+function barChart(series, names, colors) {
+  const T = series[0].length, w = 560, h = 210, pad = 28, top = 20;
+  const max = Math.max(0.05, ...series.flat()) * 1.12;
+  const gw = (w - pad) / T, bw = Math.min(46, (gw - 14) / series.length);
+  let s = `<svg viewBox="0 0 ${w} ${h + 22}" width="100%" role="img" aria-label="Games set up to win by turn">`;
+  for (let i = 0; i <= 4; i++) {
+    const y = top + (h - top) * (1 - i / 4), v = max * i / 4;
+    s += `<line x1="${pad}" x2="${w}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pad - 4}" y="${y + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+  }
+  for (let t = 0; t < T; t++) {
+    const gx = pad + t * gw + (gw - bw * series.length) / 2;
+    series.forEach((ser, k) => {
+      const v = ser[t], bh = (h - top) * v / max, x = gx + k * bw, y = h - bh;
+      s += `<rect x="${x + 1}" y="${y}" width="${bw - 2}" height="${bh}" rx="2" fill="${colors[k]}"><title>${names[k]}: ${pct(v)} by turn ${t + 1}</title></rect>`;
+      if (v > 0) s += `<text class="v" x="${x + bw / 2}" y="${y - 4}" text-anchor="middle">${pct(v, v < 0.1 ? 1 : 0)}</text>`;
+    });
+    s += `<text x="${pad + t * gw + gw / 2}" y="${h + 16}" text-anchor="middle">by turn ${t + 1}</text>`;
+  }
+  s += "</svg>";
+  if (names.length > 1) s += `<div class="legend">${names.map((n, k) => `<span><i style="background:${colors[k]}"></i>${esc(n)}</span>`).join("")}</div>`;
+  return s;
+}
+function table(head, rows, numeric) {
+  return `<div class="scroll"><table><thead><tr>${head.map((x, i) => `<th class="${numeric[i] ? "n" : ""}">${esc(x)}</th>`).join("")}</tr></thead><tbody>${
+    rows.map((r) => `<tr>${r.map((c, i) => `<td class="${numeric[i] ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const ROLE_ORDER = ["land", "ramp", "draw", "tutor", "enabler", "combo piece", "sac outlet", "reanimation", "recursion", "counterspell", "removal", "board wipe", "protection"];
+function render(d) {
+  const S = $("summary"); let h = "";
+  const csv = [];
+  if (d.kind === "sim") {
+    const r = d.result, T = r.max_turn;
+    h += `<div class="big">${pct(r.by_turn[T - 1])} <small>of ${r.games.toLocaleString()} games set up to win by turn ${T}</small></div>`;
+    h += barChart([r.by_turn], ["win set up"], ["var(--accent)"]);
+    const kits = Object.entries(r.by_kit).sort((a, b) => b[1] - a[1]);
+    h += `<h3>Where the first win came from</h3>` + table(["line", "games"], kits.slice(0, 15).map(([k, v]) => [esc(k), pct(v / r.games, 2)]), [0, 1]);
+    const ts = Object.keys(r.role_games).map(Number).sort((a, b) => a - b), lt = ts[ts.length - 1];
+    const roles = Object.keys(d.deck_roles).sort((a, b) => (ROLE_ORDER.indexOf(a) + 99 * (ROLE_ORDER.indexOf(a) < 0)) - (ROLE_ORDER.indexOf(b) + 99 * (ROLE_ORDER.indexOf(b) < 0)));
+    h += `<h3>Card roles</h3>` + table(["role", "in deck", "% of deck", ...ts.map((t) => `≥1 seen by T${t}`), `avg by T${lt}`],
+      roles.map((ro) => [esc(ro), d.deck_roles[ro], pct(d.deck_roles[ro] / 99, 0), ...ts.map((t) => pct((r.role_games[t][ro] || 0) / r.games, 0)), ((r.role_cards[lt][ro] || 0) / r.games).toFixed(1)]),
+      [0, 1, 1, ...ts.map(() => 1), 1]);
+    csv.push(["section", "name", "value"]);
+    r.by_turn.forEach((v, i) => csv.push(["win_by_turn", i + 1, v.toFixed(4)]));
+    kits.forEach(([k, v]) => csv.push(["first_win_line", k, (v / r.games).toFixed(4)]));
+    roles.forEach((ro) => csv.push(["role_in_deck", ro, d.deck_roles[ro]]));
+    roles.forEach((ro) => csv.push([`role_seen_by_T${lt}`, ro, ((r.role_games[lt][ro] || 0) / r.games).toFixed(4)]));
+  } else if (d.kind === "compare") {
+    const a = d.a, b = d.b, T = a.max_turn;
+    const diff = b.by_turn[T - 1] - a.by_turn[T - 1];
+    h += `<div class="big">${pts(diff)} <small>points by turn ${T} (${pct(a.by_turn[T - 1])} → ${pct(b.by_turn[T - 1])}, ${a.games.toLocaleString()} paired games)</small></div>`;
+    h += barChart([a.by_turn, b.by_turn], ["current", "with " + d.label], ["var(--muted)", "var(--accent)"]);
+    h += `<h3>By turn</h3>` + table(["turn", "current", "with changes", "difference"],
+      a.by_turn.map((v, i) => [i + 1, pct(v), pct(b.by_turn[i]), pts(b.by_turn[i] - v)]), [0, 1, 1, 1]);
+    csv.push(["turn", "current", "with " + d.label, "difference_points"]);
+    a.by_turn.forEach((v, i) => csv.push([i + 1, v.toFixed(4), b.by_turn[i].toFixed(4), (100 * (b.by_turn[i] - v)).toFixed(2)]));
+  } else if (d.kind === "optimize") {
+    const T = d.turn;
+    if (d.base) h += `<div class="big">${pct(d.base.by_turn[T - 1])} <small>baseline by turn ${T} · ${d.base.games.toLocaleString()} games per card</small></div>`;
+    if (d.adds) {
+      h += `<h3>Best adds ${d.replaced ? "(in place of " + esc(d.replaced) + ")" : "(in an empty slot)"}</h3>`;
+      h += table(["card", `T${T - 1}`, `T${T}`, `new T${T}`], d.adds.map((v) => [esc(v.card), pts(v.delta[T - 2] || 0), pts(v.delta[T - 1]), v.by_turn ? pct(v.by_turn[T - 1]) : ""]), [0, 1, 1, 1]);
+      csv.push(["kind", "card", ...d.adds[0].delta.map((_, i) => `delta_T${i + 1}_points`)]);
+      d.adds.forEach((v) => csv.push(["add", v.card, ...v.delta.map((x) => (100 * x).toFixed(2))]));
+    }
+    if (d.values) {
+      h += `<h3>Each card's value (change if replaced by a blank)</h3><p class="hint">Least valuable first. Counterspells and removal always look worthless to a goldfish.</p>`;
+      h += table(["card", `T${T - 1}`, `T${T}`], d.values.map((v) => [esc(v.card), pts(v.delta[T - 2] || 0), pts(v.delta[T - 1])]), [0, 1, 1]);
+      if (!csv.length) csv.push(["kind", "card", ...d.values[0].delta.map((_, i) => `delta_T${i + 1}_points`)]);
+      d.values.forEach((v) => csv.push(["cut", v.card, ...v.delta.map((x) => (100 * x).toFixed(2))]));
+    }
+  } else if (d.kind === "mulligan") {
+    const T = d.turn, best = d.rules[0];
+    h += `<div class="big">${pct(best.result.by_turn[T - 1])} <small>by turn ${T} with the best rule: ${esc(best.rule)}</small></div>`;
+    h += barChart(d.rules.slice(0, 3).map((r) => r.result.by_turn), d.rules.slice(0, 3).map((r) => r.rule), ["var(--accent)", "var(--b)", "var(--muted)"]);
+    h += `<h3>All keep rules</h3>` + table(["rule", `T${T - 1}`, `T${T}`], d.rules.map((r) => [esc(r.rule), pct(r.result.by_turn[T - 2] || 0), pct(r.result.by_turn[T - 1])]), [0, 1, 1]);
+    h += `<p class="hint">To use the best rule, put this in the profile's [mulligan] section: min_lands = ${best.min_lands}, max_lands = ${best.max_lands}, keep_score = ${best.keep7}, mulligans = ${best.mulligans}</p>`;
+    csv.push(["rule", "mulligans", "keep_score", "min_lands", "max_lands", ...best.result.by_turn.map((_, i) => `by_T${i + 1}`)]);
+    d.rules.forEach((r) => csv.push([r.rule, r.mulligans, r.keep7, r.min_lands, r.max_lands, ...r.result.by_turn.map((x) => x.toFixed(4))]));
+  }
+  S.innerHTML = h;
+  last = csv.length ? { kind: d.kind, csv } : null;
+  $("copycsv").style.display = $("dlcsv").style.display = last ? "" : "none";
+  $("actions").style.display = "flex";
+}
+const toCSV = (rows) => rows.map((r) => r.map((c) => { const s = String(c); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\n") + "\n";
+$("copycsv").onclick = async () => { try { await navigator.clipboard.writeText(toCSV(last.csv)); $("status").textContent = "CSV copied."; } catch { $("status").textContent = "Couldn't copy: use Download CSV."; } };
+$("dlcsv").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toCSV(last.csv)], { type: "text/csv" }));
+  a.download = `goldfish-${last.kind}.csv`; a.click();
 };
+
+// ---------- share links: settings + deck compressed into the URL hash ----------
+async function pack(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  const cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const buf = new Uint8Array(await new Response(cs).arrayBuffer());
+  let s = ""; for (const b of buf) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function unpack(str) {
+  const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return JSON.parse(await new Response(ds).text());
+}
+$("share").onclick = async () => {
+  const st = { v: 1, pane, sel: $("profileSel").value, f: {}, c: {} };
+  for (const id of FIELDS) st.f[id] = $(id).value;
+  for (const id of CHECKS) st.c[id] = $(id).checked;
+  if ($("profile").value !== profileLoaded) st.profile = $("profile").value;
+  const url = location.href.split("#")[0] + "#s=" + await pack(st);
+  $("sharebox").style.display = "block"; $("shareurl").value = url; $("shareurl").select();
+  try { await navigator.clipboard.writeText(url); $("status").textContent = "Link copied: it holds your deck and settings (nothing is uploaded)."; }
+  catch { $("status").textContent = "Copy the link above: it holds your deck and settings."; }
+};
+async function initFromHash() {
+  if (!location.hash.startsWith("#s=")) return false;
+  try {
+    const st = await unpack(location.hash.slice(3));
+    for (const id in st.f) if ($(id)) $(id).value = st.f[id];
+    for (const id in st.c) if ($(id)) $(id).checked = st.c[id];
+    $("profileSel").value = st.sel ?? "profiles/uugguu.toml";
+    await loadProfile();
+    if (st.profile !== undefined) $("profile").value = st.profile;
+    setPane(st.pane || "sim");
+    $("status").textContent = "Loaded a shared deck and settings. Press Run.";
+    return true;
+  } catch (e) { $("status").textContent = "Couldn't read that share link."; return false; }
+}
+
+// ---------- run ----------
+$("run").onclick = async () => {
+  if (!$("deck").value.trim()) { $("status").textContent = "Paste a decklist first."; return; }
+  const kind = pane, args = buildArgs(kind);
+  busy = true; $("run").disabled = true; $("run").textContent = "Running…"; $("summary").innerHTML = ""; $("out").textContent = "";
+  $("actions").style.display = "none"; $("sharebox").style.display = "none";
+  const t0 = performance.now();
+  const req = { command: kind, deck: $("deck").value, profile: $("profile").value };
+  let logs = "";
+  try {
+    if (SIMKINDS.has(kind)) {
+      const games = Math.max(100, +$("games").value || 4000), seed = +$("seed").value || 1;
+      const n = Math.max(1, readyCount), per = Math.ceil(games / n);
+      $("status").textContent = `Simulating ${games.toLocaleString()} games on ${n} worker${n > 1 ? "s" : ""}…`;
+      const parts = await Promise.all(Array.from({ length: n }, (_, i) =>
+        call(i, { req: { ...req, json: true, args: `${args} --games ${per} --seed ${seed * 1000 + i}` } })));
+      const outs = [];
+      for (const p of parts) {
+        logs += p.res.log || "";
+        const line = (p.res.out || "").trim().split("\n").pop();
+        try { outs.push(JSON.parse(line)); } catch { /* error text is in logs */ }
+      }
+      if (outs.length) render(merge(kind, outs));
+      $("out").textContent = [...new Set(logs.split("\n"))].join("\n").trim();
+      $("textwrap").open = !outs.length;
+    } else {
+      $("status").textContent = kind === "suggest" || kind === "wincons" ? "Fetching EDHREC and Scryfall data…" : "Working…";
+      const p = await call(0, { req: { ...req, args } });
+      $("out").textContent = ((p.res.out || "") + (p.res.log ? "\n" + p.res.log : "")).trim() || "(no output)";
+      $("textwrap").open = true;
+      $("actions").style.display = "flex"; $("copycsv").style.display = $("dlcsv").style.display = "none";
+    }
+    $("status").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+  } finally {
+    busy = false; $("run").disabled = false; $("run").textContent = "Run";
+  }
+};
+setPane("sim");
+}
 </script>
 </body>
 </html>
