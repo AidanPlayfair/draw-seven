@@ -287,16 +287,31 @@ def template_cards(query: str, deck_names: set[str], db: CardDB) -> list[str]:
 
 
 def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
-                 deck_names: set[str] | None = None, engines: bool = False) -> Kit | None:
-    slots, setup = [], set()
+                 deck_names: set[str] | None = None, engines: bool = False,
+                 commanders: list[str] | None = None) -> Kit | None:
+    slots, setup, earlier = [], set(), set()
+    pre = (cb.prerequisites or "")
     for name in cb.cards:
-        zone = cb.zones.get(name, "B")
+        zone = cb.zones.get(name, "") or "B"
         cost = _cost(db, name)
-        if "B" in zone and _is_permanent(db, name):
-            setup.add(name)
-        elif "G" in zone or "L" in zone:
-            cost = 0           # needs to be in the graveyard/library: having it counts
-        slots.append({name: cost})
+        slot = {}
+        # Commander Spellbook says where each piece starts: battlefield, hand, graveyard, library,
+        # exile, command zone. Each allowed zone is one way to fill the slot.
+        if "B" in zone:
+            slot[name] = cost
+            if _is_permanent(db, name):
+                setup.add(name)
+                if re.search(re.escape(name) + r"[^.]*(does not|doesn't|do not|don't) have summoning sickness", pre, re.I):
+                    earlier.add(name)
+        if "H" in zone or "E" in zone or ("C" in zone and name not in slot):
+            slot.setdefault(name, 0)
+        if "G" in zone:
+            slot[name + "@gy"] = 0
+        if "L" in zone:
+            slot[name + "@lib"] = 0
+        slots.append(slot or {name: cost})
+    cmd_earlier = bool(cb.needs_commander and commanders and any(
+        re.search(re.escape(c) + r"[^.]*(does not|doesn't) have summoning sickness", pre, re.I) for c in commanders))
     # template requirements ("a Zombie", "a permanent castable for {C}"): any matching deck card
     for tname, query, qty in cb.templates:
         if deck_names is None:
@@ -324,13 +339,15 @@ def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
                 return None
             # an engine with no payoff: kept so alternate-win cards can use it
             return Kit(name=name, slots=slots, extra=cb.mana_value_needed, commander=cb.needs_commander,
-                       setup=setup, produces=tags, engine=True)
+                       setup=setup, produces=tags, engine=True, earlier=earlier, cmd_earlier=cmd_earlier)
         slots.append({n: _cost(db, n) for n in group})
         setup |= {n for n in group if _is_permanent(db, n)}
         return Kit(name=name, slots=slots, extra=cb.mana_value_needed, commander=cb.needs_commander,
-                   setup=setup, produces=tags, payoff_slot=len(slots) - 1)
+                   setup=setup, produces=tags, payoff_slot=len(slots) - 1, earlier=earlier,
+                   cmd_earlier=cmd_earlier)
     return Kit(name=name, slots=slots, extra=cb.mana_value_needed,
-               commander=cb.needs_commander, enabler=False, setup=setup, produces=tags)
+               commander=cb.needs_commander, enabler=False, setup=setup, produces=tags,
+               earlier=earlier, cmd_earlier=cmd_earlier)
 
 
 def board_state_kit(name: str, cards: list[str], db: CardDB, commander_name: str | None,
@@ -359,9 +376,12 @@ def auto_kits(deck: Deck, db: CardDB, engines: bool = True) -> list[Kit]:
     names = set(deck.main)
     kits, seen = [], set()
     for cb in sorted(res["included"], key=lambda c: -c.popularity):
-        if cb.conditional:
-            continue
-        k = combo_to_kit(cb, db, pay, names, engines=engines)
+        dig = any("self-mill" in f.lower() for f in cb.produces)
+        if cb.conditional and not (engines and dig and cb.needs_commander):
+            continue              # a commander's self-mill engine is kept even with conditions: it only digs
+        k = combo_to_kit(cb, db, pay, names, engines=engines, commanders=list(deck.commanders))
+        if k is not None and cb.conditional:
+            k.engine, k.produces = True, set(k.produces) | {"dig"}
         if k is None:
             continue
         sig = tuple(sorted(tuple(sorted(s)) for s in k.slots))

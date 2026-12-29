@@ -25,6 +25,14 @@ class Tutor:
         return finds_match(self.finds, card)
 
 
+def base_name(x: str) -> str:
+    """'Scholar of the Ages@gy' -> 'Scholar of the Ages' (zone markers: @gy graveyard, @lib library)."""
+    for suf in ("@gy", "@lib"):
+        if x.endswith(suf):
+            return x[: -len(suf)]
+    return x
+
+
 @dataclass
 class Kit:
     name: str
@@ -37,6 +45,7 @@ class Kit:
     engine: bool = False                 # makes something infinite but doesn't win by itself
     payoff_slot: int | None = None       # index of the slot that's only there to turn the engine into a win
     earlier: set[str] = field(default_factory=set)  # must be cast on an EARLIER turn (e.g. needs to tap)
+    cmd_earlier: bool = False            # the commander must have been out since an earlier turn
 
 
 @dataclass
@@ -89,6 +98,12 @@ class Profile:
     commander_mox: dict[str, int] = field(default_factory=dict)
     land_mox: dict[str, int] = field(default_factory=dict)
     draw: dict[str, dict] = field(default_factory=dict)
+    # cost reducers: {name: {cost, amount, finds}} (e.g. Foundry Inspector: artifact spells cost 1 less)
+    reducers: dict[str, dict] = field(default_factory=dict)
+    # extra land drops: {name: {cost, extra}} (Exploration: 1, Azusa: 2)
+    land_drops: dict[str, dict] = field(default_factory=dict)
+    # untappers: {name: {cost, pay, what}} (Voltaic Key untaps an artifact rock for {1})
+    untappers: dict[str, dict] = field(default_factory=dict)
     tutors: list[Tutor] = field(default_factory=list)
     enablers: dict[str, int] = field(default_factory=dict)
     free_enablers: set[str] = field(default_factory=set)
@@ -105,6 +120,7 @@ class Profile:
     def known_cards(self) -> set[str]:
         s = set(self.rocks) | set(self.oneshot) | set(self.commander_mox) | set(self.land_mox)
         s |= set(self.draw) | {t.name for t in self.tutors} | set(self.enablers) | self.free_enablers
+        s |= set(self.reducers) | set(self.land_drops) | set(self.untappers)
         for k in self.kits:
             for slot in k.slots:
                 s |= set(slot)
@@ -113,13 +129,13 @@ class Profile:
                 s |= {a.strip() for a in e.split("|")}
         s |= {a.card for a in self.altwins} | set(self.damage_cards)
         s |= {d.card for d in self.digs if d.card}
-        return {x[:-3] if x.endswith("@gy") else x for x in s}
+        return {base_name(x) for x in s}
 
     def combo_pieces(self) -> set[str]:
         s = set()
         for k in self.kits:
             for slot in k.slots:
-                s |= {x[:-3] if x.endswith("@gy") else x for x in slot}
+                s |= {base_name(x) for x in slot}
         return s
 
 
@@ -151,6 +167,9 @@ def load_profile(path: str) -> Profile:
         oneshot=dict(mana.get("oneshot", {})),
         commander_mox=dict(mana.get("commander_mox", {})),
         land_mox=dict(mana.get("land_mox", {})),
+        reducers=dict(mana.get("reducers", {})),
+        land_drops=dict(mana.get("land_drops", {})),
+        untappers=dict(mana.get("untappers", {})),
         draw=dict(raw.get("draw", {})),
         tutors=[Tutor(**t) for t in raw.get("tutor", [])],
         enablers=dict(raw.get("enablers", {}).get("cast", {})),
@@ -177,6 +196,7 @@ def load_profile(path: str) -> Profile:
             engine=bool(k.get("engine", False)),
             payoff_slot=k.get("payoff_slot"),
             earlier=set(k.get("earlier", [])),
+            cmd_earlier=bool(k.get("cmd_earlier", False)),
         ))
     return p
 
@@ -204,6 +224,8 @@ def _term(t: str, c: Card) -> bool:
         return not c.is_land
     if t == "permanent":
         return not (c.is_type("instant") or c.is_type("sorcery"))
+    if t.startswith("non") and t[3:] in ("creature", "artifact", "enchantment", "instant", "sorcery", "planeswalker", "land"):
+        return not c.is_type(t[3:])
     if t == "multicolored":
         return len(c.colors) >= 2
     if t == "legendary":
@@ -347,6 +369,38 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
             if gain > 0:
                 p.oneshot[n] = {"gain": gain, "colors": "*"}
                 role = f"treasure +{gain}"
+        if not role and perm and mv <= 4:
+            # cost reducers: "artifact spells you cast cost {1} less to cast"
+            m = re.search(r"(^|\. |\n)((?:[a-z]+(?: and [a-z]+)? )?)spells you cast cost \{(\d)\} less to cast", o)
+            if m and "for each" not in o[m.start(): m.end() + 40] and "the first" not in o[max(0, m.start() - 30): m.end()]:
+                words = m.group(2).split()
+                kinds = [w for w in words if w != "and"]
+                trans = {"artifact": "artifact", "creature": "creature", "instant": "instant", "sorcery": "sorcery",
+                         "enchantment": "enchantment", "noncreature": "noncreature", "multicolored": "multicolored",
+                         "white": "white", "blue": "blue", "black": "black", "red": "red", "green": "green", "legendary": "legendary"}
+                if all(k in trans for k in kinds):
+                    finds = "|".join(trans[k] for k in kinds) if kinds else "any"
+                    p.reducers[n] = {"cost": mv, "amount": int(m.group(3)), "finds": finds}
+                    role = f"cost reducer: {finds} spells cost {m.group(3)} less"
+            elif m := re.search(r"(^|\. )(creature )?spells (you cast )?(of the chosen type )?cost \{(\d)\} less to cast", o):
+                finds = "creature" if m.group(2) else "any"
+                p.reducers[n] = {"cost": mv, "amount": int(m.group(5)), "finds": finds}
+                role = f"cost reducer: {finds} spells cost {m.group(5)} less" + (" (chosen type)" if m.group(4) else "")
+            # extra land drops
+            elif m2 := re.search(r"you may play (an|two|three) additional lands? on each of your turns", o):
+                p.land_drops[n] = {"cost": mv, "extra": {"an": 1, "two": 2, "three": 3}[m2.group(1)]}
+                role = f"extra land drop +{p.land_drops[n]['extra']}"
+            elif re.search(r"whenever an opponent plays a land, you may put a land card from your hand onto the battlefield", o):
+                p.land_drops[n] = {"cost": mv, "extra": 1}
+                role = "extra land drop +1"
+            # untap keys: "{1}, {t}: untap target artifact"
+            elif m3 := re.search(r"((?:\{\d\}(?:, )?)*)\{t\}: untap (another )?target artifact", o):
+                pay = sum(int(x) for x in re.findall(r"\{(\d)\}", m3.group(1)))
+                p.untappers[n] = {"cost": mv, "pay": pay, "what": "artifact"}
+                role = f"untaps a mana rock for {pay}"
+        if not role and not perm and mv <= 3 and re.search(r"you may play an additional land this turn", o):
+            p.rocks[n] = {"cost": mv, "gain": 1, "colors": "*"}
+            role = "extra land this turn"
         if role:
             added.append(f"{n} ({role})")
             continue
@@ -410,7 +464,7 @@ def add_clone_slots(p: Profile, names, db) -> list[str]:
     for k in p.kits:
         seen: dict[frozenset, int] = {}
         for slot in k.slots:
-            key = frozenset(x for x in slot if not x.endswith("@gy"))
+            key = frozenset(x for x in slot if base_name(x) == x)
             if len(key) != 1:
                 continue
             (card,) = key
@@ -431,3 +485,34 @@ def add_clone_slots(p: Profile, names, db) -> list[str]:
                     k.setup = set(k.setup) | {cn} if isinstance(k.setup, set) else list(k.setup) + [cn]
                 out.append(f"{cn} as a copy of {card} in {k.name}")
     return out
+
+
+def auto_digs(p: Profile, commander, identity: str = "") -> list[str]:
+    """Read a self-mill engine off the commander (Tayam: '{3}, remove three counters from among
+    creatures you control: mill three cards, then return a permanent card with mana value 3 or less
+    from your graveyard to the battlefield')."""
+    if commander is None or p.digs:
+        return []
+    o = re.sub(r"\([^)]*\)", "", (commander.oracle or "").lower().replace("\n", " "))
+    m = re.search(r"((?:\{[^}]+\}(?:, )?)+)((?:, )?[^:.]*)?: mill (a|one|two|three|four|five|six|seven|\d+) cards?([^.]*\.[^.]*)?", o)
+    if not m:
+        return []
+    syms = re.findall(r"\{([^}]+)\}", m.group(1))
+    cost = sum(int(x) if x.isdigit() else (0 if x in ("t", "q") else 1) for x in syms)
+    mill = _NUM.get(m.group(3)) or int(m.group(3)) if not m.group(3).isdigit() else int(m.group(3))
+    extra = (m.group(2) or "")
+    tail = (m.group(4) or "")
+    counters = 0
+    c = re.search(r"remove (one|two|three|four|five|\d+) counters?", extra)
+    if c:
+        counters = _NUM.get(c.group(1)) or int(c.group(1))
+    returns = ""
+    r = re.search(r"return (a|an|up to one) (permanent|creature|artifact|enchantment|land|nonland permanent) card"
+                  r"(?: with mana value (\d+) or less)? from your graveyard to the battlefield", tail)
+    if r:
+        returns = r.group(2).replace("nonland permanent", "nonland permanent") + (f" mv<={r.group(3)}" if r.group(3) else "")
+    d = DigEngine(name=commander.name, card="", commander=True, cost=cost, mill=mill, returns=returns,
+                  counters=counters, counter_per_creature=1 if re.search(r"creatures? you control enters? with an additional", o) else 0,
+                  per_turn=1 if "t" in syms else 0, taps="t" in syms)
+    p.digs.append(d)
+    return [f"{commander.name} (dig: {cost} mana, mill {mill}" + (f", returns {returns}" if returns else "") + ")"]

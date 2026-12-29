@@ -21,7 +21,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from .cards import Card, CardDB, WUBRG
-from .profile import Kit, Profile
+from .profile import finds_match, Kit, Profile
 
 EMPTY = "(empty slot)"
 
@@ -135,6 +135,9 @@ class Simulator:
         self.cmd_mv = int(self.commander.mv)
         self.tutor_by_name = {t.name: t for t in self.p.tutors}
         self._bf_tutors = {t.name for t in self.p.tutors if t.timing == "battlefield"}
+        self._artifacts = {n for n, c in self.card.items() if c and c.is_type("artifact")}
+        self._reducers: list[str] = []
+        self._red_cache: dict = {}
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
@@ -243,6 +246,9 @@ class Simulator:
 
     # ------------------------------------------------------------------- mana
     def mana_by_turn(self, hand: list[str], T: int) -> list[int]:
+        """Mana available on each turn 1..T. Permanents that help (rocks and dorks, extra land drops,
+        untap keys, cost reducers) are cast as early as they can be paid for and work from the next
+        turn. Sets self._reducers to the cost reducers in play by turn T."""
         nl = sum(self.is_land.get(c, False) for c in hand)
         tl = sum(1 for c in hand if c in self.tapped_land)
         active = 0
@@ -251,25 +257,56 @@ class Simulator:
                 nl -= 1
                 tl = max(0, tl - 1)          # pitch a tapped land to the mox
                 active += int(gain)
-        # lands that enter tapped: play them on the earliest turns, keep untapped ones for later
-        forced = max(0, min(T, nl) - (nl - tl))
         if self.land_bonus and nl:
             active += max((self.land_bonus[c] for c in hand if c in self.land_bonus), default=0)
-        pending = [(n, r) for n, r in self.p.rocks.items() if n in hand]
-        pending.sort(key=lambda x: x[1].get("cost", 1))
+        p = self.p
+        pending = [(int(r.get("cost", 1)), 0, n, "rock", r) for n, r in p.rocks.items() if n in hand]
+        pending += [(int(r.get("cost", 1)), 1, n, "drop", r) for n, r in p.land_drops.items() if n in hand]
+        pending += [(int(r.get("cost", 1)), 2, n, "untap", r) for n, r in p.untappers.items() if n in hand]
+        pending += [(int(r.get("cost", 1)), 3, n, "reduce", r) for n, r in p.reducers.items() if n in hand]
+        pending.sort(key=lambda x: (x[0], x[1]))
+        drops = 1
+        art_rocks: list[int] = []            # gains of artifact rocks in play (for untap keys)
+        keys: list[int] = []                 # untap costs of keys in play
+        reducers = []
+        played = 0
+        tl_left, ul_left = tl, nl - tl
         out = []
         for t in range(1, T + 1):
-            m = min(t, nl) + active - (1 if t <= forced else 0)
-            newly = 0
+            k = min(played + drops, nl) - played
+            played += k
+            # lands that enter tapped make nothing the turn they're played: play them first,
+            # but keep an untapped one for the last turn if there is one
+            tapped_now = min(k, tl_left) if t < T else max(0, k - ul_left)
+            tl_left -= tapped_now
+            ul_left -= k - tapped_now
+            bonus = 0
+            if keys and art_rocks:           # each key untaps the best artifact rock once a turn
+                best = sorted(art_rocks, reverse=True)
+                bonus = sum(max(0, best[min(i, len(best) - 1)] - pay) for i, pay in enumerate(sorted(keys)))
+            m = played - tapped_now + active + bonus
+            new_active = new_drops = 0
             if t < T:
                 for item in list(pending):
-                    cost = int(item[1].get("cost", 1))
+                    cost, _, n, kind, r = item
                     if cost <= m:
                         m -= cost
-                        newly += int(item[1].get("gain", 1))
                         pending.remove(item)
+                        if kind == "rock":
+                            g = int(r.get("gain", 1))
+                            new_active += g
+                            if n in self._artifacts:
+                                art_rocks.append(g)
+                        elif kind == "drop":
+                            new_drops += int(r.get("extra", 1))
+                        elif kind == "untap":
+                            keys.append(int(r.get("pay", 1)))
+                        else:
+                            reducers.append(n)
             out.append(m)
-            active += newly
+            active += new_active
+            drops += new_drops
+        self._reducers = reducers
         return out
 
     def _pay_commander(self, src: list[str]) -> bool:
@@ -365,6 +402,20 @@ class Simulator:
         memo[key] = out
         return out
 
+    def _reduced(self, card: str, cost: int, reds: tuple) -> int:
+        """A piece's cost with the cost reducers in play (never below its coloured pips)."""
+        key = (card, cost, reds)
+        if key not in self._red_cache:
+            c = self.card.get(card) or self.db.get(card)
+            cut = 0
+            for r in reds:
+                spec = self.p.reducers[r]
+                if c is not None and finds_match(spec.get("finds", "any"), c):
+                    cut += int(spec.get("amount", 1))
+            floor = len(c.pips) if c is not None else 0
+            self._red_cache[key] = max(floor, cost - cut) if cut else cost
+        return self._red_cache[key]
+
     def _gy_sources(self, card: str, hs: set, T: int, memo: dict):
         """Ways to get a card into the graveyard from the library this turn: graveyard tutors
         (Entomb, Buried Alive), in hand or found by another tutor."""
@@ -390,6 +441,7 @@ class Simulator:
         hand = order[: hsz + T]
         hs = set(hand) | self.extra_hand
         pools = self.mana_by_turn(hand, T)
+        reds = tuple(self._reducers)
         if spent:
             pools = [max(0, a - b) for a, b in zip(pools, spent + [0] * len(pools))]
         early, combo = pools[:-1], pools[-1]
@@ -398,7 +450,7 @@ class Simulator:
         mox_total = sum(int(g) for n, g in self.p.commander_mox.items() if n in hs)
         upper = combo + oneshot_total + mox_total + sum(early)
         ctx = dict(order=order, hsz=hsz, T=T, hand=hand, hs=hs, opening=set(order[:self._open_n]), early=early,
-                   combo=combo, cmd_free=cmd_free, cmd_any=cmd_any, upper=upper, memo={})
+                   combo=combo, cmd_free=cmd_free, cmd_any=cmd_any, upper=upper, memo={}, reds=reds)
         if not self.p.digs and not self._dig_kits:
             return self._check_kits(ctx, None)
         for state in self._dig_states(ctx):
@@ -488,12 +540,20 @@ class Simulator:
             needs_cmd = kit.commander and self.has_commander
             if needs_cmd and cmd_any is None:
                 continue
+            if needs_cmd and kit.cmd_earlier and (cmd_any is None or cmd_any > T - 1):
+                continue                                     # the commander has to tap: out since last turn
             pen = 2 if (needs_cmd and (cmd_free is None or cmd_free > T) and cmd_any < T) else 0
             slot_opts = []
             ok = True
             for slot in kit.slots:
                 opts = {}
                 for card, cost in slot.items():
+                    if card.endswith("@lib"):                 # only needs to be in the library (found mid-combo)
+                        if card[:-4] in self.deck_set:
+                            opts[((card,), 0, (), "", 0)] = True
+                        continue
+                    if cost > 0 and ctx["reds"]:
+                        cost = self._reduced(card, cost, ctx["reds"])
                     if card.endswith("@gy"):                  # needs to be in the graveyard
                         real = card[:-3]
                         if real in gy:

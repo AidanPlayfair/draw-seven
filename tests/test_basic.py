@@ -392,3 +392,48 @@ class TestMechanics(unittest.TestCase):
         sim3.check_colors = False
         order = ["Entomb", "Reanimate", "Swamp", "Swamp", "Filler", "Filler", "Filler"] + ["Swamp"] * 10 + ["Fatty"] + ["Filler"] * 81
         self.assertTrue(sim3.check(order, 7, 2))
+
+
+class TestEngines(unittest.TestCase):
+    def test_zones_and_summoning_sickness(self):
+        from goldfish.wincons import Combo, combo_to_kit
+        db = _db()
+        for n, t in [("Druidish", "Creature — Elf"), ("Reanimate", "Sorcery"), ("Fatty", "Creature — Demon"), ("Wincard", "Instant")]:
+            db.add(Card(n, 2, t, "{1}{G}", "G", "G"))
+        cb = Combo("1", ["Druidish", "Reanimate", "Fatty", "Wincard"], {"Druidish": "B", "Reanimate": "H", "Fatty": "G", "Wincard": "L"},
+                   False, ["Win the game"], prerequisites="Druidish does not have summoning sickness.")
+        k = combo_to_kit(cb, db, {}, set())
+        self.assertEqual(k.slots, [{"Druidish": 2}, {"Reanimate": 0}, {"Fatty@gy": 0}, {"Wincard@lib": 0}])
+        self.assertEqual(k.earlier, {"Druidish"})
+
+    def test_library_slot_reducer_drops_keys(self):
+        db = _db()
+        db.add(Card("Inspector", 3, "Artifact Creature", "{3}", "", ""))
+        db.add(Card("Big Artifact", 5, "Artifact", "{5}", "", ""))
+        db.add(Card("Explorer", 2, "Enchantment", "{G}", "G", "G"))
+        db.add(Card("Key", 1, "Artifact", "{1}", "", ""))
+        db.add(Card("Ringo", 1, "Artifact", "{1}", "", ""))
+        prof = Profile(reducers={"Inspector": {"cost": 3, "amount": 1, "finds": "artifact"}},
+                       land_drops={"Explorer": {"cost": 1, "extra": 1}},
+                       untappers={"Key": {"cost": 1, "pay": 1}}, rocks={"Ringo": {"cost": 1, "gain": 2}})
+        sim = Simulator(["Swamp"] * 40 + ["Ringo", "Key", "Inspector", "Explorer", "Big Artifact"] + ["Filler"] * 54,
+                        db.get("Uugguu, the Omniplasm"), db, prof)
+        # extra land drop from turn 2 when there are lands to play
+        self.assertEqual(sim.mana_by_turn(["Explorer"] + ["Swamp"] * 6, 3), [0, 3, 5])   # left over after casting it
+        # Sol-Ring-like rock + key: the key adds (2 - 1) a turn once both are out
+        self.assertEqual(sim.mana_by_turn(["Ringo", "Key", "Swamp", "Swamp", "Swamp", "Swamp"], 4)[-1], 4 + 2 + 1)
+        sim.mana_by_turn(["Inspector"] + ["Swamp"] * 6, 4)
+        self.assertEqual(sim._reducers, ["Inspector"])
+        self.assertEqual(sim._reduced("Big Artifact", 5, ("Inspector",)), 4)
+
+    def test_auto_dig_from_commander_text(self):
+        from goldfish.profile import auto_digs
+        db = _db()
+        db.add(Card("Tayamish", 4, "Legendary Creature — Elemental", "{1}{W}{B}{G}", "WBG", "WBG", oracle=(
+            "Each other creature you control enters with an additional vigilance counter on it.\n{3}, Remove three counters "
+            "from among creatures you control: Mill three cards, then return a permanent card with mana value 3 or less "
+            "from your graveyard to the battlefield.")))
+        p = Profile()
+        auto_digs(p, db.get("Tayamish"))
+        d = p.digs[0]
+        self.assertEqual((d.cost, d.mill, d.counters, d.counter_per_creature, d.returns), (3, 3, 3, 1, "permanent mv<=3"))

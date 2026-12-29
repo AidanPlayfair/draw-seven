@@ -95,7 +95,19 @@ Cards your profile doesn't mention get a role from their rules text, so any deck
 - **Cards:** draw spells, card selection (Ponder, Impulse), draw-on-enter creatures (Mulldrifter for its evoke cost), upkeep draw engines (Phyrexian Arena, Dark Confidant: one card per turn after they land), wheels (counted as 4 new cards).
 - **Copies:** clones (Phantasmal Image, Spark Double, Kiki-Jiki) stand in for extra copies of a creature a win line needs more than one of. Commanders and cards that copy things as part of a combo come in through the Commander Spellbook lines.
 
-Not modelled, because a goldfish has no opponents: Rhystic Study, Mystic Remora, Smothering Tithe and Dockside Extortionist make nothing; interaction is never needed. Also not modelled: cost reducers, extra land drops, untap effects, and commander-specific engines that need a hand-written profile (Tayam's dig, Uugguu's enablers).
+- **Cost reducers:** Foundry Inspector, Goblin Electromancer, Baral, the Medallions, Helm of Awakening, Herald's Horn (counted for any creature): once one is out, matching win-line pieces cost less (never below their coloured mana).
+- **Extra land drops:** Exploration, Azusa (+2), Dryad of the Ilysian Grove, Oracle of Mul Daya, Burgeoning: more lands a turn while you have them in hand. Explore-style spells count as one extra land.
+- **Untap keys:** Voltaic Key and Manifold Key untap your best artifact rock each turn (Sol Ring + Key = one more mana a turn).
+
+### Combos and commander engines without a profile
+
+- **Where pieces start.** Commander Spellbook says whether each piece must be on the battlefield, in hand, in the graveyard or in the library. Graveyard pieces count when they're in the graveyard (Entomb, Buried Alive, or a dig engine), and library pieces only need to be in the deck, because the combo finds them itself (Spellseeker chains).
+- **Summoning sickness.** When Spellbook says a piece "does not have summoning sickness" (Devoted Druid tapping for mana), it has to be cast on an earlier turn; the same goes for the commander.
+- **Self-mill commanders.** A commander's "pay X: mill N cards, then return a permanent card ..." ability is read as a dig engine (Tayam), and Spellbook's commander self-mill loops (Tayam + Devoted Druid) are used to mill the whole library, even when Spellbook lists conditions for them.
+
+With no profile at all, Tayam now sets up a win by turn 5 in about 49% of games (74% with the hand-written profile), and Uugguu in about 6% (25%). A profile still knows lines and enablers Commander Spellbook doesn't.
+
+Not modelled, because a goldfish has no opponents: Rhystic Study, Mystic Remora, Smothering Tithe and Dockside Extortionist make nothing, and interaction is never needed. Also not modelled: mana doublers, "untap all lands" spells, and convoke or other alternative costs.
 
 ## EDH Top 16 (cEDH tournament lists)
 
