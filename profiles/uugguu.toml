@@ -228,10 +228,15 @@ enabler = true
 slots = [{ "Biovisionary" = 3 }, { "Phantasmal Image" = 2, "Flesh Duplicate" = 2, "Phyrexian Metamorph" = 3, "Omni-Changeling" = 3 }, "@KILL"]
 setup = ["Phantasmal Image", "Flesh Duplicate", "Phyrexian Metamorph", "Omni-Changeling", "Biovisionary"]
 
+# Gray Merchant drain (finite, but lethal): with Uugguu (1 black pip) and Gray as an Ooze, cast Gray
+# (devotion 3: each opponent loses 3), clone it (5), sacrifice Gray: two Gray tokens (2 x 7 = 14),
+# sacrifice the clone: two more (2 x 9 = 18). 3 + 5 + 14 + 18 = 40 per opponent, exactly lethal at
+# 40 life; Blood Pet or any other black permanent adds 4 more.
 [[kit]]
-name = "Blood Pet + clone + Gray Merchant"
+name = "Gray Merchant + clone drain"
 enabler = true
-slots = [{ "Blood Pet" = 1 }, "@CLONE", { "Gray Merchant of Asphodel" = 4 }, "@KILL"]
+slots = [{ "Gray Merchant of Asphodel" = 5 }, "@CLONE_ANY", "@KILL"]
+setup = ["Viscera Seer", "Carrion Feeder"]
 
 [[kit]]
 name = "Fallaji Wayfarer loop"
