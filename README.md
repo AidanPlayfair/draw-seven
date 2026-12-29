@@ -86,6 +86,24 @@ pbpaste | goldfish sim - --profile uugguu        # macOS; on Linux use xclip -o,
 
 Use `--commander "Name"` (repeat for partners) if the commander isn't marked.
 
+## Limited deck builder (sealed and draft)
+
+Give it your pool and it builds 2–3 deck options:
+
+```bash
+python -m goldfish limited my-pool.txt                 # 3 options
+python -m goldfish limited my-pool.txt --options 2 --no-splash
+python -m goldfish limited my-pool.txt --ratings my-ratings.csv --write best.txt
+```
+
+- **Card ratings.** It uses 17lands games-in-hand win rates for the set when 17lands returns data (`--set FDN`, `--draft-format PremierDraft`). Otherwise it uses a built-in estimate based on rarity, removal, stats for the cost, evasion and card advantage. For the best results, pass `--ratings` with a `name,rating` CSV or a 17lands card-ratings export.
+- **Colours.** It tries every colour pair and mono-colour, plus a splash (up to 3 strong single-pip cards) when the splash scores better. The options it returns use different colour pairs.
+- **Shape.** Each deck has 23 playables with at most 2 six-drops and at most 5 cards at 5 or more mana. It swaps cards in to reach at least 14 creatures and 5 two-drops.
+- **Lands.** It plays 16 lands (with a 24th spell) for low curves and 17 otherwise. On-colour duals from the pool go in first, and basics are split by coloured pips, with at least 1–2 sources for a splash.
+- **Clock.** Each option is goldfished for 20 damage, so you can see how fast it kills.
+
+The web page has a **Limited builder** tab. Each option there has a copy button, and the copied text pastes into Arena.
+
 ## Formats
 
 `--format` (or `format = "..."` in a profile) sets deck size, life, opponents, mulligan rules,

@@ -242,3 +242,33 @@ class TestFormats(unittest.TestCase):
         import random
         _, size = sim.deal(random.Random(1))
         self.assertEqual(size, 4)           # never keeps (no key card): 7 -> 6 -> 5 -> 4
+
+
+class TestLimited(unittest.TestCase):
+    def test_builds_two_colour_decks(self):
+        from collections import Counter
+        from goldfish import limited as lim
+        db = CardDB(cache_dir=tempfile.mkdtemp(), offline=True)
+        for col, land in (("R", "Mountain"), ("G", "Forest"), ("U", "Island")):
+            db.add(Card(land, 0, f"Basic Land — {land}", produced=col))
+            for i in range(14):
+                db.add(Card(f"{col} Bear {i}", 2, "Creature — Bear", "{1}{%s}" % col, col, col,
+                            power=2.0, toughness=2.0, rarity="common"))
+            for i in range(6):
+                db.add(Card(f"{col} Bolt {i}", 1, "Instant", "{%s}" % col, col, col, rarity="common",
+                            oracle="Deal 3 damage to target creature." if col != "U" else "Draw a card."))
+        pool = Counter({n: 1 for n in db._cards and [c.name for c in db._cards.values()] if "Basic" not in db.get(n).type_line})
+        builds = lim.build_options(pool, db, {}, n_options=2, allow_splash=False)
+        self.assertEqual(len(builds), 2)
+        for b in builds:
+            self.assertEqual(len(b.spells) + sum(b.lands.values()), 40)
+            self.assertEqual(len(b.colors), 2)
+        self.assertIn("RG", {b.colors for b in builds} | {b.colors[::-1] for b in builds})
+
+    def test_ratings_file(self):
+        from goldfish import limited as lim
+        path = os.path.join(tempfile.mkdtemp(), "r.csv")
+        with open(path, "w") as f:
+            f.write("Name,GIH WR\nGood Card,60.0%\nBad Card,50.0%\n")
+        r = lim.load_ratings_file(path)
+        self.assertGreater(r["Good Card"], r["Bad Card"])

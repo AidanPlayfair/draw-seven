@@ -460,6 +460,55 @@ def cmd_wincons(args):
         sys.exit(f"Couldn't reach Commander Spellbook/EDHREC: {e}")
 
 
+def cmd_limited(args):
+    from . import limited as lim
+    try:
+        pool_deck = load_deck(_read_source(args.deck))
+    except ImportFailed as e:
+        sys.exit(f"Import failed: {e}")
+    pool = pool_deck.main.copy()
+    for c in pool_deck.commanders + list(pool_deck.side):   # sealed pools have no sections that matter
+        pool[c] += pool_deck.side.get(c, 1) if c in pool_deck.side else 1
+    db = _db(args)
+    missing = db.ensure(set(pool), prices=True)
+    if missing:
+        print(f"warning: Scryfall didn't recognise: {', '.join(missing)}", file=sys.stderr)
+    pool = {n: q for n, q in pool.items() if db.get(n) and "basic" not in db.get(n).type_line.lower()}
+    ratings, source = {}, "built-in estimate"
+    if args.ratings:
+        ratings = lim.load_ratings_file(args.ratings)
+        source = f"your file ({len(ratings)} cards)"
+    elif not args.no_17lands:
+        code = args.set or lim.pool_set_code(pool, db)
+        if code:
+            got = lim.seventeen_lands(code, args.draft_format)
+            if got:
+                ratings, source = got, f"17lands {code.upper()} {args.draft_format}"
+            else:
+                source = f"built-in estimate (no 17lands data for {code.upper()})"
+    builds = lim.build_options(pool, db, ratings, n_options=args.options, allow_splash=not args.no_splash)
+    if not builds:
+        sys.exit("Couldn't build a deck: the pool needs at least ~18 playables in two colours.")
+    if args.clock_games:
+        for b in builds:
+            b.clock = lim.goldfish_clock(b, db, games=args.clock_games)
+    if args.json:
+        print(json.dumps({"kind": "limited", "ratings": source, "builds": [
+            {"label": b.label, "colors": b.colors, "splash": b.splash, "score": b.score, "creatures": b.creatures,
+             "removal": b.removal, "curve": {str(k): v for k, v in b.curve.items()}, "notes": b.notes,
+             "spells": [{"name": n, "mv": db.get(n).mv, "type": db.get(n).main_type} for n in b.spells],
+             "lands": dict(b.lands), "clock": b.clock, "text": b.to_text()} for b in builds]}))
+        return
+    print(lim.format_builds(builds, db, source))
+    if args.write:
+        base, ext = os.path.splitext(args.write)
+        for i, b in enumerate(builds, 1):
+            path = f"{base}-{i}{ext or '.txt'}"
+            with open(path, "w") as f:
+                f.write(b.to_text())
+            print(f"wrote {path}", file=sys.stderr)
+
+
 def cmd_suggest(args):
     deck = _load(args)
     db = _db(args)
@@ -558,6 +607,20 @@ def main(argv=None):
     common(p)
     p.add_argument("--show", type=int, default=10)
     p.set_defaults(fn=cmd_mulligan, games=1500)
+
+    p = sub.add_parser("limited", help="build 2-3 Limited decks from a sealed pool or draft picks")
+    p.add_argument("deck", help="the card pool: file, '-' for stdin, or pasted text")
+    p.add_argument("--options", type=int, default=3, help="how many decks to build")
+    p.add_argument("--ratings", metavar="CSV", help="your own ratings: name,rating (0-5), or a 17lands export")
+    p.add_argument("--set", help="set code for 17lands ratings (default: the pool's main set)")
+    p.add_argument("--draft-format", default="PremierDraft", help="17lands format, e.g. PremierDraft, Sealed")
+    p.add_argument("--no-17lands", action="store_true", help="use the built-in rating estimate only")
+    p.add_argument("--no-splash", action="store_true")
+    p.add_argument("--clock-games", type=int, default=1000, help="games to goldfish each deck (0 to skip)")
+    p.add_argument("--write", metavar="FILE.txt", help="save each deck as FILE-1.txt, FILE-2.txt, ...")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--offline", action="store_true")
+    p.set_defaults(fn=cmd_limited)
 
     p = sub.add_parser("wincons", help="find win conditions: Commander Spellbook + EDHREC combos")
     common(p, sim=False)

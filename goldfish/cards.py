@@ -14,6 +14,7 @@ from .net import fetch_json, FetchError
 CACHE_DIR = os.path.expanduser(os.environ.get("EDH_GOLDFISH_CACHE", "~/.cache/edh-goldfish"))
 SCRYFALL = "https://api.scryfall.com"
 WUBRG = "WUBRG"
+SCHEMA = 3          # bump when Card gains fields, so stale cached entries get refetched
 
 
 def norm(name: str) -> str:
@@ -37,9 +38,13 @@ class Card:
     edhrec_rank: int | None = None
     keywords: list = field(default_factory=list)
     power: float | None = None        # creature power (None for non-creatures, 0 for */*)
+    toughness: float | None = None
+    rarity: str = ""
+    set: str = ""
     legalities: dict = field(default_factory=dict)   # Scryfall format -> legal / not_legal / banned / restricted
     price: float | None = None        # cheapest USD price on Scryfall (None = unknown)
     priced: bool = False              # True once Scryfall price data has been read
+    schema: int = 0                   # cache format version (see SCHEMA)
 
     # --- type helpers ---------------------------------------------------
     @property
@@ -100,6 +105,11 @@ class Card:
             power = float(pw) if pw is not None else None
         except ValueError:
             power = 0.0          # "*" and similar
+        tg = d.get("toughness") if "toughness" in d else (faces[0].get("toughness") if faces else None)
+        try:
+            toughness = float(tg) if tg is not None else None
+        except ValueError:
+            toughness = 0.0
         return cls(
             name=d["name"],
             mv=float(d.get("cmc", 0) or 0),
@@ -113,9 +123,13 @@ class Card:
             edhrec_rank=d.get("edhrec_rank"),
             keywords=list(d.get("keywords", [])),
             power=power,
+            toughness=toughness,
+            rarity=d.get("rarity", ""),
+            set=d.get("set", ""),
             legalities=dict(d.get("legalities") or {}),
             price=min(prices) if prices else None,
             priced=True,
+            schema=SCHEMA,
         )
 
     def to_dict(self) -> dict:
@@ -157,7 +171,8 @@ class CardDB:
     def ensure(self, names, prices: bool = False) -> list[str]:
         """Fetch any names not cached yet (or cached without prices, if prices=True).
         Returns names Scryfall couldn't find."""
-        missing = sorted({n for n in names if self.get(n) is None or (prices and not self.get(n).priced)})
+        missing = sorted({n for n in names if self.get(n) is None or self.get(n).schema < SCHEMA
+                          or (prices and not self.get(n).priced)})
         if not missing or self.offline:
             return missing
         not_found = []

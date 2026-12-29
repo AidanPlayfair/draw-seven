@@ -23,8 +23,14 @@ def handle(req: dict) -> str:
         argv += ["--profile", "/tmp/profile.toml"]
     if req["command"] in ("sim", "compare", "optimize", "mulligan"):
         argv += ["--workers", "1"]
-        if req.get("json"):
-            argv.append("--json")
+    if req["command"] == "limited":
+        argv = ["limited", "/tmp/deck.txt"]          # the pool; no profile
+        if (req.get("ratings") or "").strip():
+            with open("/tmp/ratings.csv", "w") as f:
+                f.write(req["ratings"])
+            argv += ["--ratings", "/tmp/ratings.csv"]
+    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited"):
+        argv.append("--json")
     argv += shlex.split(req.get("args") or "")
     out, log = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(log):

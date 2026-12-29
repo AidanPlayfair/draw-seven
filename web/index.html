@@ -135,6 +135,7 @@
       <button class="tab" role="tab" data-pane="mulligan" aria-selected="false">Mulligans</button>
       <button class="tab" role="tab" data-pane="wincons" aria-selected="false">Win cons</button>
       <button class="tab" role="tab" data-pane="suggest" aria-selected="false">Suggest</button>
+      <button class="tab" role="tab" data-pane="limited" aria-selected="false">Limited builder</button>
     </div>
 
     <div id="simopts">
@@ -198,6 +199,18 @@
       <label class="check"><input type="checkbox" id="snogc"> No Game Changers</label>
     </div>
 
+    <div class="pane" id="pane-limited">
+      <p class="hint">Paste your sealed pool or draft picks into the decklist box (<button class="link" id="poolexample">load an example pool</button>). It builds the best decks for each colour pair (with small splashes), keeps a playable curve and creature count, adds lands, and goldfishes each one.</p>
+      <div class="row">
+        <div><label for="lopts">Deck options</label><input id="lopts" type="number" min="1" max="5" value="3"></div>
+        <div><label for="lset">17lands set code</label><input id="lset" placeholder="auto (e.g. FDN)"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="lnosplash"> No splashes</label>
+      <details><summary>Your own card ratings (optional)</summary>
+        <textarea id="lratings" rows="4" spellcheck="false" placeholder="name,rating&#10;Sire of Seven Deaths,4.5&#10;(or paste a 17lands card-ratings CSV export)"></textarea>
+      </details>
+    </div>
+
     <button class="btn" id="run" disabled>Loading…</button>
     <p id="status">Starting Python (first load takes a few seconds)…</p>
     <div id="actions">
@@ -222,7 +235,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt",
+  "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -295,6 +308,7 @@ async function loadProfile() {
   $("profile").value = d.text; profileLoaded = d.text;
 }
 $("profileSel").onchange = loadProfile;
+$("poolexample").onclick = async () => { $("deck").value = (await call(0, { file: "examples/sealed-pool-fdn.txt" })).text; store("deck", $("deck").value); };
 $("example").onclick = async () => {
   const sel = $("profileSel").value;
   const f = sel.includes("tayam") ? "examples/tayam.txt" : sel.includes("druid") ? "examples/druid-combo-60.txt" : "examples/uugguu.txt";
@@ -309,8 +323,8 @@ function setPane(p) {
 }
 document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setPane(t.dataset.pane));
 
-const FIELDS = ["format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts", "games", "turns", "seed", "theme", "trylist", "ncand", "oprice", "replace", "sprice", "gclimit", "count", "bracket"];
-const CHECKS = ["nomull", "auto", "nocolors", "ocuts", "onogc", "snogc"];
+const FIELDS = ["lopts", "lset", "lratings", "format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts", "games", "turns", "seed", "theme", "trylist", "ncand", "oprice", "replace", "sprice", "gclimit", "count", "bracket"];
+const CHECKS = ["lnosplash", "nomull", "auto", "nocolors", "ocuts", "onogc", "snogc"];
 for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
   $(id).addEventListener("input", () => store(id, $(id).value));
@@ -349,6 +363,13 @@ function buildArgs(kind) {
     if ($("onogc").checked) a.push("--no-game-changers");
   }
   if (kind === "wincons") a.push("--count", "15");
+  if (kind === "limited") {
+    a.length = 0;
+    a.push("--options", $("lopts").value || "3", "--clock-games", "600");
+    if ($("lset").value.trim()) a.push("--set", $("lset").value.trim());
+    if ($("lnosplash").checked) a.push("--no-splash");
+    return a.join(" ");
+  }
   if (kind === "suggest") {
     a.push("--bracket", $("bracket").value, "--count", $("count").value || "10");
     if ($("theme").value.trim()) a.push("--theme", $("theme").value.trim());
@@ -492,7 +513,30 @@ function render(d) {
     csv.push(["rule", "mulligans", "keep_score", "min_lands", "max_lands", ...best.result.by_turn.map((_, i) => `by_T${i + 1}`)]);
     d.rules.forEach((r) => csv.push([r.rule, r.mulligans, r.keep7, r.min_lands, r.max_lands, ...r.result.by_turn.map((x) => x.toFixed(4))]));
   }
+  if (d.kind === "limited") {
+    h += `<p class="hint">Card ratings: ${esc(d.ratings)}</p>`;
+    d.builds.forEach((b, i) => {
+      const cum = b.clock && b.clock.by_turn;
+      h += `<h3>Option ${i + 1}: ${esc(b.label)} <span class="hint">· score ${b.score.toFixed(2)}</span></h3>`;
+      h += `<p class="hint">${b.creatures} creatures · ${b.removal} removal · ${Object.values(b.lands).reduce((x, y) => x + y, 0)} lands`
+        + (cum ? ` · goldfish: ${pct(cum[5], 0)} kill by turn 6, ${pct(cum[6], 0)} by 7, ${pct(cum[7], 0)} by 8` : "")
+        + (b.notes.length ? ` · ${esc(b.notes.join("; "))}` : "") + `</p>`;
+      const byMv = {};
+      b.spells.forEach((c) => { const k = Math.min(6, Math.floor(c.mv)); (byMv[k] = byMv[k] || []).push(c); });
+      h += table(["MV", "cards"], Object.keys(byMv).sort().map((k) => [k === "6" ? "6+" : k,
+        Object.entries(byMv[k].reduce((m, c) => (m[c.name] = (m[c.name] || 0) + 1, m), {})).map(([n, q]) => (q > 1 ? q + "× " : "") + esc(n)).join(", ")]), [1, 0]);
+      h += `<p class="hint">Lands: ${Object.entries(b.lands).map(([n, q]) => q + " " + esc(n)).join(", ")}</p>`;
+      h += `<button class="ghost copydeck" data-i="${i}">Copy deck ${i + 1}</button>`;
+      b.spells.forEach((c) => csv.push([`option_${i + 1}`, b.label, c.name, c.mv, c.type]));
+      Object.entries(b.lands).forEach(([n, q]) => { for (let j = 0; j < q; j++) csv.push([`option_${i + 1}`, b.label, n, 0, "Land"]); });
+    });
+    if (csv.length) csv.unshift(["option", "colours", "card", "mv", "type"]);
+  }
   S.innerHTML = h;
+  if (d.kind === "limited") S.querySelectorAll(".copydeck").forEach((btn) => btn.onclick = async () => {
+    try { await navigator.clipboard.writeText(d.builds[+btn.dataset.i].text); $("status").textContent = "Deck copied (paste into Arena or any deck site)."; }
+    catch { $("status").textContent = "Couldn't copy."; }
+  });
   last = csv.length ? { kind: d.kind, csv } : null;
   $("copycsv").style.display = $("dlcsv").style.display = last ? "" : "none";
   $("actions").style.display = "flex";
@@ -569,6 +613,15 @@ $("run").onclick = async () => {
       if (outs.length) render(merge(kind, outs));
       $("out").textContent = [...new Set(logs.split("\n"))].join("\n").trim();
       $("textwrap").open = !outs.length;
+    } else if (kind === "limited") {
+      $("status").textContent = "Building decks from the pool…";
+      const p = await call(0, { req: { ...req, json: true, args, ratings: $("lratings").value } });
+      logs = p.res.log || "";
+      const line = (p.res.out || "").trim().split("\n").pop();
+      let d = null; try { d = JSON.parse(line); } catch {}
+      if (d) render(d);
+      $("out").textContent = logs.trim();
+      $("textwrap").open = !d;
     } else {
       $("status").textContent = kind === "suggest" || kind === "wincons" ? "Fetching EDHREC and Scryfall data…" : "Working…";
       const p = await call(0, { req: { ...req, args } });
