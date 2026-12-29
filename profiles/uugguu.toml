@@ -150,18 +150,22 @@ extra = 1
 slots = [{ "Scholar of the Ages" = 0, "Entomb" = 1, "Buried Alive" = 3 }, { "Shallow Grave" = 2 }, { "Culling the Weak" = 1 }, "@FIN"]
 
 [[kit]]
-name = "Spellseeker + Lion's Eye Diamond"
+name = "Spellseeker into Scholar + Lion's Eye Diamond"
+produces = ["mana", "storm", "death", "etb", "creatures"]
+enabler = true
+slots = [{ "Spellseeker" = 3 }, { "Lion's Eye Diamond" = 0 }, { "Culling the Weak@lib" = 0 }, { "Entomb@lib" = 0 }, { "Shallow Grave@lib" = 0 }, { "Scholar of the Ages@lib" = 0 }]
+
+# Spellseeker into Scholar: Spellseeker finds Culling the Weak; Culling sacrifices it (BBBB) and
+# Uugguu makes two Spellseeker tokens, which find Entomb and Shallow Grave. Entomb Scholar of the
+# Ages, Shallow Grave it back; Scholar returns Culling + Shallow Grave, and the loop nets {B}{B}
+# and a storm count each time. Scholar tokens return Entomb and Unearth/Reanimate to get Zulaport
+# Cutthroat, Blood Artist or Tendrils from the library. Needs 4 mana: Spellseeker (3) + Culling (1).
+[[kit]]
+name = "Spellseeker into Scholar"
 produces = ["mana", "storm", "death", "etb", "creatures"]
 enabler = true
 extra = 1
-slots = [{ "Spellseeker" = 3 }, { "Lion's Eye Diamond" = 0 }]
-
-[[kit]]
-name = "Spellseeker hard-cast"
-produces = ["mana", "storm", "death", "etb", "creatures"]
-enabler = true
-extra = 2
-slots = [{ "Spellseeker" = 3 }]
+slots = [{ "Spellseeker" = 3 }, { "Culling the Weak@lib" = 0 }, { "Entomb@lib" = 0 }, { "Shallow Grave@lib" = 0 }, { "Scholar of the Ages@lib" = 0 }]
 
 [[kit]]
 name = "Rune-Scarred Demon + LED + Exhume"
@@ -264,9 +268,9 @@ slots = [{ "Sidisi, Undead Vizier" = 5 }, "@OMNI"]
 setup = ["Sidisi, Undead Vizier"]
 
 [[kit]]
-name = "Omni + Spellseeker"
-extra = 2
-slots = [{ "Spellseeker" = 3 }, "@OMNI"]
+name = "Omni + Spellseeker into Scholar"
+extra = 1
+slots = [{ "Spellseeker" = 3 }, "@OMNI", { "Culling the Weak@lib" = 0 }, { "Entomb@lib" = 0 }, { "Shallow Grave@lib" = 0 }, { "Scholar of the Ages@lib" = 0 }]
 setup = ["Spellseeker"]
 
 # Infinite commander loops: a clone of Uugguu dies once to make Uugguu tokens, then recast.
