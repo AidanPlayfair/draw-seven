@@ -32,9 +32,13 @@
   textarea:focus, input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
   .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
   .row > div { flex: 1 1 110px; }
-  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-x: auto; }
-  .tab { border: 0; background: none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 8px 11px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
-  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tab { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted);
+         font: 600 14px system-ui, sans-serif; padding: 7px 13px; cursor: pointer; white-space: nowrap; }
+  .tab[aria-selected="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  @media (max-width: 560px) {
+    .tab { flex: 1 1 auto; padding: 9px 10px; font-size: 13.5px; text-align: center; }
+  }
   .pane { display: none; } .pane.on { display: block; }
   .btn { margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
   .btn:disabled { opacity: .55; cursor: wait; }
@@ -134,8 +138,8 @@
       <button class="tab" role="tab" data-pane="optimize" aria-selected="false">Optimize</button>
       <button class="tab" role="tab" data-pane="mulligan" aria-selected="false">Mulligans</button>
       <button class="tab" role="tab" data-pane="wincons" aria-selected="false">Win cons</button>
-      <button class="tab" role="tab" data-pane="suggest" aria-selected="false">Suggest</button>
-      <button class="tab" role="tab" data-pane="limited" aria-selected="false">Limited builder</button>
+      <button class="tab" role="tab" data-pane="suggest" aria-selected="false">Recommend</button>
+      <button class="tab" role="tab" data-pane="limited" aria-selected="false">Limited</button>
     </div>
 
     <div id="simopts">
@@ -259,7 +263,7 @@ const ready = (async () => {
     py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
     py.FS.writeFile(path, await r.text());
   }
-  py.runPython("import sys; sys.path.insert(0, '/app'); from goldfish.web import handle");
+  py.runPython("import os, sys; os.environ['GOLDFISH_SITE'] = '${base}'; sys.path.insert(0, '/app'); from goldfish.web import handle");
   postMessage({ ready: true });
 })().catch((e) => postMessage({ error: String(e) }));
 onmessage = async (e) => {

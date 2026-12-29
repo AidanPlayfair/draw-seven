@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"      # weekly, to refresh the Commander Spellbook copy
 
 permissions:
   contents: read
@@ -24,12 +26,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Build site
         run: |
           mkdir -p _site
           cp web/index.html _site/
           cp -r goldfish profiles examples _site/
           find _site -name __pycache__ -prune -exec rm -rf {} +
+          # Browsers can't call Commander Spellbook's API from this page (CORS), so ship a compact copy.
+          mkdir -p _site/data
+          python tools/build_spellbook_index.py _site/data/spellbook.json || echo "::warning::Commander Spellbook copy not built"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

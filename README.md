@@ -27,7 +27,7 @@ Python 3.11+, standard library only.
 page runs the same Python code in your browser through [Pyodide](https://pyodide.org): paste a list,
 pick a profile, and use the Simulate / Compare / Optimize / Mulligans / Win cons / Suggest / Limited builder tabs. Your inputs are remembered
 in that browser. Browsers block reading Moxfield/Archidekt/etc. links from a web page, so paste the
-list there. Commander Spellbook may also block the page; the button below always works.
+list there. Commander Spellbook blocks requests from other sites, so the deploy ships a compact copy of its combo database (rebuilt weekly by `tools/build_spellbook_index.py`) and the page finds your combos locally.
 
 **"Run goldfish" button (GitHub Actions).** **Actions → Run goldfish → Run workflow**. Choose the
 command, give a deck link or a file in the repo (put your lists in `decks/`), a profile, and options.

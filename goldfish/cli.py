@@ -244,7 +244,7 @@ def cmd_optimize(args):
     if not args.only_try:
         profile_cands = sorted(prof.known_cards() - set(deck.main) - set(deck.commanders))
         try:
-            res = wincons.spellbook(deck)
+            res = wincons.spellbook(deck, db=db)
             near = {}
             for cb in res["almost"]:
                 if len(cb.missing) == 1 and cb.wins and not cb.conditional:
@@ -520,7 +520,7 @@ def cmd_suggest(args):
     if args.profile:
         protect = _profile(args, deck).known_cards()
     try:  # never suggest cutting pieces of a combo that's already complete
-        protect |= {c for cb in wincons.spellbook(deck)["included"] for c in cb.cards}
+        protect |= {c for cb in wincons.spellbook(deck, db=db)["included"] for c in cb.cards}
     except FetchError:
         pass
     try:

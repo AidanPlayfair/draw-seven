@@ -90,7 +90,110 @@ def _parse(v: dict, deck_names: set[str], commanders: set[str]) -> Combo:
     )
 
 
-def spellbook(deck: Deck, cache_hours: int = 24) -> dict[str, list[Combo]]:
+# ---- offline copy (the web page can't call the API: CORS) -------------------------------------
+_LOCAL = None
+LOCAL_NAME = "data/spellbook.json"
+
+
+def _local_index():
+    """The compact export built by tools/build_spellbook_index.py, or None."""
+    global _LOCAL
+    if _LOCAL is not None:
+        return _LOCAL or None
+    from .net import IN_BROWSER, fetch
+    data = None
+    try:
+        if IN_BROWSER:
+            data = json.loads(fetch(os.environ.get("GOLDFISH_SITE", "") + LOCAL_NAME))
+        else:
+            for path in (os.environ.get("GOLDFISH_SPELLBOOK", ""),
+                         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", LOCAL_NAME)):
+                if path and os.path.exists(path):
+                    with open(path) as f:
+                        data = json.load(f)
+                    break
+    except (FetchError, OSError, ValueError):
+        data = None
+    if not data:
+        _LOCAL = False
+        return None
+    by_card = defaultdict(list)
+    ident: dict[str, set] = {}
+    for i, row in enumerate(data["variants"]):
+        vid = set(row[8])
+        for u in row[1]:
+            by_card[u[0]].append(i)
+            ident[u[0]] = ident[u[0]] & vid if u[0] in ident else set(vid)
+    data["by_card"], data["ident"] = by_card, ident
+    _LOCAL = data
+    return data
+
+
+def _local_find(deck: Deck, data: dict, max_almost: int = 600, db: CardDB | None = None) -> dict:
+    """find-my-combos, done locally: combos fully in the deck, and those one card away."""
+    names = set(deck.main) | set(deck.commanders)
+    cmds = set(deck.commanders)
+    pool = cmds or names                        # colour identity: commanders, else the whole deck
+    identity = set().union(*(data["ident"].get(c, set("WUBRG")) for c in pool)) if pool else set("WUBRG")
+    hits = defaultdict(int)
+    for n in names:
+        for i in data["by_card"].get(n, ()):
+            hits[i] += 1
+    feats = data["features"]
+
+    def as_api(row):
+        return {"id": row[0],
+                "uses": [{"card": {"name": n}, "zoneLocations": list(z), "mustBeCommander": bool(c)} for n, z, c in row[1]],
+                "produces": [{"feature": {"name": feats[f]}} for f in row[2]],
+                "manaValueNeeded": row[3], "easyPrerequisites": row[4], "popularity": row[5], "bracketTag": row[6],
+                "requires": [{"template": {"name": t, "scryfallQuery": q}, "quantity": k} for t, q, k in row[7]]}
+    included, almost = [], []
+    for i, h in hits.items():
+        row = data["variants"][i]
+        uses = row[1]
+        if not set(row[8]) <= identity:
+            continue
+        if any(c and n not in cmds for n, _, c in uses if n in names):
+            continue                            # needs to be the commander but is in the 99
+        missing = [n for n, _, _ in uses if n not in names]
+        if not missing:
+            if row[7] and db is not None:        # templates ("a persist creature"): check the deck has them
+                used = {n for n, _, _ in uses}
+                try:
+                    if any(len(template_cards(q, names - used, db)) < k for _, q, k in row[7]):
+                        continue
+                except FetchError:
+                    pass
+            included.append(row)
+        elif len(missing) == 1 and len(uses) >= 2 and not row[7]:   # templates can't be checked offline
+            almost.append(row)
+    almost.sort(key=lambda r: -r[5])
+    return {"included": [as_api(r) for r in included], "almostIncluded": [as_api(r) for r in almost[:max_almost]]}
+
+
+def spellbook(deck: Deck, cache_hours: int = 24, db: CardDB | None = None) -> dict[str, list[Combo]]:
+    names = set(deck.main) | set(deck.commanders)
+    cmd = set(deck.commanders)
+    from .net import IN_BROWSER
+    if IN_BROWSER:                               # the API blocks other sites: use the copy on the page
+        data = _local_index()
+        if data is None:
+            raise FetchError("the page's copy of Commander Spellbook (data/spellbook.json) isn't available")
+        raw = _local_find(deck, data, db=db)
+        return {"included": [_parse(v, names, cmd) for v in raw["included"]],
+                "almost": [_parse(v, names, cmd) for v in raw["almostIncluded"]]}
+    try:
+        return _spellbook_api(deck, cache_hours)
+    except FetchError:
+        data = _local_index()                    # offline fallback, if a local copy was built
+        if data is None:
+            raise
+        raw = _local_find(deck, data, db=db)
+        return {"included": [_parse(v, names, cmd) for v in raw["included"]],
+                "almost": [_parse(v, names, cmd) for v in raw["almostIncluded"]]}
+
+
+def _spellbook_api(deck: Deck, cache_hours: int = 24) -> dict[str, list[Combo]]:
     payload = {"commanders": [{"card": c} for c in deck.commanders],
                "main": [{"card": c, "quantity": q} for c, q in deck.main.items()]}
     key = hashlib.sha1(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
@@ -250,7 +353,7 @@ def board_state_kit(name: str, cards: list[str], db: CardDB, commander_name: str
 def auto_kits(deck: Deck, db: CardDB, engines: bool = True) -> list[Kit]:
     """Winning combos as simulator kits; with engines=True also infinite engines with no payoff
     (marked engine=True, used only for alternate-win cards)."""
-    res = spellbook(deck)
+    res = spellbook(deck, db=db)
     db.ensure({c for cb in res["included"] for c in cb.cards})
     pay = deck_payoffs(deck, db)
     names = set(deck.main)
@@ -271,7 +374,7 @@ def auto_kits(deck: Deck, db: CardDB, engines: bool = True) -> list[Kit]:
 
 def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None, limit: int = 15) -> str:
     try:
-        res = spellbook(deck)
+        res = spellbook(deck, db=db)
         sb_error = None
     except FetchError as e:
         res, sb_error = {"included": [], "almost": []}, str(e)

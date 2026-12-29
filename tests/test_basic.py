@@ -1,6 +1,8 @@
 """Offline tests: run with `python -m unittest` from the repo root."""
 
+import json
 import os
+import sys
 import tempfile
 import unittest
 
@@ -272,3 +274,32 @@ class TestLimited(unittest.TestCase):
             f.write("Name,GIH WR\nGood Card,60.0%\nBad Card,50.0%\n")
         r = lim.load_ratings_file(path)
         self.assertGreater(r["Good Card"], r["Bad Card"])
+
+
+class TestSpellbookLocal(unittest.TestCase):
+    def test_local_find(self):
+        import io
+        from collections import Counter
+        from goldfish import wincons
+        from goldfish.decklist import Deck
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import build_spellbook_index as bsi
+
+        def var(i, cards, ident="B", feat="Infinite lifeloss"):
+            return {"id": str(i), "status": "OK", "identity": ident, "requires": [],
+                    "uses": [{"card": {"name": c}, "zoneLocations": ["B"], "mustBeCommander": False} for c in cards],
+                    "produces": [{"feature": {"name": feat}}]}
+        export = json.dumps({"variants": [var(1, ["A", "B"]), var(2, ["A", "C"]), var(3, ["A", "D", "E"]),
+                                          var(4, ["A", "Z"], ident="R")]})
+        data = bsi.compact(bsi.iter_variants(io.StringIO(export)))
+        wincons._LOCAL = None
+        by_card = {}
+        for i, row in enumerate(data["variants"]):
+            for u in row[1]:
+                by_card.setdefault(u[0], []).append(i)
+        data["by_card"] = by_card
+        data["ident"] = {"Cmd": {"B"}}
+        deck = Deck(commanders=["Cmd"], main=Counter({"A": 1, "B": 1, "D": 1}))
+        res = wincons._local_find(deck, data)
+        self.assertEqual([v["id"] for v in res["included"]], ["1"])
+        self.assertEqual(sorted(v["id"] for v in res["almostIncluded"]), ["2", "3"])   # 4 is off-colour
