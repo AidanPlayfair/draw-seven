@@ -1,4 +1,4 @@
-# edh-goldfish
+# draw-seven
 
 A goldfish simulator and deck-tuning helper for combo decks: Commander (multiplayer and 1v1), Oathbreaker, Brawl, every 60-card format, and Limited.
 
@@ -23,9 +23,9 @@ Python 3.11+, standard library only.
 ## Run it from the repo page (no install)
 
 **Web page (GitHub Pages).** Repo **Settings → Pages → Source: GitHub Actions**. The
-"Deploy web page" workflow then publishes `https://<you>.github.io/edh-goldfish/` on every push. The
+"Deploy web page" workflow then publishes `https://aidanplayfair.github.io/draw-seven/` on every push. The
 page runs the same Python code in your browser through [Pyodide](https://pyodide.org): paste a list,
-pick a profile, and use the Simulate / Compare / Win cons / Suggest tabs. Your inputs are remembered
+pick a profile, and use the Simulate / Compare / Optimize / Mulligans / Win cons / Suggest / Limited builder tabs. Your inputs are remembered
 in that browser. Browsers block reading Moxfield/Archidekt/etc. links from a web page, so paste the
 list there. Commander Spellbook may also block the page; the button below always works.
 
@@ -37,8 +37,8 @@ run's summary page and as a downloadable file.
 ## Install
 
 ```bash
-git clone https://github.com/<you>/edh-goldfish.git
-cd edh-goldfish
+git clone https://github.com/AidanPlayfair/draw-seven.git
+cd draw-seven
 pip install -e .          # adds the `goldfish` command; or run `python -m goldfish ...`
 ```
 
