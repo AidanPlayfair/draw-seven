@@ -80,6 +80,7 @@
   .row.tight { margin: 6px 0; gap: 8px; }
   .row.tight .ghost { flex: 0 0 auto; }
   #results h3, #single h3 { font-size: 14px; margin: 18px 0 6px; }
+  h2.sec { font-size: 16px; margin: 28px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
   .pane { display: none; } .pane.on { display: block; }
   .btn { margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
   .btn:disabled { opacity: .55; cursor: wait; }
@@ -280,7 +281,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -586,6 +587,19 @@ function drawSuggest(d) {
   if (d.themes.length) h += `<h3>Themes</h3><div class="chips">${d.themes.map((t) => `<span class="chip plain">${esc(t.name)} <span class="hint">${t.decks}</span></span>`).join("")}</div><p class="hint">Set one under More settings → EDHREC theme.</p>`;
   $("r-suggest").innerHTML = h;
 }
+function drawTop16(d) {
+  let h = `<h2 class="sec">cEDH tournament lists · EDH Top 16</h2>`;
+  h += tiles([[d.entries.toLocaleString(), "entries (all time)"], [d.top_cuts.toLocaleString(), "top cuts"],
+    [d.conversion == null ? "–" : pct(d.conversion, 0), "make top cut"], [d.staples_known ? `${d.shared}<small>/${d.staples_known}</small>` : "–", "staples you play"]]);
+  if (!d.staples_known) return h + `<p class="hint">${d.entries ? "Not enough tournament entries for card data in the weekly snapshot." : "No tournament entries for this commander."} <a href="${d.url}" target="_blank" rel="noopener">EDH Top 16 ↗</a></p>`;
+  if (d.entries < 20) h += `<p class="hint warn">Only ${d.entries} tournament ${d.entries === 1 ? "list" : "lists"}: play rates show what ${d.entries === 1 ? "that one deck" : "those decks"} ran, not a trend.</p>`;
+  if (d.missing.length) {
+    h += `<h3>Played in tournament lists, not in yours</h3><p class="hint">Bar: share of tournament lists from the last year that play it. Bracket ${d.bracket ?? "?"} limits applied; GC = Game Changer.</p>`;
+    h += hbars(d.missing.map((m) => ({ label: chip(m.name, m.game_changer ? "gc" : ""), value: m.play, text: pct(m.play, 0) + (m.game_changer ? ' <span class="hint">GC</span>' : "") })), 1);
+  }
+  if (d.rare.length) h += `<h3>In your list, rare in tournament lists</h3><p class="hint">Under 10% of tournament lists, or not in their top 100.</p><div class="chips">${d.rare.map((m) => chip(m.name, "plain") ).join("")}</div>`;
+  return h + `<p class="hint">Source: <a href="${d.url}" target="_blank" rel="noopener">EDH Top 16</a> (${esc(d.source)}).</p>`;
+}
 function drawOptimize(o) {
   const { meta, plan, cmp, values } = o, T = meta.turn;
   let h = "";
@@ -647,9 +661,12 @@ async function analyze() {
 
   say("Finding combos and recommendations…"); tabState("wincons", "run"); tabState("suggest", "run");
   const fmtArg = $("format").value ? ` --format ${$("format").value}` : "";
-  const [wc, sg] = await Promise.all([one(0, "wincons", "--count 25" + fmtArg), one(Math.min(1, n - 1), "suggest", suggestArgs())]);
+  const [wc, sg, t16] = await Promise.all([one(0, "wincons", "--count 25" + fmtArg), one(Math.min(1, n - 1), "suggest", suggestArgs()),
+    one(Math.min(2, n - 1), "top16", `--bracket ${$("bracket").value} --count 30` + fmtArg)]);
   if (wc) { drawWincons(wc); tabState("wincons", "done"); } else { note("r-wincons", lastErr()); tabState("wincons", "err"); }
-  if (sg) { drawSuggest(sg); tabState("suggest", "done"); } else { note("r-suggest", "Recommendations use EDHREC's Commander data, so they need a commander. " + lastErr()); tabState("suggest", "err"); }
+  if (sg) drawSuggest(sg); else note("r-suggest", "EDHREC recommendations need a commander. " + lastErr());
+  if (t16) $("r-suggest").insertAdjacentHTML("beforeend", drawTop16(t16));
+  tabState("suggest", sg || t16 ? "done" : "err");
 
   if ($("skipmull").checked) { note("r-mulligan", "Skipped (More settings)."); tabState("mulligan", "done"); }
   else {
@@ -663,7 +680,7 @@ async function analyze() {
   else {
     tabState("optimize", "run");
     say("Optimize: preparing…");
-    const extra = sg ? [...sg.adds, ...sg.fill].map((s) => s.name) : [];
+    const extra = [t16 ? t16.missing.filter((m) => m.play >= 0.25).map((m) => m.name) : [], sg ? [...sg.adds, ...sg.fill].map((s) => s.name) : []];
     const limit = Math.max(1, +$("ncand").value || 20);
     const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, limit }) }).then(parseOut)));
     const meta = metas[0];

@@ -109,7 +109,8 @@ def is_interaction(c) -> bool:
 
 def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
     deck, db, prof = ctx.deck, ctx.db, ctx.prof
-    db.ensure(set(extra) | set(ctx.near), prices=ctx.filters.max_price is not None)
+    flat = [n for x in extra for n in (x if isinstance(x, list) else [x])]
+    db.ensure(set(flat) | set(ctx.near), prices=ctx.filters.max_price is not None)
     used = prof.known_cards() | {n for k in prof.kits for n in k.setup} | set(prof.keep_if_any or ())
     if prof.thresholds:
         used |= {n for n in deck.main if db.get(n) and db.get(n).is_type("creature")}
@@ -127,7 +128,14 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
     no_gc = ctx.filters.game_changers == "none"
     in_deck = set(deck.main) | set(deck.commanders)
     seen, cands = set(), []
-    for n in list(ctx.near) + sorted(prof.known_cards() - in_deck) + list(extra):
+    # take candidates from each source in turn: one-away combo cards, cards the profile knows,
+    # and the page's extras (EDH Top 16 staples, EDHREC recommendations)
+    sources = [list(ctx.near), sorted(prof.known_cards() - in_deck)] + \
+        ([list(x) for x in extra] if extra and isinstance(extra[0], list) else [list(extra)])
+    order = []
+    for i in range(max(map(len, sources)) if sources else 0):
+        order += [src[i] for src in sources if i < len(src)]
+    for n in order:
         c = db.get(n)
         if n in seen or n in in_deck or c is None or c.is_land:
             continue

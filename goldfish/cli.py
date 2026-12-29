@@ -543,6 +543,44 @@ def cmd_suggest(args):
 
 
 
+def cmd_top16(args):
+    from . import edhtop16
+    from .suggest import BRACKETS, FAST_MANA_GC, bracket_number, deck_bracket
+    deck = _load(args)
+    if not deck.commanders:
+        sys.exit("EDH Top 16 covers Commander decks: no commander found in the list.")
+    db = _db(args)
+    db.ensure(deck.all_names(), prices=True)
+    n = bracket_number(args.bracket)
+    if n is None and args.bracket == "auto":
+        gc = sum(1 for c in deck.main if db.get(c) and db.get(c).game_changer)
+        try:
+            two = sum(1 for cb in wincons.spellbook(deck, db=db)["included"] if cb.wins and wincons.combo_size(cb) <= 2)
+        except FetchError:
+            two = 0
+        n = deck_bracket(gc, sum(1 for c in deck.main if c in FAST_MANA_GC), two)
+    try:
+        r = edhtop16.report(deck, db, BRACKETS.get(n), min_play=args.min_play, count=args.count)
+    except FetchError as e:
+        sys.exit(str(e))
+    r["bracket"] = n
+    if args.json:
+        print(json.dumps(r))
+        return
+    print(f"EDH Top 16 — {r['commander']}: {r['entries']} tournament entries, {r['top_cuts']} top cuts ({r['source']})")
+    if not r["staples_known"]:
+        print("No staples data (too few entries).")
+        return
+    print(f"You play {r['shared']} of its {r['staples_known']} most-played cards.\n")
+    print("Played in tournament lists, not in yours:")
+    for m in r["missing"]:
+        print(f"  {100 * m['play']:5.1f}%  {m['name']}" + ("  [Game Changer]" if m["game_changer"] else ""))
+    print("\nIn your list, rare or absent in tournament lists:")
+    for m in r["rare"]:
+        rate = "—" if m["play"] is None else f"{100 * m['play']:.0f}%"
+        print(f"  {rate:>5}  {m['name']}")
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     args.fn(args)
@@ -657,6 +695,14 @@ def build_parser():
     p.add_argument("--no-scryfall", action="store_true", help="skip the Scryfall gap-filling search")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_suggest)
+
+    p = sub.add_parser("top16", help="what cEDH tournament lists for your commander play (EDH Top 16)")
+    common(p, sim=False)
+    p.add_argument("--bracket", default="auto", help="1-5 or auto: hide cards the bracket can't fit")
+    p.add_argument("--min-play", type=float, default=0.15, help="smallest play rate to list (0-1)")
+    p.add_argument("--count", type=int, default=30)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_top16)
     return ap
 
 

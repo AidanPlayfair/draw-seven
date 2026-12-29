@@ -38,6 +38,8 @@ jobs:
           # Browsers can't call Commander Spellbook's API from this page (CORS), so ship a compact copy.
           mkdir -p _site/data
           python tools/build_spellbook_index.py _site/data/spellbook.json || echo "::warning::Commander Spellbook copy not built"
+          # EDH Top 16 blocks other sites too: weekly snapshot of each commander's tournament staples
+          python tools/build_edhtop16_snapshot.py _site/data/edhtop16.json || echo "::warning::EDH Top 16 snapshot not built"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -86,6 +86,14 @@ pbpaste | goldfish sim - --profile uugguu        # macOS; on Linux use xclip -o,
 
 Use `--commander "Name"` (repeat for partners) if the commander isn't marked.
 
+## EDH Top 16 (cEDH tournament lists)
+
+```bash
+python -m goldfish top16 my-deck.txt            # what tournament lists for your commander play that you don't
+```
+
+Shows entries, top cuts, the most-played cards in tournament lists from the last year that aren't in your list (within your bracket's limits), and the cards in your list those decks rarely play. On the web page it's part of the Recommend tab, and its staples are among the cards Optimize tries. EDH Top 16 has no public API and blocks other websites, so the page uses a weekly snapshot (`tools/build_edhtop16_snapshot.py`, commanders with at least 5 entries); the command line asks the site directly.
+
 ## Limited deck builder (sealed and draft)
 
 Give it your pool and it builds 2–3 deck options:

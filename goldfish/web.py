@@ -48,7 +48,7 @@ def handle(req: dict) -> str:
             with open("/tmp/ratings.csv", "w") as f:
                 f.write(req["ratings"])
             argv += ["--ratings", "/tmp/ratings.csv"]
-    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited", "wincons", "suggest"):
+    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited", "wincons", "suggest", "top16"):
         argv.append("--json")
     argv += shlex.split(req.get("args") or "")
     out, log = io.StringIO(), io.StringIO()
