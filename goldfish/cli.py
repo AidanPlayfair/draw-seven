@@ -11,7 +11,7 @@ import time
 from .cards import CardDB
 from .importers import ImportFailed, load_deck
 from .net import FetchError
-from .profile import add_clone_slots, auto_digs, Profile, auto_fill, load_profile
+from .profile import add_clone_slots, auto_digs, read_drains, Profile, auto_fill, load_profile
 from .formats import FORMATS, guess_format, legality_problems
 from . import optimize as opt
 from .sim import EMPTY, Simulator, run_parallel, wilson
@@ -101,6 +101,20 @@ def _extra_kits(args, deck, prof, db, adds=()):
             amount = None if val == 0 else val
             label = {"damage": "combat damage", "power": "power on board", "commander_damage": "commander damage"}[kind]
             prof.thresholds.append(Threshold(f"{label} ≥ {amount or 'lethal'}", kind, amount))
+    # recurring drains on the commander or in the deck (Eriette, Impact Tremors, Guttersnipe)
+    if not getattr(args, "no_auto_roles", False):
+        db.ensure(set(deck.cards()) | set(deck.commanders))
+        have = {d["card"] for d in prof.drains}
+        found = []
+        for n in deck.commanders:
+            found += [d for d in read_drains(db.get(n), True) if d["card"] not in have]
+        for n in set(deck.cards()):
+            found += [d for d in read_drains(db.get(n)) if d["card"] not in have]
+        if found:
+            prof.drains += found
+            if not prof.thresholds:
+                prof.thresholds.append(Threshold("drain and damage = lethal", "damage", None))
+            print(f"  + drain win: {', '.join(sorted({d['card'] for d in found}))}", file=sys.stderr)
     for k, v in (("life", getattr(args, "life", None)), ("opponents", getattr(args, "opponents", None))):
         if v:
             setattr(prof, k, v)

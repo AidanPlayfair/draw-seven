@@ -104,6 +104,10 @@ class Profile:
     land_drops: dict[str, dict] = field(default_factory=dict)
     # untappers: {name: {cost, pay, what}} (Voltaic Key untaps an artifact rock for {1})
     untappers: dict[str, dict] = field(default_factory=dict)
+    # mana doublers: {name: {cost, land_extra, perm_mult}} (Mana Reflection: lands +1, rocks x2)
+    doublers: dict[str, dict] = field(default_factory=dict)
+    # recurring drains: [{card, commander, when, amount, count, kind}] (Eriette: end step, X = Auras)
+    drains: list[dict] = field(default_factory=list)
     tutors: list[Tutor] = field(default_factory=list)
     enablers: dict[str, int] = field(default_factory=dict)
     free_enablers: set[str] = field(default_factory=set)
@@ -120,7 +124,8 @@ class Profile:
     def known_cards(self) -> set[str]:
         s = set(self.rocks) | set(self.oneshot) | set(self.commander_mox) | set(self.land_mox)
         s |= set(self.draw) | {t.name for t in self.tutors} | set(self.enablers) | self.free_enablers
-        s |= set(self.reducers) | set(self.land_drops) | set(self.untappers)
+        s |= set(self.reducers) | set(self.land_drops) | set(self.untappers) | set(self.doublers)
+        s |= {d["card"] for d in self.drains if d.get("card") and not d.get("commander")}
         for k in self.kits:
             for slot in k.slots:
                 s |= set(slot)
@@ -170,6 +175,7 @@ def load_profile(path: str) -> Profile:
         reducers=dict(mana.get("reducers", {})),
         land_drops=dict(mana.get("land_drops", {})),
         untappers=dict(mana.get("untappers", {})),
+        doublers=dict(mana.get("doublers", {})),
         draw=dict(raw.get("draw", {})),
         tutors=[Tutor(**t) for t in raw.get("tutor", [])],
         enablers=dict(raw.get("enablers", {}).get("cast", {})),
@@ -184,6 +190,7 @@ def load_profile(path: str) -> Profile:
     p.altwins = [AltWin(**a) for a in raw.get("altwin", [])]
     p.damage_cards = {k: int(v) for k, v in raw.get("damage_cards", {}).items()}
     p.digs = [DigEngine(**d) for d in raw.get("dig", [])]
+    p.drains = list(raw.get("drain", []))
     for k in raw.get("kit", []):
         p.kits.append(Kit(
             name=k["name"],
@@ -398,6 +405,39 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
                 pay = sum(int(x) for x in re.findall(r"\{(\d)\}", m3.group(1)))
                 p.untappers[n] = {"cost": mv, "pay": pay, "what": "artifact"}
                 role = f"untaps a mana rock for {pay}"
+        if not role and perm:
+            # mana doublers
+            if re.search(r"if you tap a permanent for mana, it produces (twice|three times) as much", o):
+                k = 2 if "twice" in o else 3
+                p.doublers[n] = {"cost": mv, "land_extra": k - 1, "perm_mult": k}
+                role = f"mana x{k}"
+            elif re.search(r"if you tap a (basic )?land for mana, it produces (twice|three times) as much", o):
+                k = 2 if "twice" in o else 3
+                p.doublers[n] = {"cost": mv, "land_extra": k - 1, "perm_mult": 1}
+                role = f"land mana x{k}"
+            elif re.search(r"whenever (you tap a land|a (basic )?land('s ability causes you to add| is tapped)|a player taps a land)[^.]*for mana[^.]*adds? "
+                           r"(one|an) (additional )?(mana|one mana)|whenever a land's ability causes you to add one or more mana[^.]*add an additional|"
+                           r"whenever a (basic )?land is tapped for mana[^.]*adds? an additional", o):
+                p.doublers[n] = {"cost": mv, "land_extra": 1, "perm_mult": 1}
+                role = "lands +1 mana"
+            # Fallaji Wayfarer: "multicolored spells you cast have convoke"
+            elif m4 := re.search(r"([a-z]+ )?spells you cast have (convoke|improvise)", o):
+                kind = (m4.group(1) or "").strip()
+                p.reducers[n] = {"cost": mv, "amount": 0, "finds": kind or "any", "convoke": True}
+                role = f"gives {kind or 'all'} spells {m4.group(2)}"
+            # Sram: draw when you cast a kind of spell (counted as about a card a turn)
+            elif mv <= 3 and re.search(r"whenever you cast (a|an) [a-z ,]+ spell, draw a card", o):
+                p.draw[n] = {"cost": mv, "cards": 1, "per_turn": True}
+                role = "draw a card a turn"
+        if not role and not perm and mv <= 5:
+            # untap all your lands (Early Harvest, Turnabout) or more mana per land (High Tide)
+            if re.search(r"untaps? all (basic )?lands|untap all (tapped )?permanents of (that|the chosen) type", o) or \
+                    (re.search(r"choose artifact, creature, or land", o) and "untap all" in o):
+                p.oneshot[n] = {"gain": -mv, "per_land": 1, "colors": "*"}
+                role = "untap all lands"
+            elif re.search(r"whenever a player taps an? (island|forest|swamp|mountain|plains) for mana, that player adds an additional", o):
+                p.oneshot[n] = {"gain": -mv, "per_land": 1, "colors": "*"}
+                role = "extra mana per land this turn"
         if not role and not perm and mv <= 3 and re.search(r"you may play an additional land this turn", o):
             p.rocks[n] = {"cost": mv, "gain": 1, "colors": "*"}
             role = "extra land this turn"
@@ -516,3 +556,51 @@ def auto_digs(p: Profile, commander, identity: str = "") -> list[str]:
                   per_turn=1 if "t" in syms else 0, taps="t" in syms)
     p.digs.append(d)
     return [f"{commander.name} (dig: {cost} mana, mill {mill}" + (f", returns {returns}" if returns else "") + ")"]
+
+
+_KINDS = {"aura": "aura", "auras": "aura", "enchantment": "enchantment", "enchantments": "enchantment",
+          "artifact": "artifact", "artifacts": "artifact", "creature": "creature", "creatures": "creature",
+          "equipment": "equipment", "permanent": "permanent", "permanents": "permanent", "token": "creature",
+          "tokens": "creature", "land": "land", "lands": "land"}
+
+
+def read_drains(c, is_commander: bool = False) -> list[dict]:
+    """Recurring life loss or damage to each opponent from a card's text. Spells and auras that need
+    an opponent's creature or permanent as a target are assumed to have one (Eriette's auras sit on
+    opponents' creatures)."""
+    if c is None:
+        return []
+    o = re.sub(r"\([^)]*\)", "", (c.oracle or "").lower().replace("\n", " "))
+    out = []
+    hit = r"(each opponent loses (\w+) life|deals? (\w+) damage to each opponent)"
+
+    def amount(m, tail):
+        word = m.group(2) or m.group(3)
+        if word == "x":
+            k = re.search(r"where x is the number of ([a-z]+)", tail)
+            if k and k.group(1) in _KINDS:
+                return 0, _KINDS[k.group(1)]
+            return None, None
+        return (_NUM.get(word) or (int(word) if word.isdigit() else None)), None
+    for when, pat in (("end", r"at the beginning of (your|each) end step,? "), ("upkeep", r"at the beginning of your upkeep,? ")):
+        for m0 in re.finditer(pat + r"[^.]*?" + hit + r"([^.]*)", o):
+            m = re.search(hit, m0.group(0))
+            n, kind = amount(m, m0.group(0) + m0.group(len(m0.groups())))
+            if n is not None:
+                out.append({"card": c.name, "commander": is_commander, "when": when, "amount": n, "count": kind})
+    for m0 in re.finditer(r"whenever (a|an|another) (nontoken )?([a-z]+) (you control )?enters[^.]*?" + hit, o):
+        m = re.search(hit, m0.group(0))
+        n, _ = amount(m, "")
+        if n and m0.group(3) in _KINDS:
+            out.append({"card": c.name, "commander": is_commander, "when": "etb", "amount": n, "kind": _KINDS[m0.group(3)]})
+    for m0 in re.finditer(r"whenever you cast (a|an) ([a-z]+(?: or [a-z]+)?) spell[^.]*?" + hit, o):
+        m = re.search(hit, m0.group(0))
+        n, _ = amount(m, "")
+        kinds = [_KINDS.get(w, w) for w in m0.group(2).split(" or ")]
+        if n:
+            out.append({"card": c.name, "commander": is_commander, "when": "cast", "amount": n, "kind": "|".join(kinds)})
+    # opponents always draw in their draw step (Underworld Dreams): a point a turn each
+    for m0 in re.finditer(r"whenever an opponent draws a card,[^.]*?(deals (\w+) damage to that player|that player loses (\w+) life)", o):
+        n = _NUM.get(m0.group(2) or m0.group(3)) or 1
+        out.append({"card": c.name, "commander": is_commander, "when": "upkeep", "amount": n, "count": None})
+    return out

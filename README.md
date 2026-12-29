@@ -107,7 +107,12 @@ Cards your profile doesn't mention get a role from their rules text, so any deck
 
 With no profile at all, Tayam now sets up a win by turn 5 in about 49% of games (74% with the hand-written profile), and Uugguu in about 6% (25%). A profile still knows lines and enablers Commander Spellbook doesn't.
 
-Not modelled, because a goldfish has no opponents: Rhystic Study, Mystic Remora, Smothering Tithe and Dockside Extortionist make nothing, and interaction is never needed. Also not modelled: mana doublers, "untap all lands" spells, and convoke or other alternative costs.
+- **Mana doublers:** Mana Reflection and Nyxbloom Ancient (all your mana x2 / x3), Zendikar Resurgent, Mirari's Wake, Caged Sun, Gauntlet of Power, Heartbeat of Spring (+1 per land), Virtue of Strength (lands x3), from the turn after they land.
+- **Untap all lands:** Early Harvest, Turnabout, High Tide count as one-shot mana equal to your lands in play minus their cost.
+- **Alternative costs:** free spells (Force of Will, Snuff Out, Daze, Fierce Guardianship) cost nothing; Phyrexian mana is paid with life; convoke uses your creatures (and the commander), and Fallaji Wayfarer gives multicolored spells convoke; affinity and improvise use your artifacts; delve uses about two graveyard cards a turn; "costs {1} less for each artifact/creature" counts what you've cast.
+- **Drains:** recurring "each opponent loses life / takes damage" from the commander or the deck (Eriette's end step for each Aura, Impact Tremors and Purphoros on creatures entering, Guttersnipe on instants and sorceries, Underworld Dreams on their draws) are added to the damage race, which turns on automatically when a deck has one. Auras and spells that target an opponent's creature or permanent are assumed to have a legal target.
+
+Not modelled, because they need an opponent to do something: Rhystic Study, Mystic Remora, Smothering Tithe, Dockside Extortionist, and interaction (a goldfish never needs it).
 
 ## EDH Top 16 (cEDH tournament lists)
 

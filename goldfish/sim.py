@@ -79,6 +79,31 @@ def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
     return ((c - r) / d, (c + r) / d)
 
 
+def alt_cost(c) -> dict:
+    """Ways a card can be cast for less than its mana value (read from its text)."""
+    o = (c.oracle or "").lower()
+    out = {}
+    m = re.search(r"you may ([^.]*?) rather than pay (this spell's|its) mana cost", o)
+    if m and "{" not in m.group(1) and not c.is_land:
+        out["free"] = True                      # Force of Will, Snuff Out, Daze, Fierce Guardianship
+    ph = (c.mana_cost or "").split(" // ")[0].lower().count("/p}")
+    if ph:
+        out["phyrexian"] = ph
+    kw = {k.lower() for k in (c.keywords or [])}
+    if "convoke" in kw or re.search(r"(^|\n)convoke", o):
+        out["convoke"] = True
+    if "affinity for artifacts" in o:
+        out["affinity"] = True
+    if "improvise" in kw or re.search(r"(^|\n)improvise", o):
+        out["improvise"] = True
+    if "delve" in kw or re.search(r"(^|\n)delve", o):
+        out["delve"] = True
+    m = re.search(r"this spell costs \{(\d)\} less to cast for each (artifact|creature) (you control|on the battlefield)", o)
+    if m:
+        out["each"] = (m.group(2), int(m.group(1)))
+    return out
+
+
 class Simulator:
     def __init__(self, cards: list[str], commander: Card | None, db: CardDB, profile: Profile, mulligans: int = 3,
                  fmt=None):
@@ -138,6 +163,9 @@ class Simulator:
         self._artifacts = {n for n, c in self.card.items() if c and c.is_type("artifact")}
         self._reducers: list[str] = []
         self._red_cache: dict = {}
+        self._lands_played = 0
+        self._board = (0, 0, 1)
+        self._alt = {n: alt_cost(c) for n, c in self.card.items() if c is not None}
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
@@ -264,8 +292,11 @@ class Simulator:
         pending += [(int(r.get("cost", 1)), 1, n, "drop", r) for n, r in p.land_drops.items() if n in hand]
         pending += [(int(r.get("cost", 1)), 2, n, "untap", r) for n, r in p.untappers.items() if n in hand]
         pending += [(int(r.get("cost", 1)), 3, n, "reduce", r) for n, r in p.reducers.items() if n in hand]
+        pending += [(int(r.get("cost", 1)), 4, n, "double", r) for n, r in p.doublers.items() if n in hand]
         pending.sort(key=lambda x: (x[0], x[1]))
         drops = 1
+        land_extra, perm_mult = 0, 1          # mana doublers in play
+        creatures = artifacts = 0              # permanents cast so far (for convoke, affinity, ...)
         art_rocks: list[int] = []            # gains of artifact rocks in play (for untap keys)
         keys: list[int] = []                 # untap costs of keys in play
         reducers = []
@@ -284,15 +315,23 @@ class Simulator:
             if keys and art_rocks:           # each key untaps the best artifact rock once a turn
                 best = sorted(art_rocks, reverse=True)
                 bonus = sum(max(0, best[min(i, len(best) - 1)] - pay) for i, pay in enumerate(sorted(keys)))
-            m = played - tapped_now + active + bonus
+            m = (played - tapped_now) * (1 + land_extra) + (active + bonus) * perm_mult
             new_active = new_drops = 0
+            new_le, new_pm = 0, 1
             if t < T:
                 for item in list(pending):
                     cost, _, n, kind, r = item
                     if cost <= m:
                         m -= cost
                         pending.remove(item)
-                        if kind == "rock":
+                        c = self.card.get(n)
+                        if c is not None:
+                            creatures += c.is_type("creature")
+                            artifacts += c.is_type("artifact")
+                        if kind == "double":
+                            new_le += int(r.get("land_extra", 1))
+                            new_pm = max(new_pm, int(r.get("perm_mult", 1)))
+                        elif kind == "rock":
                             g = int(r.get("gain", 1))
                             new_active += g
                             if n in self._artifacts:
@@ -306,7 +345,11 @@ class Simulator:
             out.append(m)
             active += new_active
             drops += new_drops
+            land_extra += new_le
+            perm_mult = max(perm_mult, new_pm)
         self._reducers = reducers
+        self._lands_played = played
+        self._board = (creatures, artifacts, T)
         return out
 
     def _pay_commander(self, src: list[str]) -> bool:
@@ -402,6 +445,56 @@ class Simulator:
         memo[key] = out
         return out
 
+    def _osg(self, o: dict) -> int:
+        """One-shot mana: fixed (rituals) or per land in play (Early Harvest, High Tide)."""
+        g = int(o.get("gain", 1))
+        if o.get("per_land"):
+            g += int(o["per_land"]) * self._lands_played
+        return max(0, g)
+
+    def _effective(self, card: str, cost: int, reds: tuple, board: tuple) -> int:
+        """What a win-line piece really costs: cost reducers in play, then the card's own
+        alternative costs (free spells, Phyrexian mana, convoke, affinity, improvise, delve,
+        "costs {1} less for each ...")."""
+        key = (card, cost, reds, board)
+        hit = self._red_cache.get(key)
+        if hit is not None:
+            return hit
+        c = self.card.get(card) or self.db.get(card)
+        floor = len(c.pips) if c is not None else 0
+        alt = dict(self._alt.get(card) or {})
+        cut = 0
+        for r in reds:
+            spec = self.p.reducers[r]
+            if c is None or not finds_match(spec.get("finds", "any"), c):
+                continue
+            if spec.get("convoke"):
+                alt["convoke"] = True          # Fallaji Wayfarer: multicolored spells have convoke
+            else:
+                cut += int(spec.get("amount", 1))
+        creatures, artifacts, T = board
+        if alt.get("free"):
+            out = 0
+        else:
+            n = cost - cut - alt.get("phyrexian", 0)
+            floor = max(0, floor - alt.get("phyrexian", 0))
+            if alt.get("convoke"):
+                n -= creatures + (1 if self.has_commander and self.commander.is_type("creature") else 0)
+                floor = 0                       # creatures can pay coloured mana too
+            if alt.get("affinity"):
+                n -= artifacts
+            if alt.get("improvise"):
+                n -= artifacts
+            if alt.get("delve"):
+                n -= 2 * max(0, T - 1)          # ~2 cards a turn reach the graveyard (spells, fetches)
+            each = alt.get("each")
+            if each:
+                kind, k = each
+                n -= k * {"artifact": artifacts, "creature": creatures, "creatures_all": creatures}.get(kind, 0)
+            out = max(floor, n)
+        self._red_cache[key] = out
+        return out
+
     def _reduced(self, card: str, cost: int, reds: tuple) -> int:
         """A piece's cost with the cost reducers in play (never below its coloured pips)."""
         key = (card, cost, reds)
@@ -442,15 +535,16 @@ class Simulator:
         hs = set(hand) | self.extra_hand
         pools = self.mana_by_turn(hand, T)
         reds = tuple(self._reducers)
+        board = self._board
         if spent:
             pools = [max(0, a - b) for a, b in zip(pools, spent + [0] * len(pools))]
         early, combo = pools[:-1], pools[-1]
         cmd_free, cmd_any = self.commander_turns(order, hsz, T)
-        oneshot_total = sum(int(o.get("gain", 1)) for n, o in self.p.oneshot.items() if n in hs)
+        oneshot_total = sum(self._osg(o) for n, o in self.p.oneshot.items() if n in hs)
         mox_total = sum(int(g) for n, g in self.p.commander_mox.items() if n in hs)
         upper = combo + oneshot_total + mox_total + sum(early)
         ctx = dict(order=order, hsz=hsz, T=T, hand=hand, hs=hs, opening=set(order[:self._open_n]), early=early,
-                   combo=combo, cmd_free=cmd_free, cmd_any=cmd_any, upper=upper, memo={}, reds=reds)
+                   combo=combo, cmd_free=cmd_free, cmd_any=cmd_any, upper=upper, memo={}, reds=reds, board=board)
         if not self.p.digs and not self._dig_kits:
             return self._check_kits(ctx, None)
         for state in self._dig_states(ctx):
@@ -552,8 +646,8 @@ class Simulator:
                         if card[:-4] in self.deck_set:
                             opts[((card,), 0, (), "", 0)] = True
                         continue
-                    if cost > 0 and ctx["reds"]:
-                        cost = self._reduced(card, cost, ctx["reds"])
+                    if cost > 0:
+                        cost = self._effective(card, cost, ctx["reds"], ctx["board"])
                     if card.endswith("@gy"):                  # needs to be in the graveyard
                         real = card[:-3]
                         if real in gy:
@@ -651,9 +745,9 @@ class Simulator:
                 continue
             cols = o.get("colors", "*")
             if o.get("needs"):
-                sup += [(cols[0], n)] * int(o.get("gain", 1))
+                sup += [(cols[0], n)] * self._osg(o)
             else:
-                sup += [(self.identity if cols == "*" else cols, n)] * int(o.get("gain", 1))
+                sup += [(self.identity if cols == "*" else cols, n)] * self._osg(o)
         if with_cmd:
             for n, gn in self.p.commander_mox.items():
                 if n in hand:
@@ -687,7 +781,7 @@ class Simulator:
         budget = combo
         for n, o in self.p.oneshot.items():
             if n in hs and (n not in used or o.get("empties_hand")):
-                budget += int(o.get("gain", 1))
+                budget += self._osg(o)
         if kit.commander and self.has_commander:
             for n, g in self.p.commander_mox.items():
                 if n in hs and n not in used:
@@ -759,46 +853,100 @@ class Simulator:
         return None, None
 
     # ------------------------------------------------------- damage (non-combo wins)
+    def _kind_match(self, c, kind: str) -> bool:
+        for k in kind.split("|"):
+            if k == "aura" and "aura" in c.type_line.lower():
+                return True
+            if k == "equipment" and "equipment" in c.type_line.lower():
+                return True
+            if k == "permanent" and not (c.is_type("instant") or c.is_type("sorcery")):
+                return True
+            if k in ("creature", "artifact", "enchantment", "land", "instant", "sorcery") and c.is_type(k):
+                return True
+        return False
+
     def damage_by_turn(self, order: list[str], hsz: int, T: int) -> dict:
-        """Greedy goldfish beatdown: each turn cast the creatures (and damage cards) with the most
-        damage per mana that fit, then attack with everything that's been out a turn or has haste.
-        No blockers. Returns cumulative damage, attacking power and commander damage per turn."""
-        from .winstates import default_amount  # noqa: F401  (keeps import local)
+        """Greedy goldfish beatdown: each turn cast what deals the most damage per mana: creatures,
+        damage cards, and recurring drains (Eriette's end step, Impact Tremors, Guttersnipe) with the
+        permanents they count. Creatures attack once they've been out a turn (or have haste); no
+        blockers. Spells and auras that need an opponent's creature to target are assumed to have one.
+        Returns cumulative damage (summed over opponents), attacking power and commander damage."""
         board = []            # (power, turn_cast, haste, is_commander)
-        cast = set()
+        cast = Counter()
+        perms = []            # cards on the battlefield (for "X = number of Auras you control")
+        engines = []          # drains in play
         dealt, cmd_dmg = 0.0, 0.0
+        opp = self.p.opponents or 1
         out = {"dealt": [], "power": [], "cmd": []}
         _, cmd_any = self.commander_turns(order, hsz, T)
         cmd = self.commander
+        drains = self.p.drains
+        by_card: dict[str, list] = {}
+        for d in drains:
+            by_card.setdefault("__cmd__" if d.get("commander") else d["card"], []).append(d)
+
+        def count(kind):
+            return sum(1 for c in perms if self._kind_match(c, kind))
         for t in range(1, T + 1):
             hand = order[: hsz + t]
             mana = self.mana_by_turn(hand, t)[-1]
+            left = T - t + 1
+            for d in engines:                               # upkeep drains
+                if d["when"] == "upkeep":
+                    dealt += opp * (d["amount"] or count(d.get("count") or "permanent"))
             options = []
-            for n in set(hand):
-                if n in cast:
+            watching = engines + [d for k, ds in by_card.items() if k in hand or k == "__cmd__" for d in ds]
+            avail = Counter(hand)
+            for n in avail:
+                if cast[n] >= avail[n]:
                     continue
                 c = self.card.get(n)
                 if c is None or c.is_land:
                     continue
-                burn = self.p.damage_cards.get(n, 0) * (self.p.opponents or 1)
-                pw = c.power if (c.power is not None and c.is_type("creature")) else None
-                if pw is None and not burn:
+                burn = self.p.damage_cards.get(n, 0) * opp
+                pw = c.power if (c.power is not None and c.is_type("creature")) else 0
+                val = pw + burn
+                for d in watching:                          # how much this card adds to the drains
+                    if d["when"] in ("etb", "cast") and self._kind_match(c, d["kind"]):
+                        val += d["amount"] * opp
+                    elif d["when"] in ("end", "upkeep") and d.get("count") and self._kind_match(c, d["count"]):
+                        val += opp * left
+                for d in by_card.get(n, ()):                # the drain engine itself
+                    per = d["amount"] or max(1, count(d.get("count") or "permanent"))
+                    val += opp * per * (left if d["when"] in ("end", "upkeep") else 1)
+                if val <= 0:
                     continue
-                options.append((n, int(c.mv), pw or 0, burn, "Haste" in c.keywords, False))
-            if cmd_any is not None and t >= cmd_any and "__cmd__" not in cast and cmd.power is not None:
-                options.append(("__cmd__", int(cmd.mv), cmd.power, 0, "Haste" in cmd.keywords, True))
-            options.sort(key=lambda o: -((o[2] + o[3]) / max(1, o[1])))
-            for n, mv, pw, burn, haste, is_cmd in options:
-                if mv <= mana:
-                    mana -= mv
-                    cast.add(n)
-                    dealt += burn
-                    if pw or is_cmd:
-                        board.append((pw, t, haste, is_cmd))
+                options.append((n, int(c.mv), pw, burn, "Haste" in c.keywords, False, val))
+            if cmd_any is not None and t >= cmd_any and not cast["__cmd__"]:
+                val = (cmd.power or 0) + sum(opp * (d["amount"] or max(1, count(d.get("count") or "permanent"))) * left
+                                             for d in by_card.get("__cmd__", ()))
+                if val > 0:
+                    options.append(("__cmd__", int(cmd.mv), cmd.power or 0, 0, "Haste" in cmd.keywords, True, val))
+            # drain engines first (everything cast after them adds to them), then damage per mana
+            options.sort(key=lambda o: (not by_card.get(o[0]), -(o[6] / max(1, o[1]))))
+            queue = [o for o in options for _ in range(1 if o[5] else avail[o[0]] - cast[o[0]])]
+            for n, mv, pw, burn, haste, is_cmd, _ in queue:
+                if mv > mana:
+                    continue
+                mana -= mv
+                cast[n] += 1
+                dealt += burn
+                c = cmd if is_cmd else self.card.get(n)
+                for d in engines:                           # cast and enter triggers of drains in play
+                    if d["when"] in ("etb", "cast") and self._kind_match(c, d["kind"]):
+                        dealt += d["amount"] * opp
+                engines += by_card.get(n, [])
+                if not (c.is_type("instant") or c.is_type("sorcery")):
+                    perms.append(c)
+                if (pw or is_cmd) and c.is_type("creature"):
+                    board.append((pw, t, haste, is_cmd))
             attack = [b for b in board if b[1] < t or b[2]]
             power = sum(b[0] for b in attack)
             dealt += power
             cmd_dmg += sum(b[0] for b in attack if b[3])
+            for d in engines:                               # end step drains (Eriette: X = Auras)
+                if d["when"] == "end":
+                    dealt += opp * (d["amount"] or count(d.get("count") or "permanent"))
             out["dealt"].append(dealt)
             out["power"].append(power)
             out["cmd"].append(cmd_dmg)

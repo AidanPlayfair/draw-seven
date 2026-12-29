@@ -437,3 +437,48 @@ class TestEngines(unittest.TestCase):
         auto_digs(p, db.get("Tayamish"))
         d = p.digs[0]
         self.assertEqual((d.cost, d.mill, d.counters, d.counter_per_creature, d.returns), (3, 3, 3, 1, "permanent mv<=3"))
+
+
+class TestMoreMechanics(unittest.TestCase):
+    def test_doublers_and_alt_costs(self):
+        from goldfish.sim import alt_cost
+        db = _db()
+        db.add(Card("Reflection", 3, "Enchantment", "{3}", "", ""))
+        db.add(Card("Pitch", 5, "Instant", "{3}{U}{U}", "U", "U", oracle="You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost."))
+        db.add(Card("Convoker", 5, "Instant", "{4}{G}", "G", "G", keywords=["Convoke"]))
+        db.add(Card("Probe", 1, "Sorcery", "{U/P}", "U", "U"))
+        db.add(Card("Dork", 1, "Creature — Elf", "{G}", "G", "G"))
+        self.assertEqual(alt_cost(db.get("Pitch")), {"free": True})
+        self.assertEqual(alt_cost(db.get("Probe")), {"phyrexian": 1})
+        prof = Profile(doublers={"Reflection": {"cost": 3, "land_extra": 1, "perm_mult": 2}},
+                       rocks={"Dork": {"cost": 1, "gain": 1}})
+        cards = ["Swamp"] * 40 + ["Reflection", "Pitch", "Convoker", "Probe", "Dork"] + ["Filler"] * 54
+        sim = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, prof)
+        # T1 dork (0 left), T2 2 lands + dork = 3 -> Reflection (0 left), T3 3 lands x2 + dork x2 = 8
+        self.assertEqual(sim.mana_by_turn(["Dork", "Reflection"] + ["Swamp"] * 5, 3), [0, 0, 8])
+        self.assertEqual(sim._effective("Pitch", 5, (), (0, 0, 3)), 0)
+        self.assertEqual(sim._effective("Probe", 1, (), (0, 0, 3)), 0)
+        self.assertEqual(sim._effective("Convoker", 5, (), (2, 0, 3)), 2)   # 2 creatures + the commander
+
+    def test_untap_all_and_drains(self):
+        from goldfish.profile import auto_fill, read_drains
+        db = _db()
+        db.add(Card("Harvest", 3, "Instant", "{1}{G}{G}", "G", "G", oracle="Target player untaps all basic lands they control."))
+        db.add(Card("Eriettish", 3, "Legendary Creature — Human Warlock", "{1}{W}{B}", "WB", "WB", power=2.0, toughness=4.0, oracle=(
+            "At the beginning of your end step, each opponent loses X life and you gain X life, where X is the number of Auras you control.")))
+        p = Profile()
+        auto_fill(p, ["Harvest"], db, "G")
+        self.assertEqual(p.oneshot["Harvest"], {"gain": -3, "per_land": 1, "colors": "*"})
+        d = read_drains(db.get("Eriettish"), True)
+        self.assertEqual((d[0]["when"], d[0]["count"]), ("end", "aura"))
+        db.add(Card("Pacifism-ish", 2, "Enchantment — Aura", "{1}{W}", "W", "W", oracle="Enchant creature\nEnchanted creature can't attack or block."))
+        db.add(Card("Plains", 0, "Basic Land — Plains", produced="W"))
+        db.add(Card("Scrubland", 0, "Land — Plains Swamp", produced="WB"))
+        prof = Profile(drains=d, opponents=3, life=40)
+        cards = ["Scrubland"] * 40 + ["Pacifism-ish"] * 30 + ["Filler"] * 29
+        sim = Simulator(cards, db.get("Eriettish"), db, prof)
+        sim.check_colors = False
+        order = ["Scrubland", "Scrubland", "Scrubland", "Pacifism-ish", "Pacifism-ish", "Pacifism-ish", "Pacifism-ish",
+                 "Scrubland", "Pacifism-ish", "Scrubland", "Pacifism-ish"] + ["Filler"] * 88
+        dmg = sim.damage_by_turn(order, 7, 4)
+        self.assertGreater(dmg["dealt"][-1], 3 * 3)          # auras on (assumed) opposing creatures drain every end step
