@@ -14,6 +14,7 @@ Model (deliberately simple, see README "What the model does and doesn't do"):
 from __future__ import annotations
 
 import itertools
+import re
 import math
 import random
 from collections import Counter
@@ -109,10 +110,18 @@ class Simulator:
         self.is_land = {n: bool(c and c.is_land) for n, c in self.card.items()}
         self.land_colors: dict[str, str] = {}
         self.global_lands: dict[str, str] = {}
+        self.tapped_land: set[str] = set()      # always enters tapped
+        self.land_bonus: dict[str, int] = {}    # taps for more than one (Ancient Tomb)
         for n, c in self.card.items():
             if not self.is_land[n]:
                 continue
             o = c.oracle.lower()
+            if re.search(r"(this land|~|" + re.escape(n.lower()) + r") enters (the battlefield )?tapped\.", o) and not re.search(
+                    r"unless|you may pay|if you don't|if you control|you may reveal", o):
+                self.tapped_land.add(n)
+            m = re.search(r"\{t\}: add ((\{c\}){2,})", o)
+            if m and "activate only if" not in o and "activate this ability only if" not in o:
+                self.land_bonus[n] = len(re.findall(r"\{c\}", m.group(1))) - 1
             if c.is_fetch or "any color" in o or "any one color" in o:
                 cols = self.identity
             else:
@@ -125,6 +134,7 @@ class Simulator:
         self.cmd_generic = self.commander.generic
         self.cmd_mv = int(self.commander.mv)
         self.tutor_by_name = {t.name: t for t in self.p.tutors}
+        self._bf_tutors = {t.name for t in self.p.tutors if t.timing == "battlefield"}
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
@@ -234,16 +244,22 @@ class Simulator:
     # ------------------------------------------------------------------- mana
     def mana_by_turn(self, hand: list[str], T: int) -> list[int]:
         nl = sum(self.is_land.get(c, False) for c in hand)
+        tl = sum(1 for c in hand if c in self.tapped_land)
         active = 0
         for mox, gain in self.p.land_mox.items():
             if mox in hand and nl > T:
                 nl -= 1
+                tl = max(0, tl - 1)          # pitch a tapped land to the mox
                 active += int(gain)
+        # lands that enter tapped: play them on the earliest turns, keep untapped ones for later
+        forced = max(0, min(T, nl) - (nl - tl))
+        if self.land_bonus and nl:
+            active += max((self.land_bonus[c] for c in hand if c in self.land_bonus), default=0)
         pending = [(n, r) for n, r in self.p.rocks.items() if n in hand]
         pending.sort(key=lambda x: x[1].get("cost", 1))
         out = []
         for t in range(1, T + 1):
-            m = min(t, nl) + active
+            m = min(t, nl) + active - (1 if t <= forced else 0)
             newly = 0
             if t < T:
                 for item in list(pending):
@@ -334,7 +350,7 @@ class Simulator:
             memo[key] = out
             return out
         for t in self.p.tutors:
-            if t.name == card or not self.can_find(t.name, card):
+            if t.timing == "graveyard" or t.name == card or not self.can_find(t.name, card):
                 continue
             if t.timing in ("next_turn", "instant_top") and T < 2:
                 continue
@@ -345,6 +361,26 @@ class Simulator:
                 sub_T = T - 1 if t.timing == "next_turn" else T
                 for used, sc in self._sources(t.name, hs, sub_T, depth - 1, memo):
                     if t.name not in used:
+                        out.append((used, sc + tc))
+        memo[key] = out
+        return out
+
+    def _gy_sources(self, card: str, hs: set, T: int, memo: dict):
+        """Ways to get a card into the graveyard from the library this turn: graveyard tutors
+        (Entomb, Buried Alive), in hand or found by another tutor."""
+        key = ("@gy", card, T)
+        if key in memo:
+            return memo[key]
+        out = []
+        if card in self.deck_set:
+            for t in self.p.tutors:
+                if t.timing != "graveyard" or not self.can_find(t.name, card):
+                    continue
+                tc = (t.cost,) if t.cost > 0 else ()
+                if t.name in hs:
+                    out.append(((t.name,), tc))
+                else:
+                    for used, sc in self._sources(t.name, hs, T, 1, memo):
                         out.append((used, sc + tc))
         memo[key] = out
         return out
@@ -462,9 +498,15 @@ class Simulator:
                         real = card[:-3]
                         if real in gy:
                             opts[((real + "@gy",), 0, (), "", 0)] = True
+                        for used, sc in self._gy_sources(real, hs, T, memo):     # Entomb, Buried Alive
+                            opts[(used + (real + "@gy",), 0, tuple(sorted(sc)), "", 0)] = True
                         continue
                     for used, sc in self._sources(card, hs, T, 2, memo):
-                        if card in kit.earlier and cost > 0:
+                        if cost > 0 and len(used) == 1 and used[0] != card and used[0] in self._bf_tutors \
+                                and self.can_find(used[0], card):
+                            # put onto the battlefield by the tutor (Natural Order): the card itself is free
+                            o = (used, 0, tuple(sorted(sc)), "", 0)
+                        elif card in kit.earlier and cost > 0:
                             # negative = must be paid on an earlier turn (summoning sickness)
                             o = (used, 0, tuple(sorted(sc + (-cost,))), "", 0)
                         elif card in kit.setup and cost > 0:
@@ -625,7 +667,9 @@ class Simulator:
                 for i in range(len(pools)):
                     if pools[i] - spent[i] >= cost:
                         spent[i] += cost
-                        extra += int(d.get("cards", 1))
+                        k = int(d.get("cards", 1))
+                        # draw engines: one draw per upkeep after the turn it's cast (cast turn i+1)
+                        extra += k * (T - 1 - i) if d.get("per_turn") else k
                         break
         if extra == 0:
             return self.check(order, hsz, T)

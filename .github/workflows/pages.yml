@@ -7,7 +7,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "17 6 * * 1"      # weekly, to refresh the Commander Spellbook copy
+    - cron: "17 6 * * 1"      # weekly, to refresh the Commander Spellbook and EDH Top 16 data
 
 permissions:
   contents: read
@@ -29,17 +29,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Week number (the data snapshots are rebuilt once a week)
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Reuse this week's data snapshots
+        id: data
+        uses: actions/cache@v4
+        with:
+          path: data-cache
+          key: data-${{ steps.week.outputs.week }}
+      - name: Build data snapshots
+        if: steps.data.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p data-cache
+          # Browsers can't call Commander Spellbook's API from this page (CORS), so ship a compact copy.
+          python tools/build_spellbook_index.py data-cache/spellbook.json || echo "::warning::Commander Spellbook copy not built"
+          # EDH Top 16 blocks other sites too: snapshot of each commander's tournament staples
+          python tools/build_edhtop16_snapshot.py data-cache/edhtop16.json || echo "::warning::EDH Top 16 snapshot not built"
       - name: Build site
         run: |
-          mkdir -p _site
+          mkdir -p _site/data
           cp web/index.html _site/
           cp -r goldfish profiles examples _site/
           find _site -name __pycache__ -prune -exec rm -rf {} +
-          # Browsers can't call Commander Spellbook's API from this page (CORS), so ship a compact copy.
-          mkdir -p _site/data
-          python tools/build_spellbook_index.py _site/data/spellbook.json || echo "::warning::Commander Spellbook copy not built"
-          # EDH Top 16 blocks other sites too: weekly snapshot of each commander's tournament staples
-          python tools/build_edhtop16_snapshot.py _site/data/edhtop16.json || echo "::warning::EDH Top 16 snapshot not built"
+          cp data-cache/*.json _site/data/ 2>/dev/null || true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -19,6 +19,7 @@ class Tutor:
     cost: int
     finds: str = "any"
     timing: str = "now"        # now | next_turn (card arrives next turn) | instant_top (same turn from T2)
+    #                            | battlefield (found card enters for free) | graveyard (for "Card@gy" slots)
 
     def matches(self, card: Card | None) -> bool:
         return finds_match(self.finds, card)
@@ -217,35 +218,216 @@ def _term(t: str, c: Card) -> bool:
 
 
 # --- automatic roles for cards the profile doesn't mention -----------------------------------
+_NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "x": 0}
+_TYPES = ["creature", "artifact", "enchantment", "planeswalker", "instant", "sorcery", "land", "battle"]
+
+
+def _mana_amount(clause: str) -> int:
+    """'{t}: add {g}{g}' -> 2; 'add three mana of any one color' -> 3; 'add one mana' -> 1."""
+    syms = re.findall(r"\{[wubrgc]\}", clause.split(".")[0])
+    if syms:
+        return len(syms)
+    m = re.search(r"add (one|two|three|four|five) mana", clause)
+    return _NUM[m.group(1)] if m else 1
+
+
+def _tutor_pred(o: str) -> tuple[str, str] | None:
+    """Read 'search your library for ...' into (finds predicate, timing). None if it isn't a tutor
+    this simulator can use (lands, basics, several cards to choose between, ...)."""
+    m = re.search(r"search your library (?:and/or graveyard )?for (an?|one|up to (?:one|two|three)) ((?:[^.]*? )?)cards?(?:[ ,.]| with| that)", o)
+    if not m:
+        return None
+    what = m.group(2)
+    tail = o[m.end() - 1: m.end() + 260]
+    if "land" in what and "nonland" not in what:
+        return None
+    if re.search(r"(reveal|exile) (them|those cards)|opponent chooses", tail):
+        return None                                  # Gifts-style: the opponent picks
+    words = []
+    if "nonland" in what:
+        words.append("nonland")
+    elif what.strip() in ("", "a", "an"):
+        words.append("any")
+    if "legendary" in what:
+        words.append("legendary")
+    for col in ("white", "blue", "black", "red", "green"):
+        if col in what:
+            words.append(col)
+    types = [t for t in _TYPES if re.search(rf"\b{t}\b", what) and f"non{t}" not in what]
+    mv = re.search(r"(?:mana value|converted mana cost) (\d+) or less", o[m.start(): m.end() + 120])
+    if mv:
+        words.append(f"mv<={mv.group(1)}")
+    if "permanent" in what and not types:
+        words.append("permanent")
+    if not types and not words:
+        words = ["any"]
+    pred = "|".join(" ".join(words + [t]) for t in types) if types else " ".join(words)
+    if "into your graveyard" in tail[:160] or re.search(r"put (it|that card|them) into your graveyard", tail):
+        timing = "graveyard"
+    elif "onto the battlefield" in tail[:200]:
+        timing = "now" if re.search(r"mana value (x|equal)|x or less", o) else "battlefield"
+    elif "on top" in tail[:200] or "top of your library" in tail[:200]:
+        timing = "top"
+    else:
+        timing = "now"
+    return pred, timing
+
+
+def is_clone(c) -> bool:
+    o = (c.oracle or "").lower() if c else ""
+    return bool(re.search(r"(enter|as) (the battlefield )?as a copy of (a|any|target) (nonlegendary )?creature|"
+                          r"create a token that's a copy of (target|another target) (nonlegendary )?creature", o))
+
+
 def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
-    """Give unknown cards a simple role so the simulator can value them: mana rocks/dorks, tutors
-    that find any card, and cheap card draw. Returns the names it added. Conservative on purpose:
-    anything unusual should go in the profile by hand."""
+    """Give cards the profile doesn't mention a role from their text, so the simulator can use them.
+    Mana: rocks and dorks (with how much they make), moxes, rituals and other one-shot mana, land
+    ramp, treasures. Cards: tutors (what they find and where it goes: hand, top of library,
+    battlefield, graveyard), draw spells, card selection, draw-on-enter creatures, upkeep draw
+    engines, wheels. Returns what it added. Anything unusual can still go in the profile by hand."""
     known = p.known_cards()
     added = []
+    ident = set(identity)
     for n in sorted(set(names)):
         if n in known:
             continue
         c = db.get(n)
         if c is None or c.is_land:
             continue
-        o = re.sub(r"\([^)]*\)", "", c.oracle.lower().replace("\n", " "))   # drop reminder text
-        o = re.sub(r"(cycling|channel|forecast)[^.]*\.", "", o)               # abilities from hand
+        raw = re.sub(r"\([^)]*\)", "", c.oracle.lower().replace("\n", " "))     # drop reminder text
+        raw = raw.replace(c.name.lower(), "~")
+        raw = re.sub(r"\bthis (artifact|creature|enchantment|card|spell|permanent|planeswalker)\b", "~", raw)
+        o = re.sub(r"(cycling|channel|forecast|transmute)[^.]*\.", "", raw)       # abilities from hand
         perm = not (c.is_type("instant") or c.is_type("sorcery"))
-        if perm and c.produced and c.mv <= 3 and re.search(r"\{t\}: add ", o) and "sacrifice" not in o.split("{t}: add")[0][-40:]:
-            gain = 2 if "{c}{c}" in o else 1
-            cols = "".join(x for x in c.produced if x in identity)
-            p.rocks[n] = {"cost": int(c.mv), "gain": gain,
-                          "colors": "*" if set(identity) <= set(cols) else (cols or "C")}
-            added.append(f"{n} (mana)")
-        elif not perm and c.mv <= 3 and re.search(r"search your library for (a|an) card", o):
-            timing = "now"
-            if "on top" in o:
-                timing = "instant_top" if c.is_type("instant") else "next_turn"
-            p.tutors.append(Tutor(n, int(c.mv), "any", timing))
-            added.append(f"{n} (tutor)")
-        elif not perm and c.mv <= 2 and re.search(r"draw (two|three) cards|draw a card", o):
-            cards = 3 if "draw three" in o else 2
-            p.draw[n] = {"cost": int(c.mv), "cards": cards}
-            added.append(f"{n} (draw)")
+        mv = int(c.mv)
+        ev = re.search(r"evoke ((\{[^}]+\})+)", o)
+        if ev:                                       # evoke: cast it for the evoke cost for its enter trigger
+            mv = min(mv, sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", ev.group(1))))
+        cols = "".join(x for x in (c.produced or "") if x in ident)
+        colors = "*" if ident and ident <= set(c.produced or "") else (cols or "C")
+        tap = re.search(r"\{t\}: add [^.]*", o)
+        role = None
+        # ---- mana
+        if perm and "discard a land card" in o and tap:
+            p.land_mox[n] = 1
+            role = "mox (costs a land)"
+        elif perm and tap and re.search(r"legendary (creature|creatures)", tap.group(0) + o[:200]) and mv == 0:
+            p.commander_mox[n] = 1
+            role = "mox (needs a legend)"
+        elif perm and tap and "spend this mana only" not in o and not re.search(r"activate (only|this ability only) if", o) \
+                and "sacrifice" not in tap.group(0) and c.mv <= 5:
+            gain = _mana_amount(tap.group(0))
+            if mv <= 3 or gain >= 2 or (c.mv <= 5 and gain >= 3):
+                p.rocks[n] = {"cost": mv, "gain": gain, "colors": colors}
+                role = f"mana +{gain}"
+        elif perm and mv == 0 and re.search(r"(\{t\}, )?sacrifice ~: add", o):
+            p.oneshot[n] = {"gain": 1, "colors": colors}
+            role = "one-shot mana"
+        elif "discard your hand" in o and re.search(r"add three mana", o) and mv == 0:
+            p.oneshot[n] = {"gain": 3, "colors": "*", "empties_hand": True}
+            role = "one-shot mana (discard hand)"
+        elif re.search(r"exile ~ from your hand: add", o):
+            p.oneshot[n] = {"gain": 1, "colors": colors}
+            role = "free mana from hand"
+        elif not perm and re.match(r"^add (\{[wubrgc]\}){2,}", o.strip()):
+            gain = _mana_amount(o) - mv
+            if gain > 0:
+                p.oneshot[n] = {"gain": gain, "colors": colors}
+                role = f"ritual +{gain}"
+        elif re.search(r"search your library for (a|an|up to (one|two)) basic land cards?|search your library for (a|an|up to (one|two)) "
+                       r"[^.]*?(forest|island|swamp|plains|mountain|land) cards?", o) and "onto the battlefield" in o and mv <= 4:
+            gain = 2 if re.search(r"up to two [^.]*onto the battlefield", o) and "one onto the battlefield" not in o else 1
+            p.rocks[n] = {"cost": mv, "gain": gain, "colors": "*"}
+            role = f"land ramp +{gain}"
+        elif re.search(r"put (a|up to one|one) land card from your hand onto the battlefield", o) and mv <= 2:
+            p.rocks[n] = {"cost": mv, "gain": 1, "colors": "*"}
+            role = "land ramp +1"
+        elif not perm and (m := re.search(r"create (two|three|four|five) treasure tokens", o)) and "for each" not in o:
+            gain = _NUM[m.group(1)] - mv
+            if gain > 0:
+                p.oneshot[n] = {"gain": gain, "colors": "*"}
+                role = f"treasure +{gain}"
+        if role:
+            added.append(f"{n} ({role})")
+            continue
+        # ---- tutors (instants, sorceries, and permanents that tutor when they enter)
+        act = re.search(r"((?:\{[^}]+\}(?:, )?)+)(?:, [^:.]*)?: search your library", o) if perm else None
+        if mv <= 4 and "search your library" in o and (not perm or act or re.search(r"when ~ enters[^.]*search your library", o)):
+            t = _tutor_pred(o)
+            if t:
+                pred, timing = t
+                cost = mv
+                if timing == "top":
+                    timing = "instant_top" if c.is_type("instant") else "next_turn"
+                if act:                                  # Survival of the Fittest, Wishclaw Talisman
+                    syms = re.findall(r"\{([^}]+)\}", act.group(1))
+                    cost = mv + sum(int(x) if x.isdigit() else (0 if x == "t" else 1) for x in syms)
+                    if "t" in syms and c.is_type("creature") and timing == "now":
+                        timing = "next_turn"             # summoning sick: tutors from the next turn
+                if cost <= 5:
+                    p.tutors.append(Tutor(n, cost, pred, timing))
+                    added.append(f"{n} (tutor: {pred}{'' if timing == 'now' else ', ' + timing})")
+                    continue
+        tm = re.search(r"transmute ((\{[^}]+\})+)", raw)
+        if tm:
+            cost = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", tm.group(1)))
+            p.tutors.append(Tutor(n, cost, f"mv={mv}", "now"))
+            added.append(f"{n} (tutor: mana value {mv}, transmute)")
+            continue
+        # ---- card draw and selection
+        draw = None
+        if re.search(r"discards? (their|your) hand,? then draws? (seven|cards equal)|"
+                     r"shuffles (their|your) hand and graveyard into (their|your) library, then draws seven", o) and mv <= 4:
+            draw = {"cost": mv, "cards": 4}                                     # a wheel: new hand of 7
+        elif perm and mv <= 4 and re.search(r"at the beginning of your (upkeep|draw step), (you )?(may )?draw (a|an additional|two additional) cards?|"
+                                            r"at the beginning of your upkeep, reveal the top card of your library and put that card into your hand", o):
+            draw = {"cost": mv, "cards": 1, "per_turn": True}
+        elif not perm and mv <= 4 and re.search(r"reveal the top (five|four) cards[^.]*\. an opponent separates", o):
+            draw = {"cost": mv, "cards": 2}
+        elif perm and (m := re.search(r"when ~ enters[^.]*draw (two|three) cards", o)) and mv <= 4:
+            draw = {"cost": mv, "cards": _NUM[m.group(1)]}
+        elif not perm and mv <= 3 and (m := re.search(r"draw (two|three|four) cards", o)):
+            k = _NUM[m.group(1)]
+            if mv <= 2 or k >= 3:
+                draw = {"cost": mv, "cards": min(k, 3)}
+        elif not perm and mv <= 2 and re.search(r"look at the top (two|three|four|five|six|seven) cards[^.]*\. put (one|two|a card|any number)[^.]*into your hand", o):
+            draw = {"cost": mv, "cards": 2}
+        elif not perm and mv <= 2 and re.search(r"draw a card", o):
+            draw = {"cost": mv, "cards": 2 if re.search(r"scry|surveil|look at|then put|draw two", o) else 1}
+        if draw:
+            p.draw[n] = draw
+            added.append(f"{n} (draw {draw['cards']}{' a turn' if draw.get('per_turn') else ''})")
     return added
+
+
+def add_clone_slots(p: Profile, names, db) -> list[str]:
+    """Clones can stand in for extra copies of a creature in a win line (the first copy must be the
+    real card). Non-legendary creatures only, unless the clone ignores the legend rule."""
+    clones = {n: db.get(n) for n in names if is_clone(db.get(n))}
+    if not clones:
+        return []
+    out = []
+    for k in p.kits:
+        seen: dict[frozenset, int] = {}
+        for slot in k.slots:
+            key = frozenset(x for x in slot if not x.endswith("@gy"))
+            if len(key) != 1:
+                continue
+            (card,) = key
+            c = db.get(card)
+            if c is None or not c.is_type("creature"):
+                continue
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] < 2:
+                continue
+            legendary = "legendary" in c.type_line.lower()
+            for cn, cc in clones.items():
+                if cn in slot:
+                    continue
+                if legendary and "isn't legendary" not in (cc.oracle or "").lower() and "not legendary" not in (cc.oracle or "").lower():
+                    continue
+                slot[cn] = int(cc.mv)
+                if card in k.setup:
+                    k.setup = set(k.setup) | {cn} if isinstance(k.setup, set) else list(k.setup) + [cn]
+                out.append(f"{cn} as a copy of {card} in {k.name}")
+    return out

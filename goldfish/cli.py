@@ -11,7 +11,7 @@ import time
 from .cards import CardDB
 from .importers import ImportFailed, load_deck
 from .net import FetchError
-from .profile import Profile, auto_fill, load_profile
+from .profile import add_clone_slots, Profile, auto_fill, load_profile
 from .formats import FORMATS, guess_format, legality_problems
 from . import optimize as opt
 from .sim import EMPTY, Simulator, run_parallel, wilson
@@ -155,6 +155,7 @@ def _sim_for(deck, profile, db, mulligans, swap=None, args=None) -> Simulator:
     identity = cmd.color_identity if cmd else "WUBRG"
     if args is None or not getattr(args, "no_auto_roles", False):
         auto_fill(profile, set(cards), db, identity)
+        add_clone_slots(profile, set(cards), db)
     sim = Simulator(cards, cmd, db, profile, mulligans=mulligans, fmt=fmt)
     sim.check_colors = not (args is not None and getattr(args, "no_colors", False))
     if args is not None and getattr(args, "draw", False):

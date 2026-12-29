@@ -86,6 +86,17 @@ pbpaste | goldfish sim - --profile uugguu        # macOS; on Linux use xclip -o,
 
 Use `--commander "Name"` (repeat for partners) if the commander isn't marked.
 
+### Mechanics read from card text
+
+Cards your profile doesn't mention get a role from their rules text, so any deck works without a profile:
+
+- **Mana:** rocks and dorks (with how much they make: Sol Ring +2, Basalt Monolith +3), moxes (Mox Diamond costs a land, Mox Amber needs a legend), rituals, Lotus Petal, Lion's Eye Diamond, Spirit Guides, land ramp (Rampant Growth, Cultivate, Sakura-Tribe Elder), fixed treasure makers. Lands that always enter tapped lose a mana on the turn they're played (played early when possible); lands that tap for {C}{C} add one.
+- **Tutors:** what they find (creature, artifact, instant or sorcery, mana value N or less, colour, legendary) and where it goes: hand, top of library (Vampiric, Worldly), battlefield for free (Natural Order), or graveyard (Entomb, Buried Alive, for reanimation lines). Creatures that tutor when they enter, repeatable tutors (Survival of the Fittest, Fauna Shaman from the next turn) and transmute.
+- **Cards:** draw spells, card selection (Ponder, Impulse), draw-on-enter creatures (Mulldrifter for its evoke cost), upkeep draw engines (Phyrexian Arena, Dark Confidant: one card per turn after they land), wheels (counted as 4 new cards).
+- **Copies:** clones (Phantasmal Image, Spark Double, Kiki-Jiki) stand in for extra copies of a creature a win line needs more than one of. Commanders and cards that copy things as part of a combo come in through the Commander Spellbook lines.
+
+Not modelled, because a goldfish has no opponents: Rhystic Study, Mystic Remora, Smothering Tithe and Dockside Extortionist make nothing; interaction is never needed. Also not modelled: cost reducers, extra land drops, untap effects, and commander-specific engines that need a hand-written profile (Tayam's dig, Uugguu's enablers).
+
 ## EDH Top 16 (cEDH tournament lists)
 
 ```bash

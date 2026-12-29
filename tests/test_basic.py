@@ -340,3 +340,55 @@ class TestBracket(unittest.TestCase):
         p = plan(meta, [], [{"card": "Tutor", "delta": [0, 0.05]}], None)
         self.assertEqual([(s["add"], s["cut"]) for s in p["swaps"]], [("Tutor", "OldGC")])
         self.assertEqual(p["gc_after"], 1)
+
+
+class TestMechanics(unittest.TestCase):
+    def test_text_detection(self):
+        from goldfish.profile import auto_fill, is_clone
+        db = _db()
+        add = lambda n, mv, t, o, **k: db.add(Card(n, mv, t, k.get("cost", ""), k.get("col", ""), k.get("col", ""),
+                                                   produced=k.get("prod", ""), oracle=o))
+        add("Ritual", 1, "Instant", "Add {B}{B}{B}.", col="B")
+        add("Petal", 0, "Artifact", "{T}, Sacrifice this artifact: Add one mana of any color.", prod="WUBRG")
+        add("Diamond", 2, "Artifact", "If this artifact would enter, you may discard a land card instead. If you do, put it "
+                                      "onto the battlefield. {T}: Add one mana of any color.", prod="WUBRG")
+        add("Growth", 2, "Sorcery", "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.")
+        add("Entombish", 1, "Instant", "Search your library for a card, put that card into your graveyard, then shuffle.")
+        add("Order", 4, "Sorcery", "As an additional cost, sacrifice a green creature. Search your library for a green creature "
+                                   "card, put it onto the battlefield, then shuffle.")
+        add("Recruiter", 3, "Creature — Human", "When this creature enters, search your library for a creature card with "
+                                                "mana value 2 or less, reveal it, put it into your hand, then shuffle.")
+        add("Arena", 3, "Enchantment", "At the beginning of your upkeep, you draw a card and you lose 1 life.")
+        add("Wheel", 3, "Sorcery", "Each player discards their hand, then draws seven cards.")
+        add("Copycat", 4, "Creature — Shapeshifter", "You may have this creature enter as a copy of any creature on the battlefield.")
+        p = Profile()
+        auto_fill(p, ["Ritual", "Petal", "Diamond", "Growth", "Entombish", "Order", "Recruiter", "Arena", "Wheel"], db, "BGU")
+        self.assertEqual(p.oneshot["Ritual"]["gain"], 2)
+        self.assertIn("Petal", p.oneshot)
+        self.assertIn("Diamond", p.land_mox)
+        self.assertEqual(p.rocks["Growth"]["gain"], 1)
+        t = {x.name: x for x in p.tutors}
+        self.assertEqual(t["Entombish"].timing, "graveyard")
+        self.assertEqual(t["Order"].timing, "battlefield")
+        self.assertEqual(t["Recruiter"].finds, "mv<=2 creature")
+        self.assertTrue(p.draw["Arena"]["per_turn"])
+        self.assertEqual(p.draw["Wheel"]["cards"], 4)
+        self.assertTrue(is_clone(db.get("Copycat")))
+
+    def test_tapped_lands_and_graveyard_tutor(self):
+        db = _db()
+        db.add(Card("Tapland", 0, "Land", "", "", "", produced="B", oracle="This land enters tapped. {T}: Add {B}."))
+        sim = Simulator(["Tapland"] * 40 + ["Filler"] * 59, db.get("Uugguu, the Omniplasm"), db, Profile())
+        self.assertEqual(sim.mana_by_turn(["Tapland"] * 3, 3), [0, 1, 2])
+        sim2 = Simulator(["Swamp"] * 40 + ["Filler"] * 59, db.get("Uugguu, the Omniplasm"), db, Profile())
+        self.assertEqual(sim2.mana_by_turn(["Swamp"] * 3, 3), [1, 2, 3])
+        # Entomb puts the reanimation target in the graveyard; the spell brings it back
+        db.add(Card("Fatty", 8, "Creature — Demon", "", "B", "B"))
+        db.add(Card("Reanimate", 1, "Sorcery", "{B}", "B", "B"))
+        prof = Profile(tutors=[Tutor("Entomb", 1, "any", "graveyard")],
+                       kits=[Kit("Reanimate Fatty", [{"Fatty@gy": 0}, {"Reanimate": 1}], commander=False)])
+        cards = ["Swamp"] * 40 + ["Fatty", "Reanimate", "Entomb"] + ["Filler"] * 56
+        sim3 = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, prof)
+        sim3.check_colors = False
+        order = ["Entomb", "Reanimate", "Swamp", "Swamp", "Filler", "Filler", "Filler"] + ["Swamp"] * 10 + ["Fatty"] + ["Filler"] * 81
+        self.assertTrue(sim3.check(order, 7, 2))
