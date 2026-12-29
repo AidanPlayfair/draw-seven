@@ -148,7 +148,7 @@
     </select>
     <details>
       <summary>Edit profile</summary>
-      <textarea id="profile" rows="14" spellcheck="false"></textarea>
+      <textarea id="profile" rows="14" spellcheck="false" autocomplete="off"></textarea>
     </details>
 
     <details id="otherwins">
@@ -298,7 +298,7 @@ let py;
 const ready = (async () => {
   py = await loadPyodide({ indexURL: "${PYODIDE}" });
   for (const f of ${JSON.stringify(FILES)}) {
-    const r = await fetch("${base}" + f);
+    const r = await fetch("${base}" + f, { cache: "no-cache" });   // always the latest deploy
     if (!r.ok) throw new Error("couldn't load " + f);
     const path = "/app/" + f;
     py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
@@ -333,7 +333,8 @@ for (let i = 0; i < NW; i++) {
       if (readyCount === 1) {
         $("run").disabled = false; $("run").textContent = "Run";
         $("status").textContent = NW > 1 ? `Ready (starting ${NW - 1} more worker${NW > 2 ? "s" : ""} in the background).` : "Ready.";
-        initFromHash().then((had) => { if (!had && !$("profile").value) loadProfile(); });
+        // load the selected profile fresh (a browser may restore an old copy into the box)
+        initFromHash().then((had) => { if (!had) loadProfile(); });
       } else if (readyCount === NW) {
         if (!busy) $("status").textContent = `Ready: ${NW} workers.`;
       }
