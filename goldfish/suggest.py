@@ -160,7 +160,42 @@ def pick_bracket(sh: "Shape") -> str | None:
     return None
 
 
-GC_LIMITS = {"exhibition": 0, "core": 0, "upgraded": 3, "optimized": None, "cedh": None}
+GC_LIMITS = {"exhibition": 0, "core": 0, "upgraded": 3, "optimized": 6, "cedh": None}
+
+# Commander Brackets (beta update of 14 December 2026). limits: Game Changers, of which permanent fast mana;
+# None = no limit. Two-card combos only from Bracket 4.
+BRACKETS = {
+    1: {"name": "Exhibition", "gc": 0, "fast": 0, "two_card": False, "edhrec": "exhibition"},
+    2: {"name": "Battlecruiser", "gc": 0, "fast": 0, "two_card": False, "edhrec": "core"},
+    3: {"name": "Clash", "gc": 3, "fast": 0, "two_card": False, "edhrec": "upgraded"},
+    4: {"name": "High-Power", "gc": 6, "fast": 3, "two_card": True, "edhrec": "optimized"},
+    5: {"name": "Unlimited", "gc": None, "fast": None, "two_card": True, "edhrec": "cedh"},
+}
+FAST_MANA_GC = {"Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond",
+                "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"}
+
+
+def bracket_number(key) -> int | None:
+    """'4', 4, 'optimized' or 'high-power' -> 4."""
+    if key in (None, "", "auto", "all", "none"):
+        return None
+    if str(key).isdigit() and int(key) in BRACKETS:
+        return int(key)
+    k = str(key).lower()
+    for n, b in BRACKETS.items():
+        if k in (b["name"].lower(), b["edhrec"]):
+            return n
+    return {"core": 2, "upgraded": 3, "optimized": 4, "cedh": 5}.get(k)
+
+
+def deck_bracket(gc: int, fast: int, two_card: int) -> int:
+    """The lowest bracket a deck fits by the rules this tool checks (Game Changers, fast mana, two-card combos)."""
+    for n, b in BRACKETS.items():
+        if n == 1:
+            continue                            # Exhibition is about theme, not checkable from a list
+        if (b["gc"] is None or gc <= b["gc"]) and (b["fast"] is None or fast <= b["fast"]) and (b["two_card"] or not two_card):
+            return n
+    return 5
 
 
 @dataclass
@@ -186,31 +221,38 @@ def gc_room(filters: Filters, bracket: str | None, current: int) -> int | None:
         return 0
     if filters.gc_limit is not None:
         return filters.gc_limit - current
-    if filters.game_changers == "auto" and bracket in GC_LIMITS and GC_LIMITS[bracket] is not None:
-        return GC_LIMITS[bracket] - current
+    n = bracket_number(bracket)
+    if filters.game_changers == "auto" and n and BRACKETS[n]["gc"] is not None:
+        return BRACKETS[n]["gc"] - current
     return None
 
 
 def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
             protect: set[str] | None = None, scryfall_fill: bool = True, max_mv: int | None = None,
-            bracket: str | None = "auto", filters: "Filters | None" = None) -> dict:
+            bracket: str | None = "auto", filters: "Filters | None" = None, two_card: int = 0) -> dict:
     if not deck.commanders:
         raise ValueError("No commander found in the deck. Add a 'Commander' section or pass --commander.")
     db.ensure(deck.all_names())
     cmdr = [db.get(c) for c in deck.commanders]
     identity = "".join(sorted(set("".join(c.color_identity for c in cmdr if c)), key="WUBRG".index)) or "C"
     sh = shape(deck, db)
+    fast_now = sum(1 for n in deck.main if n in FAST_MANA_GC)
     if bracket == "auto":
-        bracket = pick_bracket(sh)
+        bracket = str(deck_bracket(len(sh.game_changers), fast_now, two_card))
     if bracket in ("all", "none", ""):
         bracket = None
+    num = bracket_number(bracket)
+    slug = BRACKETS[num]["edhrec"] if num else bracket
     try:
-        edh = fetch_edhrec(deck.commanders, theme, bracket=bracket)
+        edh = fetch_edhrec(deck.commanders, theme, bracket=slug)
     except Exception:
-        if not (theme and bracket):
+        if not (theme or slug):
             raise
-        edh = fetch_edhrec(deck.commanders, theme)       # theme+bracket page may not exist
-        bracket = None
+        try:
+            edh = fetch_edhrec(deck.commanders, theme)       # theme+bracket page may not exist
+        except Exception:
+            edh = fetch_edhrec(deck.commanders)
+        slug = None
     t_types, t_curve = edhrec_targets(edh, sh.nonland)
 
     type_delta = {k: sh.types.get(k, 0) - t_types.get(k, 0) for k in TYPES if t_types.get(k, 0) or sh.types.get(k, 0)}
@@ -226,6 +268,9 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
     if max_mv is not None:
         filters.max_mv = max_mv
     room = gc_room(filters, bracket, len(sh.game_changers))
+    fast_room = None
+    if num and BRACKETS[num]["fast"] is not None:
+        fast_room = BRACKETS[num]["fast"] - fast_now
     pool = edhrec_cards(edh)
     db.ensure(pool.keys(), prices=filters.max_price is not None)
     in_deck = {n.lower() for n in deck.all_names()}
@@ -235,6 +280,8 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
         if c is None or name.lower() in in_deck or c.is_land:
             continue
         if not filters.ok(c, room):
+            continue
+        if name in FAST_MANA_GC and fast_room is not None and fast_room <= 0:
             continue
         if not set(c.color_identity) <= set(identity):
             continue
@@ -293,7 +340,9 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
 
     themes = [(t.get("value"), t.get("slug"), t.get("count")) for t in (edh.get("panels") or {}).get("taglinks", [])]
     return {
-        "commander": deck.commanders, "identity": identity, "theme": theme, "bracket": bracket, "shape": sh,
+        "commander": deck.commanders, "identity": identity, "theme": theme, "shape": sh,
+        "bracket": (f"Bracket {num} ({BRACKETS[num]['name']})" if num else bracket), "edhrec_page": slug,
+        "fast_mana": fast_now, "fast_room": fast_room,
         "target_types": t_types, "target_curve": t_curve, "type_delta": type_delta, "curve_delta": curve_delta,
         "need_types": need_types, "need_mv": need_mv, "over_types": over_types, "over_mv": over_mv,
         "adds": adds[:count], "fill": fill[:count], "cuts": cuts[:count], "themes": themes,
@@ -317,6 +366,7 @@ def report_json(r: dict) -> dict:
             "types": {k: [sh.types.get(k, 0), round(r["target_types"].get(k, 0), 1)] for k in TYPES if k in r["type_delta"]},
             "curve": {k: [sh.curve.get(k, 0), round(r["target_curve"].get(k, 0), 1)] for k in MV_BUCKETS},
             "roles": dict(sh.roles), "game_changers": sorted(sh.game_changers), "gc_room": r.get("gc_room"),
+            "fast_mana": r.get("fast_mana", 0), "fast_room": r.get("fast_room"),
             "max_price": f.max_price if f else None,
             "adds": [sug(x) for x in r["adds"]], "fill": [sug(x) for x in r["fill"]], "cuts": [sug(x) for x in r["cuts"]],
             "themes": [{"name": v, "slug": slug, "decks": n} for v, slug, n in r["themes"][:12]]}

@@ -58,6 +58,8 @@
   .tile { border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; }
   .tile b { display: block; font-size: 20px; letter-spacing: -0.01em; }
   .tile span { color: var(--muted); font-size: 12px; }
+  .tile b small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .warn { color: var(--bad); }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .chip { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line);
           color: var(--ink); text-decoration: none; font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -187,6 +189,15 @@
     </div>
 
     <div class="pane on" id="pane-analyze">
+      <label for="bracket">Bracket <span class="hint">— recommendations and the optimized list stay within its Game Changer, fast-mana and two-card-combo limits</span></label>
+      <select id="bracket">
+        <option value="auto">Auto: the bracket your deck is in now</option>
+        <option value="1">1 · Exhibition (no Game Changers)</option>
+        <option value="2">2 · Battlecruiser (no Game Changers)</option>
+        <option value="3">3 · Clash (≤3 Game Changers, no fast mana, no two-card combos)</option>
+        <option value="4">4 · High-Power (≤6 Game Changers, ≤3 of them fast mana)</option>
+        <option value="5">5 · Unlimited</option>
+      </select>
       <div class="row">
         <div><label for="mininter">Min. interaction to keep</label><input id="mininter" type="number" min="0" placeholder="current count"></div>
         <div><label for="maxswaps">Max swaps</label><input id="maxswaps" type="number" min="0" max="30" value="8"></div>
@@ -195,13 +206,6 @@
       <details>
         <summary>More settings</summary>
         <div class="row">
-          <div><label for="bracket">Compare with</label>
-            <select id="bracket">
-              <option value="auto">Auto (from Game Changers and lands)</option>
-              <option value="all">All decks</option>
-              <option value="exhibition">Exhibition</option><option value="core">Core</option>
-              <option value="upgraded">Upgraded</option><option value="optimized">Optimized</option><option value="cedh">cEDH</option>
-            </select></div>
           <div><label for="theme">EDHREC theme</label><input id="theme" placeholder="clones, reanimator…"></div>
         </div>
         <div class="row">
@@ -381,6 +385,7 @@ for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
   $(id).addEventListener("input", () => store(id, $(id).value));
 }
+if (!["auto", "1", "2", "3", "4", "5"].includes($("bracket").value)) $("bracket").value = "auto";
 for (const id of CHECKS) {
   const v = store(id); if (v !== null) $(id).checked = v === "1";
   $(id).addEventListener("change", () => store(id, $(id).checked ? "1" : "0"));
@@ -568,8 +573,9 @@ function sugList(list) {
     <div class="hint">${esc(s.why)}</div></div>`).join("")}</div>`;
 }
 function drawSuggest(d) {
-  let h = `<p class="lead">Compared with EDHREC ${d.bracket ? esc(d.bracket) + " bracket" : "average"} decks for ${d.commander.map(esc).join(" + ")}</p>`;
-  h += tiles([[d.lands, "lands"], [d.nonland, "nonland"], [d.game_changers.length, "Game Changers"]]);
+  let h = `<p class="lead">Compared with EDHREC ${d.bracket ? esc(d.bracket) : "average"} decks for ${d.commander.map(esc).join(" + ")}</p>`;
+  h += tiles([[d.lands, "lands"], [d.nonland, "nonland"], [d.game_changers.length, "Game Changers"], [d.fast_mana, "fast mana"]]);
+  if (d.gc_room !== null && d.gc_room !== undefined && d.gc_room <= 0) h += `<p class="hint">No Game Changer slots left in this bracket, so none are recommended. The Optimize tab can still swap one Game Changer for another.</p>`;
   h += `<h3>Card types</h3>` + vsBars(Object.entries(d.types).filter(([k]) => k !== "Land").map(([k, [y, a]]) => ({ label: k, you: y, avg: a })));
   h += `<h3>Mana curve (nonland)</h3>` + vsBars(Object.entries(d.curve).filter(([, [y, a]]) => y || a >= 0.5).map(([k, [y, a]]) => ({ label: "MV " + k, you: y, avg: a })));
   const roles = Object.entries(d.roles).sort((a, b) => b[1] - a[1]);
@@ -591,9 +597,19 @@ function drawOptimize(o) {
     h += `<div class="big">No changes <small>none of the ${meta.candidates.length} cards tried beat what they'd replace by enough to matter</small></div>`;
   }
   h += tiles([[plan.swaps.length, "swaps"], [`${plan.interaction_after}`, `interaction (min ${plan.floor})`], [meta.candidates.length, "cards tried"]]);
+  const br = meta.bracket;
+  if (br) {
+    const lim = (x) => (x == null ? "no limit" : x);
+    h += `<h3>Bracket ${br.number} · ${esc(br.name)}</h3>`;
+    h += tiles([[`${plan.gc_after}<small>/${lim(br.gc_limit)}</small>`, "Game Changers"], [`${plan.fast_after}<small>/${lim(br.fast_limit)}</small>`, "fast mana"],
+      [br.two_card_ok ? "allowed" : (br.two_card.length ? br.two_card.length + " ⚠" : "none"), "two-card combos"]]);
+    if (br.deck_bracket && br.deck_bracket > br.number) h += `<p class="hint warn">Your current list is already Bracket ${br.deck_bracket} by these rules: the optimizer won't add more, but it doesn't cut to get you down.</p>`;
+    if (!br.two_card_ok && br.two_card.length) h += `<p class="hint">Two-card combos in the deck: ${br.two_card.map((c) => c.map(esc).join(" + ")).join("; ")}</p>`;
+    if (plan.skipped.length) h += `<p class="hint">Left out for the bracket: ${plan.skipped.map((x) => `${esc(x.card)} (+${(100 * x.gain).toFixed(1)}, ${esc(x.why)})`).join(", ")}</p>`;
+  }
   if (plan.swaps.length) {
     h += `<h3>Swaps</h3><p class="hint">Estimated gain of each add on its own, by turn ${T}. Gains overlap, so the checked total above is the one to trust.</p>`;
-    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}</div><div class="pos">+${(100 * s.gain).toFixed(1)}</div></div>`).join("")}</div>`;
+    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}</div><div class="pos">+${(100 * s.gain).toFixed(1)}</div></div>`).join("")}</div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
   }

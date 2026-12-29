@@ -323,3 +323,20 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(p["interaction_after"], 1)
         p = plan(meta, values, adds, min_interaction=None, max_swaps=8)   # blank: keep what you have
         self.assertEqual([s["cut"] for s in p["swaps"]], ["Filler"])
+
+
+class TestBracket(unittest.TestCase):
+    def test_game_changer_needs_a_game_changer_slot(self):
+        from goldfish.analysis import plan
+        from goldfish.suggest import deck_bracket
+        self.assertEqual(deck_bracket(6, 2, 0), 4)
+        self.assertEqual(deck_bracket(3, 0, 1), 4)
+        self.assertEqual(deck_bracket(2, 0, 0), 3)
+        self.assertEqual(deck_bracket(7, 0, 0), 5)
+        cards = [{"name": n, "count": 1, "mv": 2, "type": "Instant", "land": False, "interaction": False, "used": False,
+                  "roles": [], "gc": g, "fast": False} for n, g in [("Filler", False), ("OldGC", True)]]
+        meta = {"turn": 2, "cards": cards, "interaction": 0, "flags": {"Tutor": {"gc": True, "fast": False}},
+                "bracket": {"gc_limit": 1, "fast_limit": 0}}
+        p = plan(meta, [], [{"card": "Tutor", "delta": [0, 0.05]}], None)
+        self.assertEqual([(s["add"], s["cut"]) for s in p["swaps"]], [("Tutor", "OldGC")])
+        self.assertEqual(p["gc_after"], 1)

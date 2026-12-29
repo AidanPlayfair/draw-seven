@@ -25,7 +25,7 @@ from .decklist import Deck
 from .net import FetchError
 from .profile import auto_fill
 from .sim import EMPTY
-from .suggest import Filters, gc_room, role_tags
+from .suggest import BRACKETS, FAST_MANA_GC, Filters, bracket_number, deck_bracket, role_tags
 
 INTERACTION = {"removal", "counterspell", "board wipe"}
 _CTX: dict = {}
@@ -41,9 +41,16 @@ class Ctx:
         # cards one away from a winning Commander Spellbook combo: their combos must be known to the
         # simulator for the candidate to count
         self.near: list[str] = []
+        self.near_two: set[str] = set()        # cards that would complete a two-card combo
+        self.two_card: list[list[str]] = []     # two-card winning combos already in the deck
         try:
             near = {}
-            for cb in wincons.spellbook(deck, db=db)["almost"]:
+            sb = wincons.spellbook(deck, db=db)
+            self.two_card = [cb.cards + (["(commander)"] if cb.needs_commander else [])
+                             for cb in sb["included"] if cb.wins and wincons.combo_size(cb) <= 2]
+            for cb in sb["almost"]:
+                if len(cb.missing) == 1 and cb.wins and wincons.combo_size(cb) <= 2:
+                    self.near_two.add(cb.missing[0])
                 if len(cb.missing) == 1 and cb.wins and not cb.conditional:
                     near[cb.missing[0]] = max(near.get(cb.missing[0], 0), cb.popularity)
             self.near = [c for c, _ in sorted(near.items(), key=lambda kv: -kv[1])][:15]
@@ -59,7 +66,11 @@ class Ctx:
         self.cmd = self.sim.commander if self.sim.has_commander else None
         self.identity = set(self.cmd.color_identity) if self.cmd else set("WUBRG")
         self.filters = Filters(max_price=max_price, game_changers="none" if no_gc else "auto")
-        self.bracket = bracket if bracket not in (None, "auto", "all") else None
+        db.ensure(set(deck.main), prices=True)
+        self.gc_now = sum(1 for n, q in deck.main.items() if db.get(n) and db.get(n).game_changer)
+        self.fast_now = sum(1 for n in deck.main if n in FAST_MANA_GC)
+        self.deck_bracket = deck_bracket(self.gc_now, self.fast_now, len(self.two_card)) if self.sim.fmt.edhrec else None
+        self.bracket = bracket_number(bracket) or self.deck_bracket
         self.turn = prof.max_turn
         self._base = {}
 
@@ -109,9 +120,11 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
             continue
         cards.append({"name": n, "count": q, "mv": c.mv, "type": c.main_type, "land": c.is_land,
                       "interaction": is_interaction(c), "used": n in used and not c.is_land,
+                      "gc": bool(c.game_changer), "fast": n in FAST_MANA_GC,
                       "roles": sorted(ctx.sim.roles.get(n, ()) | role_tags(c))})
     fmt = ctx.sim.fmt
-    room = gc_room(ctx.filters, ctx.bracket, sum(1 for n in deck.main if db.get(n) and db.get(n).game_changer))
+    rules = BRACKETS.get(ctx.bracket) if fmt.edhrec else None
+    no_gc = ctx.filters.game_changers == "none"
     in_deck = set(deck.main) | set(deck.commanders)
     seen, cands = set(), []
     for n in list(ctx.near) + sorted(prof.known_cards() - in_deck) + list(extra):
@@ -123,15 +136,30 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
             continue
         if fmt.legality and c.legalities and c.legalities.get(fmt.legality) not in ("legal", "restricted"):
             continue
-        if not ctx.filters.ok(c, room):
+        if not ctx.filters.ok(c, None) or (no_gc and c.game_changer):
             continue
+        if rules:     # bracket: what can never fit (Game Changers can still come in for a Game Changer)
+            if c.game_changer and rules["gc"] == 0:
+                continue
+            if n in FAST_MANA_GC and rules["fast"] == 0:
+                continue
+            if n in ctx.near_two and not rules["two_card"]:
+                continue
         cands.append(n)
     cands = cands[:limit]
     auto_fill(prof, set(cands), db, "".join(sorted(ctx.identity)))
     # the slot each candidate is tested in: a card the simulator never uses (worth the same as a blank)
     filler = next((x["name"] for x in cards if not x["used"] and not x["land"] and not x["interaction"]), None) \
         or next((x["name"] for x in cards if not x["used"] and not x["land"]), None)
+    flags = {n: {"gc": bool(db.get(n).game_changer), "fast": n in FAST_MANA_GC} for n in cands}
+    bracket = None
+    if rules:
+        bracket = {"number": ctx.bracket, "name": rules["name"], "gc_limit": rules["gc"], "fast_limit": rules["fast"],
+                   "two_card_ok": rules["two_card"], "deck_bracket": ctx.deck_bracket, "gc": ctx.gc_now,
+                   "fast": ctx.fast_now, "two_card": ctx.two_card,
+                   "game_changers": sorted(n for n in deck.main if db.get(n) and db.get(n).game_changer)}
     return {"kind": "meta", "turn": ctx.turn, "cards": cards, "candidates": cands, "filler": filler,
+            "flags": flags, "bracket": bracket,
             "commanders": deck.commanders, "format": fmt.name, "singleton": bool(fmt.commander),
             "interaction": sum(x["count"] for x in cards if x["interaction"]),
             "near": [n for n in ctx.near if n in cands]}
@@ -190,23 +218,46 @@ def plan(meta_d: dict, value_list: list[dict], add_list: list[dict], min_interac
     cut_pool.sort(key=lambda t: t[1:4])
     cut_pool = [(t[0], None, t[4]) for t in cut_pool]
     gains = sorted(((score(a["delta"]), a["card"]) for a in add_list), reverse=True)
-    swaps, used_cuts = [], set()
+    br = meta_d.get("bracket") or {}
+    flags = meta_d.get("flags") or {}
+    gc = sum(c["count"] for c in meta_d["cards"] if c.get("gc"))
+    fast = sum(c["count"] for c in meta_d["cards"] if c.get("fast"))
+    gc_cap = br.get("gc_limit")
+    fast_cap = br.get("fast_limit")
+    gc_cap = None if gc_cap is None else max(gc_cap, gc)          # never force cuts to get under the cap
+    fast_cap = None if fast_cap is None else max(fast_cap, fast)
+    swaps, used_cuts, skipped = [], set(), []
     for g, add in gains:
         if len(swaps) >= max_swaps or g < min_gain:
             break
+        f = flags.get(add, {})
+        need_gc = bool(f.get("gc")) and gc_cap is not None and gc + 1 > gc_cap        # must cut a Game Changer
+        need_fast = bool(f.get("fast")) and fast_cap is not None and fast + 1 > fast_cap
+        done = False
         for v, _, cut in cut_pool:
+            cc = cards[cut]
             if cut in used_cuts:
                 continue
-            if cards[cut]["interaction"] and inter - 1 < floor:
+            if need_gc and not cc.get("gc"):
+                continue
+            if need_fast and not cc.get("fast"):
+                continue
+            if cc["interaction"] and inter - 1 < floor:
                 continue
             if g - max(v, 0.0) < min_gain:
                 break
-            swaps.append({"add": add, "cut": cut, "gain": g, "cut_value": v})
+            swaps.append({"add": add, "cut": cut, "gain": g, "cut_value": v,
+                          "note": "Game Changer for a Game Changer" if need_gc else ("fast mana for fast mana" if need_fast else "")})
             used_cuts.add(cut)
-            inter -= 1 if cards[cut]["interaction"] else 0
+            inter -= 1 if cc["interaction"] else 0
+            gc += (1 if f.get("gc") else 0) - (1 if cc.get("gc") else 0)
+            fast += (1 if f.get("fast") else 0) - (1 if cc.get("fast") else 0)
+            done = True
             break
+        if not done and (need_gc or need_fast):
+            skipped.append({"card": add, "gain": g, "why": "no Game Changer slot left" if need_gc else "no fast-mana slot left"})
     return {"kind": "plan", "swaps": swaps, "interaction_before": meta_d["interaction"],
-            "interaction_after": inter, "floor": floor,
+            "interaction_after": inter, "floor": floor, "gc_after": gc, "fast_after": fast, "skipped": skipped[:6],
             "cuts_ranked": [{"card": n, "value": v, "interaction": cards[n]["interaction"]} for v, _, n in cut_pool[:20]]}
 
 

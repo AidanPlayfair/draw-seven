@@ -433,6 +433,11 @@ def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None
     return "\n".join(L)
 
 
+def combo_size(cb: Combo) -> int:
+    """Cards in the combo, counting the commander if it's needed."""
+    return len(cb.cards) + (1 if cb.needs_commander else 0)
+
+
 def report_data(deck: Deck, db: CardDB, limit: int = 25) -> dict:
     """The win-con report as data, for the web page."""
     try:

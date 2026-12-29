@@ -522,14 +522,17 @@ def cmd_suggest(args):
     protect = set()
     if args.profile:
         protect = _profile(args, deck).known_cards()
+    two = 0
     try:  # never suggest cutting pieces of a combo that's already complete
-        protect |= {c for cb in wincons.spellbook(deck, db=db)["included"] for c in cb.cards}
+        inc = wincons.spellbook(deck, db=db)["included"]
+        protect |= {c for cb in inc for c in cb.cards}
+        two = sum(1 for cb in inc if wincons.combo_size(cb) <= 2 and cb.wins)
     except FetchError:
         pass
     try:
         r = suggest(deck, db, theme=args.theme, count=args.count, protect=protect,
                     scryfall_fill=not args.no_scryfall, max_mv=args.max_mv, bracket=args.bracket,
-                    filters=_filters(args))
+                    filters=_filters(args), two_card=two)
     except (FetchError, ValueError) as e:
         sys.exit(str(e))
     if getattr(args, "json", False):
@@ -647,8 +650,9 @@ def build_parser():
     p.add_argument("--count", type=int, default=10)
     p.add_argument("--max-mv", type=int, help="only suggest cards up to this mana value")
     p.add_argument("--bracket", default="auto",
-                   choices=["auto", "all", "exhibition", "core", "upgraded", "optimized", "cedh"],
-                   help="which EDHREC decks to compare with (auto guesses from Game Changers and land count)")
+                   choices=["auto", "all", "1", "2", "3", "4", "5", "exhibition", "core", "upgraded", "optimized", "cedh"],
+                   help="Commander bracket 1-5: limits Game Changers / fast mana / two-card combos in suggestions and "
+                        "picks the EDHREC decks to compare with (auto: the bracket your deck is in now)")
     _add_filter_args(p)
     p.add_argument("--no-scryfall", action="store_true", help="skip the Scryfall gap-filling search")
     p.add_argument("--json", action="store_true")
