@@ -1,0 +1,238 @@
+"""Full-deck analysis for the web page: the steps behind one "Run".
+
+The page runs Simulate and Mulligans with the usual commands, then these steps to build an
+optimized list:
+
+  meta    deck facts: interaction pieces, cards the simulator uses, candidate adds
+  values  leave-one-out value of some cards (the page splits the list across its workers)
+  adds    value of some candidate adds, each put in place of a card that does nothing in the sim
+  plan    pick swaps (best adds in, least valuable cards out), keeping a minimum of interaction
+
+Then the page checks the whole new list against the old one with `compare` (same shuffles).
+Each worker keeps its prepared deck between steps, so Commander Spellbook and Scryfall are only
+read once per worker.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shlex
+
+from . import cli, wincons
+from . import optimize as opt
+from .decklist import Deck
+from .net import FetchError
+from .profile import auto_fill
+from .sim import EMPTY
+from .suggest import Filters, gc_room, role_tags
+
+INTERACTION = {"removal", "counterspell", "board wipe"}
+_CTX: dict = {}
+
+
+class Ctx:
+    def __init__(self, argv: list[str], max_price=None, no_gc=False, bracket=None):
+        args = cli.build_parser().parse_args(["sim", "/tmp/deck.txt"] + argv)
+        self.args = args
+        deck, prof, db = cli._prepared(args)
+        self.deck, self.prof, self.db = deck, prof, db
+        prof.kits += cli._extra_kits(args, deck, prof, db)
+        # cards one away from a winning Commander Spellbook combo: their combos must be known to the
+        # simulator for the candidate to count
+        self.near: list[str] = []
+        try:
+            near = {}
+            for cb in wincons.spellbook(deck, db=db)["almost"]:
+                if len(cb.missing) == 1 and cb.wins and not cb.conditional:
+                    near[cb.missing[0]] = max(near.get(cb.missing[0], 0), cb.popularity)
+            self.near = [c for c, _ in sorted(near.items(), key=lambda kv: -kv[1])][:15]
+            if self.near:
+                union = Deck(commanders=list(deck.commanders), main=deck.main.copy())
+                for c in self.near:
+                    union.main[c] += 1
+                have = {k.name for k in prof.kits}
+                prof.kits += [k for k in wincons.auto_kits(union, db) if k.name not in have]
+        except FetchError:
+            pass
+        self.sim = cli._sim_for(deck, prof, db, prof.mulligans, args=args)
+        self.cmd = self.sim.commander if self.sim.has_commander else None
+        self.identity = set(self.cmd.color_identity) if self.cmd else set("WUBRG")
+        self.filters = Filters(max_price=max_price, game_changers="none" if no_gc else "auto")
+        self.bracket = bracket if bracket not in (None, "auto", "all") else None
+        self.turn = prof.max_turn
+        self._base = {}
+
+    def sim_opts(self):
+        opt.SIM_OPTS.clear()
+        opt.SIM_OPTS.update(fmt=self.sim.fmt, on_play=self.sim.on_play, extra_hand=self.sim.extra_hand)
+
+    def base(self, games, seed):
+        key = (games, seed)
+        if key not in self._base:
+            self.sim_opts()
+            self._base[key] = opt._run(self.sim.cards, self.cmd, self.db, self.prof, games, seed, 1,
+                                       colors=self.sim.check_colors)
+        return self._base[key]
+
+    def run(self, cards, games, seed):
+        self.sim_opts()
+        return opt._run(cards, self.cmd, self.db, self.prof, games, seed, 1, colors=self.sim.check_colors)
+
+
+def _ctx(req) -> Ctx:
+    key = hashlib.sha1(json.dumps([req.get("deck"), req.get("profile"), req.get("args"),
+                                   req.get("max_price"), req.get("no_gc"), req.get("bracket")]).encode()).hexdigest()
+    if key not in _CTX:
+        _CTX.clear()
+        argv = shlex.split(req.get("args") or "")
+        if (req.get("profile") or "").strip():
+            argv += ["--profile", "/tmp/profile.toml"]
+        _CTX[key] = Ctx(argv, req.get("max_price"), bool(req.get("no_gc")), req.get("bracket"))
+    return _CTX[key]
+
+
+def is_interaction(c) -> bool:
+    return bool(c and role_tags(c) & INTERACTION)
+
+
+def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
+    deck, db, prof = ctx.deck, ctx.db, ctx.prof
+    db.ensure(set(extra) | set(ctx.near), prices=ctx.filters.max_price is not None)
+    used = prof.known_cards() | {n for k in prof.kits for n in k.setup} | set(prof.keep_if_any or ())
+    if prof.thresholds:
+        used |= {n for n in deck.main if db.get(n) and db.get(n).is_type("creature")}
+    cards = []
+    for n, q in sorted(deck.main.items()):
+        c = db.get(n)
+        if c is None:
+            continue
+        cards.append({"name": n, "count": q, "mv": c.mv, "type": c.main_type, "land": c.is_land,
+                      "interaction": is_interaction(c), "used": n in used and not c.is_land,
+                      "roles": sorted(ctx.sim.roles.get(n, ()) | role_tags(c))})
+    fmt = ctx.sim.fmt
+    room = gc_room(ctx.filters, ctx.bracket, sum(1 for n in deck.main if db.get(n) and db.get(n).game_changer))
+    in_deck = set(deck.main) | set(deck.commanders)
+    seen, cands = set(), []
+    for n in list(ctx.near) + sorted(prof.known_cards() - in_deck) + list(extra):
+        c = db.get(n)
+        if n in seen or n in in_deck or c is None or c.is_land:
+            continue
+        seen.add(n)
+        if not set(c.color_identity) <= ctx.identity:
+            continue
+        if fmt.legality and c.legalities and c.legalities.get(fmt.legality) not in ("legal", "restricted"):
+            continue
+        if not ctx.filters.ok(c, room):
+            continue
+        cands.append(n)
+    cands = cands[:limit]
+    auto_fill(prof, set(cands), db, "".join(sorted(ctx.identity)))
+    # the slot each candidate is tested in: a card the simulator never uses (worth the same as a blank)
+    filler = next((x["name"] for x in cards if not x["used"] and not x["land"] and not x["interaction"]), None) \
+        or next((x["name"] for x in cards if not x["used"] and not x["land"]), None)
+    return {"kind": "meta", "turn": ctx.turn, "cards": cards, "candidates": cands, "filler": filler,
+            "commanders": deck.commanders, "format": fmt.name, "singleton": bool(fmt.commander),
+            "interaction": sum(x["count"] for x in cards if x["interaction"]),
+            "near": [n for n in ctx.near if n in cands]}
+
+
+def values(ctx: Ctx, names: list[str], games: int, seed: int) -> dict:
+    base = ctx.base(games, seed)
+    out = []
+    for n in names:
+        if n not in ctx.sim.cards:
+            continue
+        v = list(ctx.sim.cards)
+        v[v.index(n)] = EMPTY
+        r = ctx.run(v, games, seed)
+        out.append({"card": n, "delta": opt._delta(base, r)})
+    return {"kind": "values", "base": base.cumulative(), "games": games, "values": out}
+
+
+def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int) -> dict:
+    base = ctx.base(games, seed)
+    cards = list(ctx.sim.cards)
+    if replace and replace in cards:
+        slot = cards.index(replace)
+    elif EMPTY in cards:
+        slot = cards.index(EMPTY)
+    else:
+        return {"kind": "adds", "adds": [], "error": "no free slot to test candidates in"}
+    out = []
+    for n in names:
+        v = list(cards)
+        v[slot] = n
+        r = ctx.run(v, games, seed)
+        out.append({"card": n, "delta": opt._delta(base, r)})
+    return {"kind": "adds", "base": base.cumulative(), "adds": out, "replace": replace}
+
+
+def plan(meta_d: dict, value_list: list[dict], add_list: list[dict], min_interaction: int | None,
+         max_swaps: int = 8, min_gain: float = 0.005, keep: set[str] | None = None, noise: float = 0.005) -> dict:
+    """Pair the best adds with the least valuable cards. Unused cards are worth 0 (they act as blanks)."""
+    T = meta_d["turn"]
+    keep = set(keep or ())
+
+    def score(delta):        # games set up by the last turn, with the turn before as a tiebreak
+        return delta[T - 1] + 0.25 * delta[max(0, T - 2)]
+    val = {v["card"]: -score(v["delta"]) for v in value_list}          # how much worse without it
+    cards = {c["name"]: c for c in meta_d["cards"]}
+    inter = meta_d["interaction"]
+    floor = inter if min_interaction is None else min_interaction
+    cut_pool = []
+    for c in meta_d["cards"]:
+        if c["land"] or c["name"] in keep:
+            continue
+        v = val.get(c["name"], 0.0) if c["used"] else 0.0
+        cut_pool.append((v, max(v, 0.0) if v > noise else 0.0, c["used"], -(c["mv"] or 0), c["name"]))
+    # least valuable first; values within noise count as 0, then cards the sim never uses, then expensive ones
+    cut_pool.sort(key=lambda t: t[1:4])
+    cut_pool = [(t[0], None, t[4]) for t in cut_pool]
+    gains = sorted(((score(a["delta"]), a["card"]) for a in add_list), reverse=True)
+    swaps, used_cuts = [], set()
+    for g, add in gains:
+        if len(swaps) >= max_swaps or g < min_gain:
+            break
+        for v, _, cut in cut_pool:
+            if cut in used_cuts:
+                continue
+            if cards[cut]["interaction"] and inter - 1 < floor:
+                continue
+            if g - max(v, 0.0) < min_gain:
+                break
+            swaps.append({"add": add, "cut": cut, "gain": g, "cut_value": v})
+            used_cuts.add(cut)
+            inter -= 1 if cards[cut]["interaction"] else 0
+            break
+    return {"kind": "plan", "swaps": swaps, "interaction_before": meta_d["interaction"],
+            "interaction_after": inter, "floor": floor,
+            "cuts_ranked": [{"card": n, "value": v, "interaction": cards[n]["interaction"]} for v, _, n in cut_pool[:20]]}
+
+
+def apply_swaps(deck: Deck, swaps: list[dict]) -> Deck:
+    new = Deck(commanders=list(deck.commanders), main=deck.main.copy(), side=deck.side.copy(), name=deck.name)
+    for s in swaps:
+        new.main[s["cut"]] -= 1
+        if new.main[s["cut"]] <= 0:
+            del new.main[s["cut"]]
+        new.main[s["add"]] += 1
+    return new
+
+
+def handle(req: dict) -> dict:
+    ctx = _ctx(req)
+    step = req["step"]
+    games, seed = int(req.get("games", 800)), int(req.get("seed", 1))
+    if step == "meta":
+        return meta(ctx, req.get("extra") or [], int(req.get("limit", 20)))
+    if step == "values":
+        return values(ctx, req.get("names") or [], games, seed)
+    if step == "adds":
+        return adds(ctx, req.get("names") or [], req.get("replace"), games, seed)
+    if step == "plan":
+        p = plan(req["meta"], req.get("values") or [], req.get("adds") or [], req.get("min_interaction"),
+                 int(req.get("max_swaps", 8)), keep=set(req.get("keep") or ()))
+        p["deck_text"] = apply_swaps(ctx.deck, p["swaps"]).to_text()
+        return p
+    raise ValueError(f"unknown step {step!r}")

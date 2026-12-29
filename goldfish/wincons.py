@@ -433,6 +433,46 @@ def format_report(deck: Deck, db: CardDB, profile_pieces: set[str] | None = None
     return "\n".join(L)
 
 
+def report_data(deck: Deck, db: CardDB, limit: int = 25) -> dict:
+    """The win-con report as data, for the web page."""
+    try:
+        res = spellbook(deck, db=db)
+        err = None
+    except FetchError as e:
+        res, err = {"included": [], "almost": []}, str(e)
+    db.ensure({c for cb in res["included"] + res["almost"] for c in cb.cards})
+    pay = deck_payoffs(deck, db)
+
+    def card(cb):
+        return {"cards": cb.cards, "commander": cb.needs_commander, "produces": cb.produces[:4], "wins": cb.wins,
+                "conditional": cb.conditional, "url": cb.url, "needs": cb.prerequisites[:200],
+                "mana_value": cb.mana_value_needed, "popularity": cb.popularity}
+    inc = sorted(res["included"], key=lambda c: (-c.wins, -c.popularity))
+    complete = [card(cb) for cb in inc if cb.wins][:limit]
+    engines = []
+    for cb in [c for c in inc if not c.wins][:limit]:
+        k = combo_to_kit(cb, db, pay)
+        d = card(cb)
+        d["payoffs"] = sorted({n for s in k.slots[-1:] for n in s}) if k else []
+        engines.append(d)
+    by_missing = defaultdict(list)
+    for cb in res["almost"]:
+        if len(cb.missing) == 1:
+            by_missing[cb.missing[0]].append(cb)
+    ranked = sorted(by_missing.items(), key=lambda kv: (-sum(c.wins for c in kv[1]), -max(c.popularity for c in kv[1])))
+    db.ensure({c for c, _ in ranked[:limit]}, prices=True)
+    away = []
+    for name, cbs in ranked[:limit]:
+        best = max(cbs, key=lambda c: c.popularity)
+        c = db.get(name)
+        away.append({"card": name, "combos": len(cbs), "winning": sum(x.wins for x in cbs), "example": card(best),
+                     "game_changer": bool(c and c.game_changer), "price": c.price if c else None,
+                     "mv": c.mv if c else None, "type": c.main_type if c else ""})
+    return {"kind": "wincons", "error": err, "complete": complete, "engines": engines,
+            "total_complete": len(inc), "total_almost": len(res["almost"]), "one_away": away,
+            "edhrec": edhrec_combos(deck)[:limit]}
+
+
 def kits_to_toml(kits: list[Kit]) -> str:
     out = []
     for k in kits:

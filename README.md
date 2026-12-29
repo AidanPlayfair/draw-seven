@@ -25,7 +25,7 @@ Python 3.11+, standard library only.
 **Web page (GitHub Pages).** Repo **Settings → Pages → Source: GitHub Actions**. The
 "Deploy web page" workflow then publishes `https://aidanplayfair.github.io/draw-seven/` on every push. The
 page runs the same Python code in your browser through [Pyodide](https://pyodide.org): paste a list,
-pick a profile, and use the Simulate / Compare / Optimize / Mulligans / Win cons / Suggest / Limited builder tabs. Your inputs are remembered
+pick a profile and press Run. One run fills in Simulate, Mulligans, Win cons, Recommend and Optimize (an optimized list that keeps at least the interaction you ask for). Compare and Limited are separate modes. Your inputs are remembered
 in that browser. Browsers block reading Moxfield/Archidekt/etc. links from a web page, so paste the
 list there. Commander Spellbook blocks requests from other sites, so the deploy ships a compact copy of its combo database (rebuilt weekly by `tools/build_spellbook_index.py`) and the page finds your combos locally.
 

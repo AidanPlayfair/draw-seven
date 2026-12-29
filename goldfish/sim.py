@@ -477,8 +477,12 @@ class Simulator:
                 if not opts:
                     ok = False
                     break
-                lst = sorted(opts, key=lambda o: (o[1] + sum(abs(x) for x in o[2]), len(o[0])))
-                slot_opts.append(lst[:14])
+                if len(opts) == 1:
+                    slot_opts.append(list(opts))
+                else:
+                    keyed = [(o[1] + (sum(map(abs, o[2])) if o[2] else 0), len(o[0]), i, o) for i, o in enumerate(opts)]
+                    keyed.sort()
+                    slot_opts.append([k[3] for k in keyed[:14]])
             if not ok:
                 continue
             enab = [((), ())]
@@ -491,7 +495,7 @@ class Simulator:
                     continue
             slot_opts.sort(key=len)
             # cheapest possible cost of the remaining slots, for pruning
-            mins = [min(c + sum(abs(x) for x in sc) for _, c, sc, _, _ in opts) for opts in slot_opts]
+            mins = [min(c + (sum(map(abs, sc)) if sc else 0) for _, c, sc, _, _ in opts) for opts in slot_opts]
             suffix = [0] * (len(mins) + 1)
             for i in range(len(mins) - 1, -1, -1):
                 suffix[i] = suffix[i + 1] + mins[i]
@@ -507,7 +511,7 @@ class Simulator:
         return None
 
     def _dfs(self, slot_opts, i, used, cc, setup, pips, kit, hs, early, combo, upper, suffix, r):
-        if cc + sum(abs(x) for x in setup) + suffix[i] > upper or r > self._rlimit:
+        if cc + (sum(map(abs, setup)) if setup else 0) + suffix[i] > upper or r > self._rlimit:
             return False
         if i == len(slot_opts):
             if not self._affordable(used, cc, setup, kit, hs, early, combo):

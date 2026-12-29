@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>edh-goldfish</title>
+<title>draw-seven</title>
 <style>
   :root {
     --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6860; --line: #e2dfd7;
@@ -32,13 +32,52 @@
   textarea:focus, input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
   .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
   .row > div { flex: 1 1 110px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .tab { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted);
-         font: 600 14px system-ui, sans-serif; padding: 7px 13px; cursor: pointer; white-space: nowrap; }
+  .modes { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
+  .mode { flex: 1; border: 0; background: none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 8px 6px; border-radius: 7px; cursor: pointer; }
+  .mode[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px; }
+  .tab { flex: 1 1 auto; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted);
+         font: 600 13.5px system-ui, sans-serif; padding: 8px 10px; cursor: pointer; white-space: nowrap; text-align: center; }
   .tab[aria-selected="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
-  @media (max-width: 560px) {
-    .tab { flex: 1 1 auto; padding: 9px 10px; font-size: 13.5px; text-align: center; }
-  }
+  .tab i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 6px; vertical-align: 1px; background: transparent; }
+  .tab[data-state="run"] i { background: var(--b); animation: pulse 1s infinite alternate; }
+  .tab[data-state="err"] i { background: var(--bad); }
+  @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
+  .rpane { display: none; } .rpane.on { display: block; }
+  .lead { margin: 4px 0 10px; color: var(--muted); }
+  .hbars { display: grid; gap: 6px; margin: 6px 0 4px; }
+  .hb { display: grid; grid-template-columns: minmax(0, 42%) 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+  .hb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hb-t { height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+  .hb-t.two { height: 14px; display: grid; gap: 2px; background: none; }
+  .hb-t.two .hb-f { height: 6px; }
+  .hb-f { height: 100%; background: var(--accent); border-radius: 5px; }
+  .hb-f.soft { opacity: .55; } .hb-f.avg { background: var(--b); } .hb-f.neg { background: var(--bad); }
+  .hb-v { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; font-size: 12.5px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+  .tile { border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; }
+  .tile b { display: block; font-size: 20px; letter-spacing: -0.01em; }
+  .tile span { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line);
+          color: var(--ink); text-decoration: none; font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip.gc { border-color: var(--b); } .chip.cmd, .chip.plain { color: var(--muted); }
+  .chip.miss { border-style: dashed; color: var(--muted); }
+  .chip.in { border-color: var(--good); color: var(--good); } .chip.out { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+  .combo, .card { border: 1px solid var(--line); border-radius: 9px; padding: 10px; margin: 8px 0; }
+  .combo h3 { margin-top: 0 !important; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 7px 0 2px; }
+  .tag { font-size: 11.5px; padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--ink); }
+  .tag.warn { background: color-mix(in srgb, var(--b) 25%, transparent); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+  .card { margin: 0; } .card .meta { font-size: 12px; color: var(--muted); margin: 4px 0 2px; }
+  .swaps { display: grid; gap: 6px; }
+  .swap { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+  .swap > div:first-child { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .arrow { color: var(--muted); font-size: 12px; }
+  .row.tight { margin: 6px 0; gap: 8px; }
+  .row.tight .ghost { flex: 0 0 auto; }
+  #results h3, #single h3 { font-size: 14px; margin: 18px 0 6px; }
   .pane { display: none; } .pane.on { display: block; }
   .btn { margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
   .btn:disabled { opacity: .55; cursor: wait; }
@@ -50,8 +89,6 @@
   .check { display: flex; gap: 8px; align-items: center; font-weight: 400; margin-top: 8px; }
   .check input { width: auto; }
   #actions { display: none; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; }
-  #summary h3 { font-size: 14px; margin: 18px 0 6px; }
-  #summary h3:first-child { margin-top: 4px; }
   .big { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
   .big small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -72,7 +109,7 @@
 </head>
 <body>
 <header>
-  <h1>edh-goldfish</h1>
+  <h1>draw-seven</h1>
   <p>Goldfish win rates, card tests, mulligan tuning, win-condition finding and suggestions for Commander, 60-card and Limited decks. Runs entirely in your browser.</p>
 </header>
 
@@ -132,14 +169,10 @@
   </section>
 
   <section>
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-pane="sim" aria-selected="true">Simulate</button>
-      <button class="tab" role="tab" data-pane="compare" aria-selected="false">Compare</button>
-      <button class="tab" role="tab" data-pane="optimize" aria-selected="false">Optimize</button>
-      <button class="tab" role="tab" data-pane="mulligan" aria-selected="false">Mulligans</button>
-      <button class="tab" role="tab" data-pane="wincons" aria-selected="false">Win cons</button>
-      <button class="tab" role="tab" data-pane="suggest" aria-selected="false">Recommend</button>
-      <button class="tab" role="tab" data-pane="limited" aria-selected="false">Limited</button>
+    <div class="modes" role="tablist" aria-label="Mode">
+      <button class="mode" role="tab" data-mode="analyze" aria-selected="true">Analyze deck</button>
+      <button class="mode" role="tab" data-mode="compare" aria-selected="false">Compare</button>
+      <button class="mode" role="tab" data-mode="limited" aria-selected="false">Limited</button>
     </div>
 
     <div id="simopts">
@@ -149,11 +182,40 @@
         <div><label for="seed">Seed</label><input id="seed" type="number" value="1"></div>
       </div>
       <label class="check"><input type="checkbox" id="nomull"> No mulligans</label>
-      <label class="check"><input type="checkbox" id="auto"> Also count every winning combo Commander Spellbook finds</label>
+      <label class="check"><input type="checkbox" id="auto" checked> Count every winning combo Commander Spellbook finds</label>
       <label class="check"><input type="checkbox" id="nocolors"> Don't check coloured mana</label>
     </div>
 
-    <div class="pane on" id="pane-sim"></div>
+    <div class="pane on" id="pane-analyze">
+      <div class="row">
+        <div><label for="mininter">Min. interaction to keep</label><input id="mininter" type="number" min="0" placeholder="current count"></div>
+        <div><label for="maxswaps">Max swaps</label><input id="maxswaps" type="number" min="0" max="30" value="8"></div>
+        <div><label for="oprice">Max price (USD)</label><input id="oprice" type="number" min="0" step="1" placeholder="any"></div>
+      </div>
+      <details>
+        <summary>More settings</summary>
+        <div class="row">
+          <div><label for="bracket">Compare with</label>
+            <select id="bracket">
+              <option value="auto">Auto (from Game Changers and lands)</option>
+              <option value="all">All decks</option>
+              <option value="exhibition">Exhibition</option><option value="core">Core</option>
+              <option value="upgraded">Upgraded</option><option value="optimized">Optimized</option><option value="cedh">cEDH</option>
+            </select></div>
+          <div><label for="theme">EDHREC theme</label><input id="theme" placeholder="clones, reanimator…"></div>
+        </div>
+        <div class="row">
+          <div><label for="ogames">Games per card test</label><input id="ogames" type="number" min="200" step="100" value="800"></div>
+          <div><label for="ncand">Cards to try adding</label><input id="ncand" type="number" min="1" max="60" value="20"></div>
+        </div>
+        <label for="keep">Never cut <span class="hint">(one per line)</span></label>
+        <textarea id="keep" rows="2" spellcheck="false" placeholder="Cyclonic Rift"></textarea>
+        <label class="check"><input type="checkbox" id="onogc"> No Game Changers in recommendations</label>
+        <label class="check"><input type="checkbox" id="skipmull"> Skip mulligan tuning</label>
+        <label class="check"><input type="checkbox" id="skipopt"> Skip the optimized list (much faster)</label>
+      </details>
+      <p class="hint">Interaction = removal, counterspells and board wipes. A goldfish never needs them, so the optimizer keeps at least this many (blank keeps what you have now).</p>
+    </div>
 
     <div class="pane" id="pane-compare">
       <div class="row">
@@ -161,46 +223,6 @@
         <div><label for="cuts">Cut <span class="hint">(one per line)</span></label><textarea id="cuts" rows="4">Junji, the Midnight Sky</textarea></div>
       </div>
       <p class="hint">Both versions play the same shuffles, so differences are reliable even with fewer games.</p>
-    </div>
-
-    <div class="pane" id="pane-optimize">
-      <div class="row">
-        <div><label for="ncand">Candidates</label><input id="ncand" type="number" min="1" max="60" value="20"></div>
-        <div><label for="oprice">Max price (USD)</label><input id="oprice" type="number" min="0" step="1" placeholder="any"></div>
-        <div><label for="replace">Replace <span class="hint">(if deck is full)</span></label><input id="replace" placeholder="card name"></div>
-      </div>
-      <label for="trylist">Also test <span class="hint">(one per line)</span></label>
-      <textarea id="trylist" rows="3" placeholder="Vampiric Tutor"></textarea>
-      <label class="check"><input type="checkbox" id="ocuts"> Also rank every card by how much the deck needs it (slower)</label>
-      <label class="check"><input type="checkbox" id="onogc"> No Game Changers</label>
-      <p class="hint">Candidates: cards your profile knows that aren't in the deck, cards that complete a Commander Spellbook combo, and your list above. Uses the games setting per card, so start with 1000–2000.</p>
-    </div>
-
-    <div class="pane" id="pane-mulligan">
-      <p class="hint">Tries every combination of mulligan depth (none, free 7, down to 6, down to 5), what a 7 needs to keep (right land count, a key card, or both) and land ranges, on the same shuffles.</p>
-    </div>
-
-    <div class="pane" id="pane-wincons">
-      <p class="hint">Combos complete in your deck and the cards that would complete the most combos you're one card away from (Commander Spellbook), plus EDHREC's most-played combos. If Commander Spellbook blocks requests from this page you'll get the EDHREC part only; the <b>Run goldfish</b> GitHub Action and the command line always get the full report.</p>
-    </div>
-
-    <div class="pane" id="pane-suggest">
-      <div class="row">
-        <div><label for="bracket">Compare with</label>
-          <select id="bracket">
-            <option value="auto">Auto (from Game Changers and lands)</option>
-            <option value="all">All decks</option>
-            <option value="exhibition">Exhibition</option><option value="core">Core</option>
-            <option value="upgraded">Upgraded</option><option value="optimized">Optimized</option><option value="cedh">cEDH</option>
-          </select></div>
-        <div><label for="theme">EDHREC theme</label><input id="theme" placeholder="clones, reanimator…"></div>
-        <div><label for="count">Suggestions</label><input id="count" type="number" min="3" max="30" value="10"></div>
-      </div>
-      <div class="row">
-        <div><label for="sprice">Max price (USD)</label><input id="sprice" type="number" min="0" step="1" placeholder="any"></div>
-        <div><label for="gclimit">Game Changer cap</label><input id="gclimit" type="number" min="0" placeholder="by bracket"></div>
-      </div>
-      <label class="check"><input type="checkbox" id="snogc"> No Game Changers</label>
     </div>
 
     <div class="pane" id="pane-limited">
@@ -217,14 +239,29 @@
 
     <button class="btn" id="run" disabled>Loading…</button>
     <p id="status">Starting Python (first load takes a few seconds)…</p>
+
+    <div id="results" hidden>
+      <div class="tabs" role="tablist" aria-label="Results">
+        <button class="tab" role="tab" data-r="sim" aria-selected="true">Simulate<i></i></button>
+        <button class="tab" role="tab" data-r="mulligan" aria-selected="false">Mulligans<i></i></button>
+        <button class="tab" role="tab" data-r="wincons" aria-selected="false">Win cons<i></i></button>
+        <button class="tab" role="tab" data-r="suggest" aria-selected="false">Recommend<i></i></button>
+        <button class="tab" role="tab" data-r="optimize" aria-selected="false">Optimize<i></i></button>
+      </div>
+      <div class="rpane on" id="r-sim"></div>
+      <div class="rpane" id="r-mulligan"></div>
+      <div class="rpane" id="r-wincons"></div>
+      <div class="rpane" id="r-suggest"></div>
+      <div class="rpane" id="r-optimize"></div>
+    </div>
+    <div id="single"></div>
+
     <div id="actions">
-      <button class="ghost" id="copycsv">Copy CSV</button>
       <button class="ghost" id="dlcsv">Download CSV</button>
       <button class="ghost" id="share">Copy share link</button>
     </div>
     <div id="sharebox"><input id="shareurl" readonly aria-label="Share link"></div>
-    <div id="summary"></div>
-    <details id="textwrap"><summary>Text output</summary><pre id="out"></pre></details>
+    <details id="logwrap"><summary>Messages</summary><pre id="out"></pre></details>
   </section>
 </main>
 
@@ -239,12 +276,11 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
 const $ = (id) => document.getElementById(id);
-const SIMKINDS = new Set(["sim", "compare", "optimize", "mulligan"]);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
 const pts = (x) => { const v = 100 * x; return `<span class="${v > 0.05 ? "pos" : v < -0.05 ? "neg" : ""}">${v >= 0 ? "+" : ""}${v.toFixed(1)}</span>`; };
@@ -304,7 +340,8 @@ for (let i = 0; i < NW; i++) {
 }
 
 // ---------- UI state ----------
-let pane = "sim", busy = false, last = null, profileLoaded = "";
+let mode = "analyze", rtab = "sim", busy = false, profileLoaded = "", LOG = [];
+const CSV = {};                       // per results tab
 async function loadProfile() {
   const f = $("profileSel").value;
   if (!f) { $("profile").value = ""; profileLoaded = ""; return; }
@@ -319,68 +356,61 @@ $("example").onclick = async () => {
   $("deck").value = (await call(0, { file: f })).text; store("deck", $("deck").value);
 };
 
-function setPane(p) {
-  pane = p;
-  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.pane === p)));
-  document.querySelectorAll(".pane").forEach((x) => x.classList.toggle("on", x.id === "pane-" + p));
-  $("simopts").style.display = SIMKINDS.has(p) ? "" : "none";
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".mode").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.mode === m)));
+  document.querySelectorAll(".pane").forEach((x) => x.classList.toggle("on", x.id === "pane-" + m));
+  $("simopts").style.display = m === "limited" ? "none" : "";
+  $("results").hidden = m !== "analyze" || !$("r-sim").innerHTML;
+  $("single").hidden = m === "analyze";
 }
-document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setPane(t.dataset.pane));
+document.querySelectorAll(".mode").forEach((t) => t.onclick = () => setMode(t.dataset.mode));
+function setTab(r) {
+  rtab = r;
+  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.r === r)));
+  document.querySelectorAll(".rpane").forEach((x) => x.classList.toggle("on", x.id === "r-" + r));
+  $("dlcsv").style.display = CSV[r] ? "" : "none";
+}
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setTab(t.dataset.r));
+const tabState = (r, s) => { const t = document.querySelector(`.tab[data-r="${r}"]`); t.dataset.state = s; };
 
-const FIELDS = ["lopts", "lset", "lratings", "format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts", "games", "turns", "seed", "theme", "trylist", "ncand", "oprice", "replace", "sprice", "gclimit", "count", "bracket"];
-const CHECKS = ["lnosplash", "nomull", "auto", "nocolors", "ocuts", "onogc", "snogc"];
+const FIELDS = ["lopts", "lset", "lratings", "format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts",
+  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep"];
+const CHECKS = ["lnosplash", "nomull", "auto", "nocolors", "onogc", "skipmull", "skipopt"];
 for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
   $(id).addEventListener("input", () => store(id, $(id).value));
+}
+for (const id of CHECKS) {
+  const v = store(id); if (v !== null) $(id).checked = v === "1";
+  $(id).addEventListener("change", () => store(id, $(id).checked ? "1" : "0"));
 }
 
 const q = (s) => '"' + s.replace(/"/g, '\\"') + '"';
 const lines = (id) => $(id).value.split("\n").map((s) => s.trim()).filter(Boolean);
 
-function buildArgs(kind) {
-  const a = [];
-  if (SIMKINDS.has(kind)) {
-    a.push("--turns", $("turns").value || "5");
-    if ($("nomull").checked) a.push("--no-mulligan");
-    if ($("auto").checked) a.push("--auto-wincons");
-    if ($("nocolors").checked) a.push("--no-colors");
-    for (const w of lines("wins")) a.push("--win", q(w));
-    for (const x of lines("alts")) a.push("--alt", q(x));
-    if ($("dmg").value !== "") a.push("--damage", $("dmg").value);
-    if ($("pow").value !== "") a.push("--power", $("pow").value);
-    if ($("cdmg").value !== "") a.push("--commander-damage", $("cdmg").value);
-    if ($("life").value) a.push("--life", $("life").value);
-    if ($("opps").value) a.push("--opponents", $("opps").value);
-    if ($("playdraw").value) a.push("--" + $("playdraw").value);
-  }
+function simArgs() {
+  const a = ["--turns", $("turns").value || "5"];
+  if ($("nomull").checked) a.push("--no-mulligan");
+  if ($("auto").checked) a.push("--auto-wincons");
+  if ($("nocolors").checked) a.push("--no-colors");
+  for (const w of lines("wins")) a.push("--win", q(w));
+  for (const x of lines("alts")) a.push("--alt", q(x));
+  if ($("dmg").value !== "") a.push("--damage", $("dmg").value);
+  if ($("pow").value !== "") a.push("--power", $("pow").value);
+  if ($("cdmg").value !== "") a.push("--commander-damage", $("cdmg").value);
+  if ($("life").value) a.push("--life", $("life").value);
+  if ($("opps").value) a.push("--opponents", $("opps").value);
+  if ($("playdraw").value) a.push("--" + $("playdraw").value);
   if ($("format").value) a.push("--format", $("format").value);
-  if (kind === "compare") {
-    for (const x of lines("adds")) a.push("--add", q(x));
-    for (const x of lines("cuts")) a.push("--cut", q(x));
-  }
-  if (kind === "optimize") {
-    a.push("--candidates", $("ncand").value || "20", "--show", "60");
-    for (const x of lines("trylist")) a.push("--try", q(x));
-    if ($("oprice").value) a.push("--max-price", $("oprice").value);
-    if ($("replace").value.trim()) a.push("--replace", q($("replace").value.trim()));
-    if ($("ocuts").checked) a.push("--cuts");
-    if ($("onogc").checked) a.push("--no-game-changers");
-  }
-  if (kind === "wincons") a.push("--count", "15");
-  if (kind === "limited") {
-    a.length = 0;
-    a.push("--options", $("lopts").value || "3", "--clock-games", "600");
-    if ($("lset").value.trim()) a.push("--set", $("lset").value.trim());
-    if ($("lnosplash").checked) a.push("--no-splash");
-    return a.join(" ");
-  }
-  if (kind === "suggest") {
-    a.push("--bracket", $("bracket").value, "--count", $("count").value || "10");
-    if ($("theme").value.trim()) a.push("--theme", $("theme").value.trim());
-    if ($("sprice").value) a.push("--max-price", $("sprice").value);
-    if ($("gclimit").value) a.push("--gc-limit", $("gclimit").value);
-    if ($("snogc").checked) a.push("--no-game-changers");
-  }
+  return a;
+}
+function suggestArgs() {
+  const a = ["--bracket", $("bracket").value, "--count", "12"];
+  if ($("theme").value.trim()) a.push("--theme", $("theme").value.trim());
+  if ($("oprice").value) a.push("--max-price", $("oprice").value);
+  if ($("onogc").checked) a.push("--no-game-changers");
+  if ($("format").value) a.push("--format", $("format").value);
   return a.join(" ");
 }
 
@@ -397,13 +427,8 @@ function mergeRes(list) {
   for (let t = 1; t <= m.max_turn; t++) { c += m.first_win[t] || 0; m.by_turn.push(m.games ? c / m.games : 0); }
   return m;
 }
-function weighted(items, games) {           // average arrays weighted by games
-  const tot = games.reduce((a, b) => a + b, 0), out = items[0].map(() => 0);
-  items.forEach((arr, i) => arr.forEach((v, j) => out[j] += v * games[i] / tot));
-  return out;
-}
 function merge(kind, parts) {
-  if (parts.length === 1) return parts[0];
+  if (parts.length === 1 && kind !== "mulligan") return parts[0];
   if (kind === "sim") return { ...parts[0], result: mergeRes(parts.map((p) => p.result)) };
   if (kind === "compare") return { kind, label: parts[0].label, a: mergeRes(parts.map((p) => p.a)), b: mergeRes(parts.map((p) => p.b)) };
   if (kind === "mulligan") {
@@ -414,30 +439,42 @@ function merge(kind, parts) {
     }
     const rules = [...by.values()].map((r) => ({ ...r, result: mergeRes(r.results) }));
     const T = parts[0].turn;
-    rules.sort((x, y) => y.result.by_turn[T - 1] - x.result.by_turn[T - 1]);
+    rules.sort((x, y) => y.result.by_turn[T - 1] - x.result.by_turn[T - 1] || y.result.by_turn[T - 2] - x.result.by_turn[T - 2]);
     return { kind, turn: T, rules };
-  }
-  if (kind === "optimize") {
-    const g = parts.map((p) => (p.base ? p.base.games : 1));
-    const out = { kind, turn: parts[0].turn, replaced: parts[0].replaced };
-    if (parts[0].base) out.base = mergeRes(parts.map((p) => p.base));
-    for (const key of ["adds", "values"]) {
-      if (!parts[0][key]) continue;
-      const by = new Map();
-      parts.forEach((p, i) => (p[key] || []).forEach((v) => {
-        if (!by.has(v.card)) by.set(v.card, { card: v.card, d: [], bt: [], g: [] });
-        const e = by.get(v.card); e.d.push(v.delta); if (v.by_turn) e.bt.push(v.by_turn); e.g.push(g[i]);
-      }));
-      const T = out.turn;
-      out[key] = [...by.values()].map((e) => ({ card: e.card, delta: weighted(e.d, e.g), by_turn: e.bt.length ? weighted(e.bt, e.g) : null }))
-        .sort((x, y) => y.delta[T - 1] - x.delta[T - 1]);
-    }
-    return out;
   }
   return parts[0];
 }
 
-// ---------- rendering ----------
+// ---------- calling Python ----------
+function parseOut(p) {
+  LOG.push(p.res.log || "");
+  const line = (p.res.out || "").trim().split("\n").pop();
+  try { return JSON.parse(line); } catch { return null; }
+}
+const lastErr = () => { const l = LOG.join("\n").trim().split("\n").filter(Boolean); return l[l.length - 1] || "no output"; };
+const nW = () => Math.max(1, readyCount);
+async function parallelSim(command, args, games, seed) {
+  const n = nW(), per = Math.ceil(games / n);
+  const parts = await Promise.all(Array.from({ length: n }, (_, i) =>
+    call(i, { req: { command, deck: $("deck").value, profile: $("profile").value, json: true,
+      args: `${args} --games ${per} --seed ${seed * 1000 + i}` } })));
+  const outs = parts.map(parseOut).filter(Boolean);
+  return outs.length ? merge(command, outs) : null;
+}
+async function one(w, command, args, extra = {}) {
+  return parseOut(await call(w, { req: { command, deck: $("deck").value, profile: $("profile").value, json: true, args, ...extra } }));
+}
+function analysisReq(step, extra) {
+  return { command: "analysis", step, deck: $("deck").value, profile: $("profile").value, args: simArgs().join(" "),
+    max_price: $("oprice").value ? +$("oprice").value : null, no_gc: $("onogc").checked, bracket: $("bracket").value,
+    games: Math.max(200, +$("ogames").value || 800), seed: +$("seed").value || 1, ...extra };
+}
+const chunks = (arr, n) => { const out = Array.from({ length: n }, () => []); arr.forEach((x, i) => out[i % n].push(x)); return out; };
+
+// ---------- drawing ----------
+const sfx = (n) => `https://scryfall.com/search?q=${encodeURIComponent('!"' + n + '"')}`;
+const chip = (n, cls = "") => `<a class="chip ${cls}" href="${sfx(n)}" target="_blank" rel="noopener">${esc(n)}</a>`;
+const money = (p) => (p == null ? "" : "$" + (p < 10 ? p.toFixed(2) : Math.round(p)));
 function barChart(series, names, colors) {
   const T = series[0].length, w = 560, h = 210, pad = 28, top = 20;
   const max = Math.max(0.05, ...series.flat()) * 1.12;
@@ -451,106 +488,250 @@ function barChart(series, names, colors) {
     const gx = pad + t * gw + (gw - bw * series.length) / 2;
     series.forEach((ser, k) => {
       const v = ser[t], bh = (h - top) * v / max, x = gx + k * bw, y = h - bh;
-      s += `<rect x="${x + 1}" y="${y}" width="${bw - 2}" height="${bh}" rx="2" fill="${colors[k]}"><title>${names[k]}: ${pct(v)} by turn ${t + 1}</title></rect>`;
+      s += `<rect x="${x + 1}" y="${y}" width="${bw - 2}" height="${bh}" rx="2" fill="${colors[k]}"><title>${esc(names[k])}: ${pct(v)} by turn ${t + 1}</title></rect>`;
       if (v > 0) s += `<text class="v" x="${x + bw / 2}" y="${y - 4}" text-anchor="middle">${pct(v, v < 0.1 ? 1 : 0)}</text>`;
     });
-    s += `<text x="${pad + t * gw + gw / 2}" y="${h + 16}" text-anchor="middle">by turn ${t + 1}</text>`;
+    s += `<text x="${pad + t * gw + gw / 2}" y="${h + 16}" text-anchor="middle">turn ${t + 1}</text>`;
   }
   s += "</svg>";
   if (names.length > 1) s += `<div class="legend">${names.map((n, k) => `<span><i style="background:${colors[k]}"></i>${esc(n)}</span>`).join("")}</div>`;
   return s;
 }
-function table(head, rows, numeric) {
-  return `<div class="scroll"><table><thead><tr>${head.map((x, i) => `<th class="${numeric[i] ? "n" : ""}">${esc(x)}</th>`).join("")}</tr></thead><tbody>${
-    rows.map((r) => `<tr>${r.map((c, i) => `<td class="${numeric[i] ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+// horizontal bars: rows = [{label (html), value, text, cls}]
+function hbars(rows, max) {
+  const m = max ?? Math.max(1e-9, ...rows.map((r) => Math.abs(r.value)));
+  return `<div class="hbars">${rows.map((r) => `<div class="hb"><div class="hb-l">${r.label}</div>
+    <div class="hb-t"><div class="hb-f ${r.cls || ""}" style="width:${Math.max(0.5, 100 * Math.abs(r.value) / m).toFixed(1)}%"></div></div>
+    <div class="hb-v">${r.text}</div></div>`).join("")}</div>`;
 }
+// grouped horizontal bars: you vs average
+function vsBars(rows) {
+  const m = Math.max(1, ...rows.flatMap((r) => [r.you, r.avg]));
+  return `<div class="hbars">${rows.map((r) => `<div class="hb"><div class="hb-l">${esc(r.label)}</div>
+    <div class="hb-t two"><div class="hb-f" style="width:${(100 * r.you / m).toFixed(1)}%"></div><div class="hb-f avg" style="width:${(100 * r.avg / m).toFixed(1)}%"></div></div>
+    <div class="hb-v">${r.you} <span class="hint">/ ${r.avg}</span></div></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>your deck</span><span><i style="background:var(--b)"></i>EDHREC average</span></div>`;
+}
+const tiles = (items) => `<div class="tiles">${items.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
 const ROLE_ORDER = ["land", "ramp", "draw", "tutor", "enabler", "combo piece", "sac outlet", "reanimation", "recursion", "counterspell", "removal", "board wipe", "protection"];
-function render(d) {
-  const S = $("summary"); let h = "";
-  const csv = [];
-  if (d.kind === "sim") {
-    const r = d.result, T = r.max_turn;
-    h += `<div class="big">${pct(r.by_turn[T - 1])} <small>of ${r.games.toLocaleString()} games set up to win by turn ${T}${d.format ? " · " + esc(d.format) : ""}${d.format && !/multiplayer|Commander \(|cEDH|Oathbreaker|Pauper Commander|PreDH/.test(d.format) ? (d.on_play ? ", on the play" : ", on the draw") : ""}</small></div>`;
-    h += barChart([r.by_turn], ["win set up"], ["var(--accent)"]);
-    const kits = Object.entries(r.by_kit).sort((a, b) => b[1] - a[1]);
-    h += `<h3>Where the first win came from</h3>` + table(["line", "games"], kits.slice(0, 15).map(([k, v]) => [esc(k), pct(v / r.games, 2)]), [0, 1]);
-    const ts = Object.keys(r.role_games).map(Number).sort((a, b) => a - b), lt = ts[ts.length - 1];
-    const roles = Object.keys(d.deck_roles).sort((a, b) => (ROLE_ORDER.indexOf(a) + 99 * (ROLE_ORDER.indexOf(a) < 0)) - (ROLE_ORDER.indexOf(b) + 99 * (ROLE_ORDER.indexOf(b) < 0)));
-    h += `<h3>Card roles</h3>` + table(["role", "in deck", "% of deck", ...ts.map((t) => `≥1 seen by T${t}`), `avg by T${lt}`],
-      roles.map((ro) => [esc(ro), d.deck_roles[ro], pct(d.deck_roles[ro] / (d.deck_size || 99), 0), ...ts.map((t) => pct((r.role_games[t][ro] || 0) / r.games, 0)), ((r.role_cards[lt][ro] || 0) / r.games).toFixed(1)]),
-      [0, 1, 1, ...ts.map(() => 1), 1]);
-    csv.push(["section", "name", "value"]);
-    r.by_turn.forEach((v, i) => csv.push(["win_by_turn", i + 1, v.toFixed(4)]));
-    kits.forEach(([k, v]) => csv.push(["first_win_line", k, (v / r.games).toFixed(4)]));
-    roles.forEach((ro) => csv.push(["role_in_deck", ro, d.deck_roles[ro]]));
-    roles.forEach((ro) => csv.push([`role_seen_by_T${lt}`, ro, ((r.role_games[lt][ro] || 0) / r.games).toFixed(4)]));
-  } else if (d.kind === "compare") {
-    const a = d.a, b = d.b, T = a.max_turn;
-    const diff = b.by_turn[T - 1] - a.by_turn[T - 1];
-    h += `<div class="big">${pts(diff)} <small>points by turn ${T} (${pct(a.by_turn[T - 1])} → ${pct(b.by_turn[T - 1])}, ${a.games.toLocaleString()} paired games)</small></div>`;
-    h += barChart([a.by_turn, b.by_turn], ["current", "with " + d.label], ["var(--muted)", "var(--accent)"]);
-    h += `<h3>By turn</h3>` + table(["turn", "current", "with changes", "difference"],
-      a.by_turn.map((v, i) => [i + 1, pct(v), pct(b.by_turn[i]), pts(b.by_turn[i] - v)]), [0, 1, 1, 1]);
-    csv.push(["turn", "current", "with " + d.label, "difference_points"]);
-    a.by_turn.forEach((v, i) => csv.push([i + 1, v.toFixed(4), b.by_turn[i].toFixed(4), (100 * (b.by_turn[i] - v)).toFixed(2)]));
-  } else if (d.kind === "optimize") {
-    const T = d.turn;
-    if (d.base) h += `<div class="big">${pct(d.base.by_turn[T - 1])} <small>baseline by turn ${T} · ${d.base.games.toLocaleString()} games per card</small></div>`;
-    if (d.adds) {
-      h += `<h3>Best adds ${d.replaced ? "(in place of " + esc(d.replaced) + ")" : "(in an empty slot)"}</h3>`;
-      h += table(["card", `T${T - 1}`, `T${T}`, `new T${T}`], d.adds.map((v) => [esc(v.card), pts(v.delta[T - 2] || 0), pts(v.delta[T - 1]), v.by_turn ? pct(v.by_turn[T - 1]) : ""]), [0, 1, 1, 1]);
-      csv.push(["kind", "card", ...d.adds[0].delta.map((_, i) => `delta_T${i + 1}_points`)]);
-      d.adds.forEach((v) => csv.push(["add", v.card, ...v.delta.map((x) => (100 * x).toFixed(2))]));
-    }
-    if (d.values) {
-      h += `<h3>Each card's value (change if replaced by a blank)</h3><p class="hint">Least valuable first. Counterspells and removal always look worthless to a goldfish.</p>`;
-      h += table(["card", `T${T - 1}`, `T${T}`], d.values.map((v) => [esc(v.card), pts(v.delta[T - 2] || 0), pts(v.delta[T - 1])]), [0, 1, 1]);
-      if (!csv.length) csv.push(["kind", "card", ...d.values[0].delta.map((_, i) => `delta_T${i + 1}_points`)]);
-      d.values.forEach((v) => csv.push(["cut", v.card, ...v.delta.map((x) => (100 * x).toFixed(2))]));
-    }
-  } else if (d.kind === "mulligan") {
-    const T = d.turn, best = d.rules[0];
-    h += `<div class="big">${pct(best.result.by_turn[T - 1])} <small>by turn ${T} with the best rule: ${esc(best.rule)}</small></div>`;
-    h += barChart(d.rules.slice(0, 3).map((r) => r.result.by_turn), d.rules.slice(0, 3).map((r) => r.rule), ["var(--accent)", "var(--b)", "var(--muted)"]);
-    h += `<h3>All keep rules</h3>` + table(["rule", `T${T - 1}`, `T${T}`], d.rules.map((r) => [esc(r.rule), pct(r.result.by_turn[T - 2] || 0), pct(r.result.by_turn[T - 1])]), [0, 1, 1]);
-    h += `<p class="hint">To use the best rule, put this in the profile's [mulligan] section: min_lands = ${best.min_lands}, max_lands = ${best.max_lands}, keep_score = ${best.keep7}, mulligans = ${best.mulligans}</p>`;
-    csv.push(["rule", "mulligans", "keep_score", "min_lands", "max_lands", ...best.result.by_turn.map((_, i) => `by_T${i + 1}`)]);
-    d.rules.forEach((r) => csv.push([r.rule, r.mulligans, r.keep7, r.min_lands, r.max_lands, ...r.result.by_turn.map((x) => x.toFixed(4))]));
+const roleSort = (a, b) => (ROLE_ORDER.indexOf(a) + 99 * (ROLE_ORDER.indexOf(a) < 0)) - (ROLE_ORDER.indexOf(b) + 99 * (ROLE_ORDER.indexOf(b) < 0));
+
+function drawSim(d) {
+  const r = d.result, T = r.max_turn;
+  const fmt = d.format ? " · " + esc(d.format) + (!/multiplayer|Commander \(|cEDH|Oathbreaker|Pauper Commander|PreDH/.test(d.format) ? (d.on_play ? ", on the play" : ", on the draw") : "") : "";
+  let h = `<div class="big">${pct(r.by_turn[T - 1])} <small>of ${r.games.toLocaleString()} games set up to win by turn ${T}${fmt}</small></div>`;
+  h += barChart([r.by_turn], ["win set up"], ["var(--accent)"]);
+  const kits = Object.entries(r.by_kit).sort((a, b) => b[1] - a[1]);
+  h += `<h3>Where the first win came from</h3>` + hbars(kits.slice(0, 12).map(([k, v]) => ({ label: esc(k), value: v / r.games, text: pct(v / r.games) })));
+  const ts = Object.keys(r.role_games).map(Number).sort((a, b) => a - b), lt = ts[ts.length - 1];
+  const roles = Object.keys(d.deck_roles).sort(roleSort);
+  if (lt) h += `<h3>How often you'd seen each role by turn ${lt}</h3><p class="hint">Bar: games with at least one by turn ${lt}. Right: cards of that role in the deck.</p>` +
+    hbars(roles.map((ro) => ({ label: esc(ro), value: (r.role_games[lt][ro] || 0) / r.games, text: `${pct((r.role_games[lt][ro] || 0) / r.games, 0)} <span class="hint">· ${d.deck_roles[ro]}</span>`, cls: "soft" })), 1);
+  $("r-sim").innerHTML = h;
+  CSV.sim = [["section", "name", "value"], ...r.by_turn.map((v, i) => ["win_by_turn", i + 1, v.toFixed(4)]),
+    ...kits.map(([k, v]) => ["first_win_line", k, (v / r.games).toFixed(4)]), ...roles.map((ro) => ["role_in_deck", ro, d.deck_roles[ro]])];
+}
+function drawMull(d) {
+  const T = d.turn, best = d.rules[0];
+  const cur = d.rules.find((r) => r.mulligans === 3 && r.keep7 === 3) || null;
+  let h = `<div class="big">${pct(best.result.by_turn[T - 1])} <small>by turn ${T} with the best keep rule</small></div>`;
+  h += `<p class="lead">${esc(best.rule)}</p>`;
+  h += hbars(d.rules.slice(0, 14).map((r, i) => ({ label: esc(r.rule), value: r.result.by_turn[T - 1], text: pct(r.result.by_turn[T - 1]), cls: i === 0 ? "" : "soft" })));
+  h += `<details><summary>Use it in your profile</summary><pre>[mulligan]\nmin_lands = ${best.min_lands}\nmax_lands = ${best.max_lands}\nkeep_score = ${best.keep7}\nmulligans = ${best.mulligans}</pre></details>`;
+  $("r-mulligan").innerHTML = h;
+  CSV.mulligan = [["rule", "mulligans", "keep_score", "min_lands", "max_lands", ...best.result.by_turn.map((_, i) => `by_T${i + 1}`)],
+    ...d.rules.map((r) => [r.rule, r.mulligans, r.keep7, r.min_lands, r.max_lands, ...r.result.by_turn.map((x) => x.toFixed(4))])];
+}
+function comboCard(c, extra = "") {
+  return `<div class="combo"><div class="chips">${c.cards.map((n) => chip(n)).join("")}${c.commander ? '<span class="chip cmd">+ commander</span>' : ""}</div>
+    <div class="tags">${c.produces.map((p) => `<span class="tag">${esc(p)}</span>`).join("")}${c.conditional ? '<span class="tag warn">conditional</span>' : ""}</div>
+    ${c.needs ? `<p class="hint">Needs: ${esc(c.needs)}</p>` : ""}${extra}<a class="hint" href="${c.url}" target="_blank" rel="noopener">Commander Spellbook ↗</a></div>`;
+}
+function drawWincons(d) {
+  let h = tiles([[d.total_complete, "combos in your deck"], [d.complete.length, "win on their own"], [d.total_almost, "one card away"]]);
+  if (d.error) h += `<p class="hint">Commander Spellbook: ${esc(d.error)}</p>`;
+  if (d.complete.length) h += `<h3>Winning combos you already have</h3>` + d.complete.slice(0, 12).map((c) => comboCard(c)).join("");
+  if (d.engines.length) h += `<h3>Engines (infinite something, need a payoff)</h3>` + d.engines.slice(0, 8).map((c) =>
+    comboCard(c, `<p class="hint">${c.payoffs.length ? "Wins with: " + c.payoffs.map(esc).join(", ") : "No payoff in the deck"}</p>`)).join("");
+  if (d.one_away.length) {
+    h += `<h3>Best single additions</h3><p class="hint">Bar: winning combos the card would complete.</p>`;
+    h += hbars(d.one_away.slice(0, 15).map((a) => ({ label: chip(a.card, a.game_changer ? "gc" : ""), value: a.winning, text: `${a.winning} <span class="hint">${money(a.price)}</span>` })));
   }
-  if (d.kind === "limited") {
-    h += `<p class="hint">Card ratings: ${esc(d.ratings)}</p>`;
-    d.builds.forEach((b, i) => {
-      const cum = b.clock && b.clock.by_turn;
-      h += `<h3>Option ${i + 1}: ${esc(b.label)} <span class="hint">· score ${b.score.toFixed(2)}</span></h3>`;
-      h += `<p class="hint">${b.creatures} creatures · ${b.removal} removal · ${Object.values(b.lands).reduce((x, y) => x + y, 0)} lands`
-        + (cum ? ` · goldfish: ${pct(cum[5], 0)} kill by turn 6, ${pct(cum[6], 0)} by 7, ${pct(cum[7], 0)} by 8` : "")
-        + (b.notes.length ? ` · ${esc(b.notes.join("; "))}` : "") + `</p>`;
-      const byMv = {};
-      b.spells.forEach((c) => { const k = Math.min(6, Math.floor(c.mv)); (byMv[k] = byMv[k] || []).push(c); });
-      h += table(["MV", "cards"], Object.keys(byMv).sort().map((k) => [k === "6" ? "6+" : k,
-        Object.entries(byMv[k].reduce((m, c) => (m[c.name] = (m[c.name] || 0) + 1, m), {})).map(([n, q]) => (q > 1 ? q + "× " : "") + esc(n)).join(", ")]), [1, 0]);
-      h += `<p class="hint">Lands: ${Object.entries(b.lands).map(([n, q]) => q + " " + esc(n)).join(", ")}</p>`;
-      h += `<button class="ghost copydeck" data-i="${i}">Copy deck ${i + 1}</button>`;
-      b.spells.forEach((c) => csv.push([`option_${i + 1}`, b.label, c.name, c.mv, c.type]));
-      Object.entries(b.lands).forEach(([n, q]) => { for (let j = 0; j < q; j++) csv.push([`option_${i + 1}`, b.label, n, 0, "Land"]); });
-    });
-    if (csv.length) csv.unshift(["option", "colours", "card", "mv", "type"]);
+  if (d.edhrec && d.edhrec.length) h += `<h3>Most-played combos for this commander (EDHREC)</h3>` + d.edhrec.slice(0, 10).map((c) =>
+    `<div class="combo"><div class="chips">${c.cards.map((n) => chip(n, c.missing.includes(n) ? "miss" : "")).join("")}</div>
+     <p class="hint">${c.missing.length ? "Missing " + c.missing.map(esc).join(", ") : "✓ all in your deck"}</p></div>`).join("");
+  $("r-wincons").innerHTML = h;
+}
+function sugList(list) {
+  return `<div class="cards">${list.map((s) => `<div class="card">${chip(s.name, s.game_changer ? "gc" : "")}
+    <div class="meta">${s.type ? esc(s.type) : ""}${s.mv != null ? " · MV " + s.mv : ""}${s.price != null ? " · " + money(s.price) : ""}</div>
+    <div class="hint">${esc(s.why)}</div></div>`).join("")}</div>`;
+}
+function drawSuggest(d) {
+  let h = `<p class="lead">Compared with EDHREC ${d.bracket ? esc(d.bracket) + " bracket" : "average"} decks for ${d.commander.map(esc).join(" + ")}</p>`;
+  h += tiles([[d.lands, "lands"], [d.nonland, "nonland"], [d.game_changers.length, "Game Changers"]]);
+  h += `<h3>Card types</h3>` + vsBars(Object.entries(d.types).filter(([k]) => k !== "Land").map(([k, [y, a]]) => ({ label: k, you: y, avg: a })));
+  h += `<h3>Mana curve (nonland)</h3>` + vsBars(Object.entries(d.curve).filter(([, [y, a]]) => y || a >= 0.5).map(([k, [y, a]]) => ({ label: "MV " + k, you: y, avg: a })));
+  const roles = Object.entries(d.roles).sort((a, b) => b[1] - a[1]);
+  h += `<h3>Roles in the deck</h3>` + hbars(roles.map(([k, v]) => ({ label: esc(k), value: v, text: String(v), cls: "soft" })));
+  if (d.adds.length) h += `<h3>Recommended adds</h3>` + sugList(d.adds);
+  if (d.fill.length) h += `<h3>To fill gaps in the curve and types</h3>` + sugList(d.fill);
+  if (d.cuts.length) h += `<h3>Least played in similar decks</h3>` + sugList(d.cuts);
+  if (d.themes.length) h += `<h3>Themes</h3><div class="chips">${d.themes.map((t) => `<span class="chip plain">${esc(t.name)} <span class="hint">${t.decks}</span></span>`).join("")}</div><p class="hint">Set one under More settings → EDHREC theme.</p>`;
+  $("r-suggest").innerHTML = h;
+}
+function drawOptimize(o) {
+  const { meta, plan, cmp, values } = o, T = meta.turn;
+  let h = "";
+  if (cmp) {
+    const a = cmp.a.by_turn, b = cmp.b.by_turn, diff = b[T - 1] - a[T - 1];
+    h += `<div class="big">${pct(a[T - 1])} → ${pct(b[T - 1])} <small>by turn ${T} (${pts(diff)} points, checked over ${cmp.a.games.toLocaleString()} paired games)</small></div>`;
+    h += barChart([a, b], ["current list", "optimized list"], ["var(--muted)", "var(--accent)"]);
+  } else if (!plan.swaps.length) {
+    h += `<div class="big">No changes <small>none of the ${meta.candidates.length} cards tried beat what they'd replace by enough to matter</small></div>`;
   }
-  S.innerHTML = h;
-  if (d.kind === "limited") S.querySelectorAll(".copydeck").forEach((btn) => btn.onclick = async () => {
+  h += tiles([[plan.swaps.length, "swaps"], [`${plan.interaction_after}`, `interaction (min ${plan.floor})`], [meta.candidates.length, "cards tried"]]);
+  if (plan.swaps.length) {
+    h += `<h3>Swaps</h3><p class="hint">Estimated gain of each add on its own, by turn ${T}. Gains overlap, so the checked total above is the one to trust.</p>`;
+    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}</div><div class="pos">+${(100 * s.gain).toFixed(1)}</div></div>`).join("")}</div>`;
+    h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button></div>`;
+    h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
+  }
+  if (values && values.length) {
+    const vals = values.map((v) => ({ card: v.card, v: -(v.delta[T - 1]) })).sort((x, y) => y.v - x.v);
+    h += `<h3>Cards the deck relies on most</h3><p class="hint">How many fewer games are set up by turn ${T} without each one.</p>`;
+    h += hbars(vals.slice(0, 15).map((x) => ({ label: chip(x.card), value: Math.max(0, x.v), text: (100 * x.v).toFixed(1) })));
+  }
+  const inter = meta.cards.filter((c) => c.interaction);
+  if (inter.length) h += `<h3>Interaction kept (${inter.length})</h3><div class="chips">${inter.map((c) => chip(c.name, plan.swaps.some((s) => s.cut === c.name) ? "out" : "")).join("")}</div>`;
+  $("r-optimize").innerHTML = h;
+  if (plan.swaps.length) {
+    $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
+    $("useopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "The optimized list is in the decklist box. Run again to analyse it."; };
+  }
+  CSV.optimize = [["add", "cut", "estimated_gain_points"], ...plan.swaps.map((s) => [s.add, s.cut, (100 * s.gain).toFixed(2)])];
+}
+const note = (id, msg) => { $(id).innerHTML = `<p class="hint">${esc(msg)}</p>`; };
+
+// ---------- the full analysis ----------
+async function analyze() {
+  const T0 = performance.now();
+  for (const k in CSV) delete CSV[k];
+  for (const id of ["sim", "mulligan", "wincons", "suggest", "optimize"]) { $("r-" + id).innerHTML = '<p class="hint">Waiting…</p>'; tabState(id, "wait"); }
+  $("results").hidden = false; setTab("sim");
+  const sa = simArgs().join(" "), games = Math.max(100, +$("games").value || 4000), seed = +$("seed").value || 1;
+  const n = nW();
+  const say = (s) => { $("status").textContent = s + ` (${((performance.now() - T0) / 1000).toFixed(0)} s)`; };
+
+  say("Simulating games…"); tabState("sim", "run");
+  const sim = await parallelSim("sim", sa, games, seed);
+  if (!sim) { note("r-sim", lastErr()); tabState("sim", "err"); return; }
+  drawSim(sim); tabState("sim", "done"); setTab("sim");
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+
+  say("Finding combos and recommendations…"); tabState("wincons", "run"); tabState("suggest", "run");
+  const fmtArg = $("format").value ? ` --format ${$("format").value}` : "";
+  const [wc, sg] = await Promise.all([one(0, "wincons", "--count 25" + fmtArg), one(Math.min(1, n - 1), "suggest", suggestArgs())]);
+  if (wc) { drawWincons(wc); tabState("wincons", "done"); } else { note("r-wincons", lastErr()); tabState("wincons", "err"); }
+  if (sg) { drawSuggest(sg); tabState("suggest", "done"); } else { note("r-suggest", "Recommendations use EDHREC's Commander data, so they need a commander. " + lastErr()); tabState("suggest", "err"); }
+
+  if ($("skipmull").checked) { note("r-mulligan", "Skipped (More settings)."); tabState("mulligan", "done"); }
+  else {
+    say("Trying mulligan rules…"); tabState("mulligan", "run");
+    const mg = Math.max(400, +$("ogames").value || 800);
+    const mu = await parallelSim("mulligan", sa, mg, seed);
+    if (mu) { drawMull(mu); tabState("mulligan", "done"); } else { note("r-mulligan", lastErr()); tabState("mulligan", "err"); }
+  }
+
+  if ($("skipopt").checked) { note("r-optimize", "Skipped (More settings)."); tabState("optimize", "done"); }
+  else {
+    tabState("optimize", "run");
+    say("Optimize: preparing…");
+    const extra = sg ? [...sg.adds, ...sg.fill].map((s) => s.name) : [];
+    const limit = Math.max(1, +$("ncand").value || 20);
+    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, limit }) }).then(parseOut)));
+    const meta = metas[0];
+    if (!meta) { note("r-optimize", lastErr()); tabState("optimize", "err"); }
+    else {
+      const used = meta.cards.filter((c) => c.used).map((c) => c.name);
+      say(`Optimize: testing ${used.length} cards in your deck and ${meta.candidates.length} possible adds…`);
+      const og = Math.max(200, +$("ogames").value || 800), T = meta.turn;
+      const jobs = [];
+      // cards in the deck: a quick pass on all of them, then a full test of the ones that might be cut
+      const quick = Math.max(200, Math.round(og / 3));
+      chunks(used, n).forEach((names, i) => names.length && jobs.push(call(i, { req: analysisReq("values", { names, games: quick }) }).then(parseOut)));
+      if (meta.filler) chunks(meta.candidates, n).forEach((names, i) => names.length && jobs.push(call(i, { req: analysisReq("adds", { names, replace: meta.filler }) }).then(parseOut)));
+      const res = (await Promise.all(jobs)).filter(Boolean);
+      const adds = res.flatMap((r) => r.adds || []);
+      let values = res.flatMap((r) => r.values || []);
+      const low = values.slice().sort((x, y) => (-x.delta[T - 1]) - (-y.delta[T - 1])).slice(0, Math.max(12, 2 * (+$("maxswaps").value || 8))).map((v) => v.card);
+      if (quick < og && low.length) {
+        say(`Optimize: re-testing the ${low.length} least important cards…`);
+        const again = (await Promise.all(chunks(low, n).map((names, i) => names.length ? call(i, { req: analysisReq("values", { names }) }).then(parseOut) : null))).filter(Boolean);
+        const better = new Map(again.flatMap((r) => r.values).map((v) => [v.card, v]));
+        values = values.map((v) => better.get(v.card) || v);
+      }
+      const mi = $("mininter").value === "" ? null : +$("mininter").value;
+      const plan = parseOut(await call(0, { req: analysisReq("plan", { meta, values, adds, min_interaction: mi, max_swaps: +$("maxswaps").value || 0, keep: lines("keep") }) }));
+      if (!plan) { note("r-optimize", lastErr()); tabState("optimize", "err"); }
+      else {
+        let cmp = null;
+        if (plan.swaps.length) {
+          say("Optimize: checking the new list against the old one…");
+          const a = sa + " " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");
+          cmp = await parallelSim("compare", a, games, seed);
+        }
+        drawOptimize({ meta, plan, cmp, values }); tabState("optimize", "done");
+      }
+    }
+  }
+  say("Done");
+}
+
+// ---------- compare and limited (separate runs) ----------
+async function runCompare() {
+  const a = simArgs().join(" ") + " " + [...lines("adds").map((x) => "--add " + q(x)), ...lines("cuts").map((x) => "--cut " + q(x))].join(" ");
+  const games = Math.max(100, +$("games").value || 4000), seed = +$("seed").value || 1;
+  $("status").textContent = "Comparing…";
+  const d = await parallelSim("compare", a, games, seed);
+  if (!d) { $("single").innerHTML = `<p class="hint">${esc(lastErr())}</p>`; return; }
+  const A = d.a.by_turn, B = d.b.by_turn, T = d.a.max_turn;
+  $("single").innerHTML = `<div class="big">${pts(B[T - 1] - A[T - 1])} <small>points by turn ${T} (${pct(A[T - 1])} → ${pct(B[T - 1])}, ${d.a.games.toLocaleString()} paired games)</small></div>`
+    + barChart([A, B], ["current", "with " + d.label], ["var(--muted)", "var(--accent)"])
+    + `<h3>Difference by turn</h3>` + hbars(A.map((v, i) => ({ label: "turn " + (i + 1), value: B[i] - v, text: pts(B[i] - v), cls: B[i] - v < 0 ? "neg" : "" })));
+  CSV.single = [["turn", "current", "with " + d.label, "difference_points"], ...A.map((v, i) => [i + 1, v.toFixed(4), B[i].toFixed(4), (100 * (B[i] - v)).toFixed(2)])];
+}
+async function runLimited() {
+  $("status").textContent = "Building decks from the pool…";
+  const args = ["--options", $("lopts").value || "3", "--clock-games", "600"];
+  if ($("lset").value.trim()) args.push("--set", $("lset").value.trim());
+  if ($("lnosplash").checked) args.push("--no-splash");
+  const d = await one(0, "limited", args.join(" "), { ratings: $("lratings").value });
+  if (!d) { $("single").innerHTML = `<p class="hint">${esc(lastErr())}</p>`; return; }
+  let h = `<p class="hint">Card ratings: ${esc(d.ratings)}</p>`;
+  d.builds.forEach((b, i) => {
+    const cum = b.clock && b.clock.by_turn;
+    h += `<div class="combo"><h3>Option ${i + 1}: ${esc(b.label)} <span class="hint">· score ${b.score.toFixed(2)}</span></h3>`;
+    h += tiles([[b.creatures, "creatures"], [b.removal, "removal"], [Object.values(b.lands).reduce((x, y) => x + y, 0), "lands"], [cum ? pct(cum[6], 0) : "–", "kill by turn 7"]]);
+    const curve = [0, 1, 2, 3, 4, 5, 6].map((k) => b.spells.filter((c) => Math.min(6, Math.floor(c.mv)) === k).length);
+    h += hbars(curve.map((v, k) => ({ label: k === 6 ? "MV 6+" : "MV " + k, value: v, text: String(v), cls: "soft" })).filter((r, k) => r.value || (k > 0 && k < 6)));
+    h += `<div class="chips">${[...new Set(b.spells.map((c) => c.name))].map((n) => chip(n)).join("")}</div>`;
+    h += `<p class="hint">Lands: ${Object.entries(b.lands).map(([n, q]) => q + " " + esc(n)).join(", ")}${b.notes.length ? " · " + esc(b.notes.join("; ")) : ""}</p>`;
+    h += `<button class="ghost copydeck" data-i="${i}">Copy deck ${i + 1}</button></div>`;
+  });
+  $("single").innerHTML = h;
+  $("single").querySelectorAll(".copydeck").forEach((btn) => btn.onclick = async () => {
     try { await navigator.clipboard.writeText(d.builds[+btn.dataset.i].text); $("status").textContent = "Deck copied (paste into Arena or any deck site)."; }
     catch { $("status").textContent = "Couldn't copy."; }
   });
-  last = csv.length ? { kind: d.kind, csv } : null;
-  $("copycsv").style.display = $("dlcsv").style.display = last ? "" : "none";
-  $("actions").style.display = "flex";
 }
+
 const toCSV = (rows) => rows.map((r) => r.map((c) => { const s = String(c); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\n") + "\n";
-$("copycsv").onclick = async () => { try { await navigator.clipboard.writeText(toCSV(last.csv)); $("status").textContent = "CSV copied."; } catch { $("status").textContent = "Couldn't copy: use Download CSV."; } };
 $("dlcsv").onclick = () => {
+  const key = mode === "analyze" ? rtab : "single", rows = CSV[key]; if (!rows) return;
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([toCSV(last.csv)], { type: "text/csv" }));
-  a.download = `goldfish-${last.kind}.csv`; a.click();
+  a.href = URL.createObjectURL(new Blob([toCSV(rows)], { type: "text/csv" }));
+  a.download = `draw-seven-${mode === "analyze" ? rtab : mode}.csv`; a.click();
 };
 
 // ---------- share links: settings + deck compressed into the URL hash ----------
@@ -568,7 +749,7 @@ async function unpack(str) {
   return JSON.parse(await new Response(ds).text());
 }
 $("share").onclick = async () => {
-  const st = { v: 1, pane, sel: $("profileSel").value, f: {}, c: {} };
+  const st = { v: 2, mode, sel: $("profileSel").value, f: {}, c: {} };
   for (const id of FIELDS) st.f[id] = $(id).value;
   for (const id of CHECKS) st.c[id] = $(id).checked;
   if ($("profile").value !== profileLoaded) st.profile = $("profile").value;
@@ -586,7 +767,7 @@ async function initFromHash() {
     $("profileSel").value = st.sel ?? "profiles/uugguu.toml";
     await loadProfile();
     if (st.profile !== undefined) $("profile").value = st.profile;
-    setPane(st.pane || "sim");
+    setMode(["analyze", "compare", "limited"].includes(st.mode) ? st.mode : "analyze");
     $("status").textContent = "Loaded a shared deck and settings. Press Run.";
     return true;
   } catch (e) { $("status").textContent = "Couldn't read that share link."; return false; }
@@ -595,50 +776,25 @@ async function initFromHash() {
 // ---------- run ----------
 $("run").onclick = async () => {
   if (!$("deck").value.trim()) { $("status").textContent = "Paste a decklist first."; return; }
-  const kind = pane, args = buildArgs(kind);
-  busy = true; $("run").disabled = true; $("run").textContent = "Running…"; $("summary").innerHTML = ""; $("out").textContent = "";
-  $("actions").style.display = "none"; $("sharebox").style.display = "none";
+  busy = true; $("run").disabled = true; $("run").textContent = "Running…"; LOG = [];
+  $("sharebox").style.display = "none"; $("out").textContent = "";
   const t0 = performance.now();
-  const req = { command: kind, deck: $("deck").value, profile: $("profile").value };
-  let logs = "";
   try {
-    if (SIMKINDS.has(kind)) {
-      const games = Math.max(100, +$("games").value || 4000), seed = +$("seed").value || 1;
-      const n = Math.max(1, readyCount), per = Math.ceil(games / n);
-      $("status").textContent = `Simulating ${games.toLocaleString()} games on ${n} worker${n > 1 ? "s" : ""}…`;
-      const parts = await Promise.all(Array.from({ length: n }, (_, i) =>
-        call(i, { req: { ...req, json: true, args: `${args} --games ${per} --seed ${seed * 1000 + i}` } })));
-      const outs = [];
-      for (const p of parts) {
-        logs += p.res.log || "";
-        const line = (p.res.out || "").trim().split("\n").pop();
-        try { outs.push(JSON.parse(line)); } catch { /* error text is in logs */ }
-      }
-      if (outs.length) render(merge(kind, outs));
-      $("out").textContent = [...new Set(logs.split("\n"))].join("\n").trim();
-      $("textwrap").open = !outs.length;
-    } else if (kind === "limited") {
-      $("status").textContent = "Building decks from the pool…";
-      const p = await call(0, { req: { ...req, json: true, args, ratings: $("lratings").value } });
-      logs = p.res.log || "";
-      const line = (p.res.out || "").trim().split("\n").pop();
-      let d = null; try { d = JSON.parse(line); } catch {}
-      if (d) render(d);
-      $("out").textContent = logs.trim();
-      $("textwrap").open = !d;
-    } else {
-      $("status").textContent = kind === "suggest" || kind === "wincons" ? "Fetching EDHREC and Scryfall data…" : "Working…";
-      const p = await call(0, { req: { ...req, args } });
-      $("out").textContent = ((p.res.out || "") + (p.res.log ? "\n" + p.res.log : "")).trim() || "(no output)";
-      $("textwrap").open = true;
-      $("actions").style.display = "flex"; $("copycsv").style.display = $("dlcsv").style.display = "none";
-    }
-    $("status").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+    if (mode === "analyze") { $("single").innerHTML = ""; await analyze(); }
+    else { $("single").innerHTML = ""; delete CSV.single; await (mode === "compare" ? runCompare() : runLimited()); }
+    if (mode !== "analyze") $("status").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+  } catch (e) {
+    $("status").textContent = "Something went wrong: " + e;
   } finally {
     busy = false; $("run").disabled = false; $("run").textContent = "Run";
+    $("out").textContent = [...new Set(LOG.join("\n").split("\n"))].filter((l) => l.trim() && !l.startsWith("\r")).join("\n");
+    $("logwrap").hidden = !$("out").textContent;
+    $("actions").style.display = "flex";
+    $("dlcsv").style.display = CSV[mode === "analyze" ? rtab : "single"] ? "" : "none";
   }
 };
-setPane("sim");
+setMode("analyze");
+$("logwrap").hidden = true;
 }
 </script>
 </body>

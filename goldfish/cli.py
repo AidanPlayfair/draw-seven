@@ -448,6 +448,9 @@ def cmd_wincons(args):
     deck = _load(args)
     db = _db(args)
     prof = _profile(args, deck) if args.profile else None
+    if getattr(args, "json", False):
+        print(json.dumps(wincons.report_data(deck, db, limit=args.count)))
+        return
     try:
         print(wincons.format_report(deck, db, prof.known_cards() if prof else None, limit=args.count))
         if args.write_kits:
@@ -529,11 +532,20 @@ def cmd_suggest(args):
                     filters=_filters(args))
     except (FetchError, ValueError) as e:
         sys.exit(str(e))
+    if getattr(args, "json", False):
+        from .suggest import report_json
+        print(json.dumps(report_json(r)))
+        return
     print(format_report(r))
 
 
 
 def main(argv=None):
+    args = build_parser().parse_args(argv)
+    args.fn(args)
+
+
+def build_parser():
     ap = argparse.ArgumentParser(prog="goldfish", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -626,6 +638,7 @@ def main(argv=None):
     common(p, sim=False)
     p.add_argument("--count", type=int, default=15)
     p.add_argument("--write-kits", metavar="FILE.toml", help="save the found combos as profile kits")
+    p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_wincons)
 
     p = sub.add_parser("suggest", help="types/mana values to add or cut, with card suggestions")
@@ -638,10 +651,9 @@ def main(argv=None):
                    help="which EDHREC decks to compare with (auto guesses from Game Changers and land count)")
     _add_filter_args(p)
     p.add_argument("--no-scryfall", action="store_true", help="skip the Scryfall gap-filling search")
+    p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_suggest)
-
-    args = ap.parse_args(argv)
-    args.fn(args)
+    return ap
 
 
 if __name__ == "__main__":

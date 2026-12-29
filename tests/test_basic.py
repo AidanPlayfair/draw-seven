@@ -303,3 +303,23 @@ class TestSpellbookLocal(unittest.TestCase):
         res = wincons._local_find(deck, data)
         self.assertEqual([v["id"] for v in res["included"]], ["1"])
         self.assertEqual(sorted(v["id"] for v in res["almostIncluded"]), ["2", "3"])   # 4 is off-colour
+
+
+class TestPlan(unittest.TestCase):
+    def test_keeps_minimum_interaction(self):
+        from goldfish.analysis import plan
+        cards = [{"name": n, "count": 1, "mv": 2, "type": "Instant", "land": False, "interaction": i, "used": u, "roles": []}
+                 for n, i, u in [("Bolt", True, False), ("Counter", True, False), ("Filler", False, False),
+                                 ("Engine", False, True), ("Forest", False, False)]]
+        cards[-1]["land"] = True
+        meta = {"turn": 2, "cards": cards, "interaction": 2}
+        values = [{"card": "Engine", "delta": [0, -0.10]}]
+        adds = [{"card": "A", "delta": [0, 0.05]}, {"card": "B", "delta": [0, 0.04]}, {"card": "C", "delta": [0, 0.03]}]
+        p = plan(meta, values, adds, min_interaction=1, max_swaps=8)
+        cuts = [s["cut"] for s in p["swaps"]]
+        self.assertEqual(len(cuts), 2)                 # Filler and one interaction piece; never Engine or a land
+        self.assertIn("Filler", cuts)
+        self.assertNotIn("Engine", cuts)
+        self.assertEqual(p["interaction_after"], 1)
+        p = plan(meta, values, adds, min_interaction=None, max_swaps=8)   # blank: keep what you have
+        self.assertEqual([s["cut"] for s in p["swaps"]], ["Filler"])

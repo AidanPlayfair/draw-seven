@@ -302,6 +302,26 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
     }
 
 
+def report_json(r: dict) -> dict:
+    """The suggest report as data, for the web page."""
+    sh: Shape = r["shape"]
+
+    def sug(x: Suggestion):
+        c = x.card
+        return {"name": x.name, "why": x.why, "mv": c.mv if c else None, "type": c.main_type if c else "",
+                "price": c.price if c else None, "game_changer": bool(c and c.game_changer),
+                "roles": sorted(role_tags(c)) if c else []}
+    f = r.get("filters")
+    return {"kind": "suggest", "commander": r["commander"], "identity": r["identity"], "bracket": r["bracket"],
+            "deck_size": r["deck_size"], "lands": sh.lands, "nonland": sh.nonland,
+            "types": {k: [sh.types.get(k, 0), round(r["target_types"].get(k, 0), 1)] for k in TYPES if k in r["type_delta"]},
+            "curve": {k: [sh.curve.get(k, 0), round(r["target_curve"].get(k, 0), 1)] for k in MV_BUCKETS},
+            "roles": dict(sh.roles), "game_changers": sorted(sh.game_changers), "gc_room": r.get("gc_room"),
+            "max_price": f.max_price if f else None,
+            "adds": [sug(x) for x in r["adds"]], "fill": [sug(x) for x in r["fill"]], "cuts": [sug(x) for x in r["cuts"]],
+            "themes": [{"name": v, "slug": slug, "decks": n} for v, slug, n in r["themes"][:12]]}
+
+
 def format_report(r: dict) -> str:
     sh: Shape = r["shape"]
     L = []
