@@ -178,3 +178,33 @@ class TestWebPage(unittest.TestCase):
         for f in os.listdir(os.path.join(here, "goldfish")):
             if f.endswith(".py") and f != "__main__.py":
                 self.assertIn(f"goldfish/{f}", html, f"web/index.html doesn't load goldfish/{f}")
+
+
+class TestDig(unittest.TestCase):
+    def _deck(self, db, pieces, n_filler):
+        return ["Forest"] * 12 + ["Island"] * 12 + ["Swamp"] * 12 + pieces + ["Filler"] * n_filler
+
+    def test_finite_dig_returns_pieces(self):
+        from goldfish.profile import DigEngine
+        db = _db()
+        cards = self._deck(db, ["Combo A", "Combo B"], 61)
+        kit = Kit("A+B", [{"Combo A": 2}, {"Combo B": 2}], commander=False, setup={"Combo A", "Combo B"})
+        no_dig = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, Profile(kits=[kit]))
+        dig = Simulator(cards, db.get("Uugguu, the Omniplasm"), db,
+                        Profile(kits=[kit], digs=[DigEngine("Mill", card="", commander=True, cost=1, mill=6,
+                                                            returns="permanent mv<=3", per_turn=4)]))
+        dig.check_colors = no_dig.check_colors = False
+        a, b = run_parallel(no_dig, 300, seed=4, workers=1)[0], run_parallel(dig, 300, seed=4, workers=1)[0]
+        self.assertGreater(b.cumulative()[-1], a.cumulative()[-1])
+        self.assertTrue(any("dug" in k for k in b.by_kit))
+
+    def test_graveyard_slot_and_infinite_dig(self):
+        db = _db()
+        cards = self._deck(db, ["Combo A", "Combo B"], 61)
+        engine = Kit("Engine", [{"Combo A": 2}], commander=False, engine=True, produces={"dig"},
+                     setup={"Combo A"})
+        payoff = Kit("Reanimate B", [{"Combo B@gy": 0}], commander=False)
+        sim = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, Profile(kits=[engine, payoff]))
+        sim.check_colors = False
+        res, _ = run_parallel(sim, 300, seed=6, workers=1)
+        self.assertTrue(res.by_kit and all("milled the library" in k for k in res.by_kit))

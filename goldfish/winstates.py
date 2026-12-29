@@ -17,6 +17,7 @@ FEATURE_TAGS = [
     (r"infinite artifact", "artifacts"),
     (r"infinite storm", "storm"),
     (r"infinite (creature )?etb", "etb"),
+    (r"infinite self-mill|mill your (entire )?library", "dig"),
 ]
 
 

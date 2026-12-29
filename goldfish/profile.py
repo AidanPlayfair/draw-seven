@@ -35,6 +35,25 @@ class Kit:
     produces: set[str] = field(default_factory=set)  # infinite resources it makes: mana, creatures, life, ...
     engine: bool = False                 # makes something infinite but doesn't win by itself
     payoff_slot: int | None = None       # index of the slot that's only there to turn the engine into a win
+    earlier: set[str] = field(default_factory=set)  # must be cast on an EARLIER turn (e.g. needs to tap)
+
+
+@dataclass
+class DigEngine:
+    """A self-mill engine (Tayam, Hermit Druid, ...): pay `cost` to mill `mill` cards (or until a basic
+    land), optionally returning one permanent matching `returns` to the battlefield per activation."""
+    name: str
+    card: str = ""
+    commander: bool = False
+    cost: int = 3
+    mill: int = 3
+    returns: str = ""                  # tutor-style filter, e.g. "permanent mv<=3"; blank = none
+    counters: int = 0                  # counters removed per activation (Tayam: 3)
+    counter_per_creature: int = 0      # counters each creature brings when it enters (Tayam: 1)
+    start_counters: int = 0
+    per_turn: int = 0                  # max activations per turn (0 = as mana allows, up to 20)
+    until_basic: bool = False          # Hermit Druid: mill until a basic land
+    taps: bool = False                 # the ability uses {T}: the engine must have been out since last turn
 
 
 @dataclass
@@ -79,6 +98,7 @@ class Profile:
     thresholds: list[Threshold] = field(default_factory=list)
     altwins: list[AltWin] = field(default_factory=list)
     damage_cards: dict[str, int] = field(default_factory=dict)   # card -> damage/drain to EACH opponent when cast
+    digs: list[DigEngine] = field(default_factory=list)
 
     def known_cards(self) -> set[str]:
         s = set(self.rocks) | set(self.oneshot) | set(self.commander_mox) | set(self.land_mox)
@@ -90,13 +110,14 @@ class Profile:
             for e in w.get("cards", []):
                 s |= {a.strip() for a in e.split("|")}
         s |= {a.card for a in self.altwins} | set(self.damage_cards)
-        return s
+        s |= {d.card for d in self.digs if d.card}
+        return {x[:-3] if x.endswith("@gy") else x for x in s}
 
     def combo_pieces(self) -> set[str]:
         s = set()
         for k in self.kits:
             for slot in k.slots:
-                s |= set(slot)
+                s |= {x[:-3] if x.endswith("@gy") else x for x in slot}
         return s
 
 
@@ -140,6 +161,7 @@ def load_profile(path: str) -> Profile:
     p.thresholds = [Threshold(**t) for t in raw.get("threshold", [])]
     p.altwins = [AltWin(**a) for a in raw.get("altwin", [])]
     p.damage_cards = {k: int(v) for k, v in raw.get("damage_cards", {}).items()}
+    p.digs = [DigEngine(**d) for d in raw.get("dig", [])]
     for k in raw.get("kit", []):
         p.kits.append(Kit(
             name=k["name"],
@@ -151,6 +173,7 @@ def load_profile(path: str) -> Profile:
             produces=set(k.get("produces", [])),
             engine=bool(k.get("engine", False)),
             payoff_slot=k.get("payoff_slot"),
+            earlier=set(k.get("earlier", [])),
         ))
     return p
 
@@ -176,6 +199,8 @@ def _term(t: str, c: Card) -> bool:
         return True
     if t == "nonland":
         return not c.is_land
+    if t == "permanent":
+        return not (c.is_type("instant") or c.is_type("sorcery"))
     if t == "multicolored":
         return len(c.colors) >= 2
     if t == "legendary":

@@ -1,0 +1,124 @@
+# Profile for Tayam, Luminous Enigma (Abzan). Worked example of a self-mill ("dig") commander.
+#
+# Tayam: {3}, remove three counters from among creatures you control: mill three, then return a
+# permanent card with mana value 3 or less from your graveyard to the battlefield. Each other
+# creature enters with a vigilance counter, which pays for those activations.
+#
+# The simulator digs in two ways:
+#  * a few Tayam activations with the mana and counters you have, looking for the pieces of a line
+#    in the milled cards (any permanent with mana value 3 or less can be returned straight to play);
+#  * once Tayam + Devoted Druid is assembled, activations are unlimited, so the whole library is
+#    milled and every line made of small permanents can be returned.
+
+name = "Tayam, Luminous Enigma"
+commander = "Tayam, Luminous Enigma"
+max_turn = 5
+
+[mulligan]
+keep_if_any = ["Devoted Druid", "Demonic Tutor", "Vampiric Tutor", "Worldly Tutor", "Enlightened Tutor",
+               "Green Sun's Zenith", "Chord of Calling", "Survival of the Fittest", "Recruiter of the Guard",
+               "Formidable Speaker"]
+min_lands = 2
+max_lands = 4
+
+[mana.rocks]
+"Sol Ring"      = { cost = 1, gain = 2, colors = "C" }
+"Arcane Signet" = { cost = 2, gain = 1, colors = "*" }
+"Chrome Mox"    = { cost = 0, gain = 1, colors = "*" }
+
+[mana.oneshot]
+"Lion's Eye Diamond" = { gain = 3, colors = "*", empties_hand = true }
+
+# Mana creatures (Llanowar Elves, Birds, Bloom Tender...) are picked up automatically.
+
+[[tutor]]
+name = "Demonic Tutor"
+cost = 2
+finds = "any"
+
+[[tutor]]
+name = "Vampiric Tutor"
+cost = 1
+finds = "any"
+timing = "instant_top"
+
+[[tutor]]
+name = "Worldly Tutor"
+cost = 1
+finds = "creature"
+timing = "instant_top"
+
+[[tutor]]
+name = "Enlightened Tutor"
+cost = 1
+finds = "artifact | enchantment"
+timing = "instant_top"
+
+[[tutor]]
+name = "Green Sun's Zenith"
+cost = 3
+finds = "green creature mv<=2"
+
+[[tutor]]
+name = "Chord of Calling"
+cost = 3
+finds = "creature mv<=3"
+
+[[tutor]]
+name = "Nature's Rhythm"
+cost = 3
+finds = "creature mv<=2"
+
+[[tutor]]
+name = "Survival of the Fittest"
+cost = 2
+finds = "creature"
+
+[[tutor]]
+name = "Recruiter of the Guard"
+cost = 3
+finds = "creature mv<=3"
+
+[[tutor]]
+name = "Ranger-Captain of Eos"
+cost = 3
+finds = "creature mv<=1"
+
+[[tutor]]
+name = "Formidable Speaker"
+cost = 3
+finds = "creature"
+
+# --- the dig engine ---------------------------------------------------------------------------
+[[dig]]
+name = "Tayam"
+commander = true
+cost = 3
+mill = 3
+returns = "permanent mv<=3"
+counters = 3
+counter_per_creature = 1
+
+# --- lines --------------------------------------------------------------------------------------
+# Infinite dig: Devoted Druid's -1/-1 counters pay for Tayam, and Druid taps for the mana.
+[[kit]]
+name = "Tayam + Devoted Druid"
+engine = true
+produces = ["dig"]
+slots = [{ "Devoted Druid" = 2 }]
+earlier = ["Devoted Druid"]   # has to tap for mana, so it can't be summoning sick
+
+# A finisher made of small permanents: Tayam can return every piece from the graveyard.
+[[kit]]
+name = "Wall of Roots + Cauldron + Bowmasters + Ashnod's Altar"
+slots = [{ "Wall of Roots" = 2 }, { "Agatha's Soul Cauldron" = 2 }, { "Orcish Bowmasters" = 2 }, { "Ashnod's Altar" = 3 }]
+setup = ["Wall of Roots", "Agatha's Soul Cauldron", "Orcish Bowmasters", "Ashnod's Altar"]
+produces = ["etb", "death"]
+
+# Infinite mana and death triggers; needs a payoff (add one, or an alt-win card / --win).
+[[kit]]
+name = "Ashnod's Altar + Strangleroot Geist + Young Wolf"
+engine = true
+produces = ["mana", "death", "etb"]
+slots = [{ "Ashnod's Altar" = 3 }, { "Strangleroot Geist" = 2 }, { "Young Wolf" = 1 }]
+setup = ["Ashnod's Altar", "Strangleroot Geist", "Young Wolf"]

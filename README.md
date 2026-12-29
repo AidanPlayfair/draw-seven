@@ -174,6 +174,43 @@ goldfish sim mydeck.txt --profile uugguu --turns 8 --damage --commander-damage
 
 The web page has the same settings under "Other ways to win".
 
+## Self-mill commanders and dig engines (Tayam, Hermit Druid, …)
+
+Profiles can describe engines that mill cards and play from the graveyard:
+
+```toml
+[[dig]]
+name = "Tayam"
+commander = true          # the engine is the commander (or: card = "Hermit Druid")
+cost = 3                  # mana per activation
+mill = 3                  # cards per activation (or until_basic = true for Hermit Druid)
+returns = "permanent mv<=3"   # one card matching this goes from the graveyard to the battlefield per activation
+counters = 3              # counters removed per activation...
+counter_per_creature = 1  # ...and how many each creature brings (Tayam's vigilance counters)
+taps = false              # true if the ability has {T} (engine must have been out a turn)
+```
+
+On each turn the simulator tries:
+
+* **No digging.**
+* **1, 2, 3… activations**, as far as mana and counters allow. Milled cards that match `returns` can fill
+  a line's slots for free. Slots written as `"Card@gy"` are filled by that card being in the graveyard
+  (reanimation targets, flashback, Gravecrawler-style cards).
+* **A full mill of the library**, once a line tagged `produces = ["dig"]` is assembled (e.g. Tayam +
+  Devoted Druid). Then every line made of returnable permanents can be completed from the graveyard.
+  Commander Spellbook's "infinite self-mill" combos are tagged automatically.
+
+Wins found by digging are labelled, e.g. "… (dug 2x with Tayam)" or "… (milled the library with Tayam +
+Devoted Druid)". A line's `earlier = [...]` marks pieces that must already be in play because they
+tap: Devoted Druid has to tap for mana, so it can't be summoning sick.
+
+`profiles/tayam.toml` and `examples/tayam.txt` (the EDHREC cEDH average list) are a worked example:
+
+```bash
+goldfish sim examples/tayam.txt --profile tayam
+goldfish compare examples/tayam.txt --profile tayam --cut "Devoted Druid" --add "Plains"
+```
+
 ## Win-condition finder
 
 `goldfish wincons DECK` asks Commander Spellbook which combos are complete in your list and which are

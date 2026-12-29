@@ -80,6 +80,7 @@
     <label for="profileSel">Profile <span class="hint">— the win lines, tutors and mana the simulator knows about</span></label>
     <select id="profileSel">
       <option value="profiles/uugguu.toml">Uugguu, the Omniplasm</option>
+      <option value="profiles/tayam.toml">Tayam, Luminous Enigma (self-mill example)</option>
       <option value="profiles/template.toml">Template (start your own)</option>
       <option value="">None (board states / Spellbook only)</option>
     </select>
@@ -203,7 +204,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/template.toml", "examples/uugguu.txt",
+  "goldfish/cli.py", "goldfish/web.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "examples/uugguu.txt", "examples/tayam.txt",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -276,7 +277,10 @@ async function loadProfile() {
   $("profile").value = d.text; profileLoaded = d.text;
 }
 $("profileSel").onchange = loadProfile;
-$("example").onclick = async () => { $("deck").value = (await call(0, { file: "examples/uugguu.txt" })).text; store("deck", $("deck").value); };
+$("example").onclick = async () => {
+  const f = $("profileSel").value.includes("tayam") ? "examples/tayam.txt" : "examples/uugguu.txt";
+  $("deck").value = (await call(0, { file: f })).text; store("deck", $("deck").value);
+};
 
 function setPane(p) {
   pane = p;

@@ -122,6 +122,9 @@ class Simulator:
         self.check_colors = True
         self._supply = None
         self._led = {n for n, o in self.p.oneshot.items() if o.get("empties_hand")}
+        self._rlimit = 0
+        self._ret_cache: dict = {}
+        self._dig_kits = [k for k in self.p.kits if "dig" in k.produces]
         from .suggest import role_tags
         pieces = self.p.known_cards()
         self.roles: dict[str, set] = {}
@@ -337,19 +340,101 @@ class Simulator:
     def check(self, order: list[str], hsz: int, T: int, spent: list[int] | None = None) -> str | None:
         hand = order[: hsz + T]
         hs = set(hand)
-        opening = set(order[:hsz])
         pools = self.mana_by_turn(hand, T)
         if spent:
             pools = [max(0, a - b) for a, b in zip(pools, spent + [0] * len(pools))]
         early, combo = pools[:-1], pools[-1]
         cmd_free, cmd_any = self.commander_turns(order, hsz, T)
-        memo: dict = {}
         oneshot_total = sum(int(o.get("gain", 1)) for n, o in self.p.oneshot.items() if n in hs)
         mox_total = sum(int(g) for n, g in self.p.commander_mox.items() if n in hs)
         upper = combo + oneshot_total + mox_total + sum(early)
+        ctx = dict(order=order, hsz=hsz, T=T, hand=hand, hs=hs, opening=set(order[:hsz]), early=early,
+                   combo=combo, cmd_free=cmd_free, cmd_any=cmd_any, upper=upper, memo={})
+        if not self.p.digs and not self._dig_kits:
+            return self._check_kits(ctx, None)
+        for state in self._dig_states(ctx):
+            k = self._check_kits(ctx, state)
+            if k:
+                return k + state["label"] if state else k
+        return None
 
-        for kit in self.p.kits:
-            if kit.engine:
+    # ------------------------------------------------------------- self-mill / dig
+    def _dig_states(self, ctx):
+        """Ways the graveyard can look on the combo turn: no digging, k activations of each dig engine
+        (cheapest first), then a full mill of the library if an infinite dig line is assembled."""
+        yield None
+        order, hsz, T, hs = ctx["order"], ctx["hsz"], ctx["T"], ctx["hs"]
+        library = order[hsz + T:]
+        for d in self.p.digs:
+            if d.commander:
+                if ctx["cmd_any"] is None or (d.taps and ctx["cmd_any"] >= T):
+                    continue
+                engine_setup = []
+            elif d.card in hs:
+                c = self.card.get(d.card)
+                mv = int(c.mv) if c else 3
+                engine_setup = [-mv if d.taps else mv]      # negative: must be cast on an earlier turn
+            else:
+                continue
+            # counters available (e.g. Tayam's vigilance counters from creatures that entered earlier)
+            creatures_before = sum(1 for n in order[: hsz + T - 1] if self.card.get(n) and self.card[n].is_type("creature"))
+            counters = d.start_counters + d.counter_per_creature * min(creatures_before, max(0, T - 1))
+            kmax = d.per_turn or 20
+            milled, pos = [], 0
+            for k in range(1, kmax + 1):
+                if k * d.cost > ctx["upper"]:
+                    break
+                if d.until_basic:
+                    while pos < len(library):
+                        n = library[pos]
+                        pos += 1
+                        c = self.card.get(n)
+                        if c and c.is_land and "basic" in c.type_line.lower():
+                            break
+                        milled.append(n)
+                else:
+                    milled = library[: d.mill * k]
+                    pos = len(milled)
+                gy = set(milled)
+                ret = {n for n in gy if d.returns and self._returnable(d, n)}
+                returned_creatures = sum(1 for n in ret if self.card[n].is_type("creature"))
+                if d.counters and k * d.counters > counters + d.counter_per_creature * min(k - 1, returned_creatures):
+                    break
+                yield {"label": f" (dug {k}x with {d.name})", "gy": gy, "ret": ret, "rlimit": k if d.returns else 0,
+                       "cc": k * d.cost, "setup": engine_setup}
+                if pos >= len(library):
+                    break
+        # infinite dig: a dig line is assembled -> whole library milled, unlimited returns
+        for dk in self._dig_kits:
+            if self._check_kits(ctx, None, only=[dk]):
+                d = self._dig_engine_for(dk)
+                gy = set(library)
+                ret = {n for n in gy if d is None or self._returnable(d, n)} if (d is None or d.returns) else set()
+                yield {"label": f" (milled the library with {dk.name})", "gy": gy, "ret": ret,
+                       "rlimit": 10 ** 6, "cc": 0, "setup": []}
+                break
+
+    def _returnable(self, d, name: str) -> bool:
+        key = (d.name, name)
+        if key not in self._ret_cache:
+            from .profile import finds_match
+            self._ret_cache[key] = finds_match(d.returns, self.card.get(name) or self.db.get(name))
+        return self._ret_cache[key]
+
+    def _dig_engine_for(self, kit):
+        return self.p.digs[0] if self.p.digs else None
+
+    def _check_kits(self, ctx, state, only=None) -> str | None:
+        hs, T, hand = ctx["hs"], ctx["T"], ctx["hand"]
+        early, combo, upper = ctx["early"], ctx["combo"], ctx["upper"]
+        cmd_free, cmd_any, memo = ctx["cmd_free"], ctx["cmd_any"], ctx["memo"]
+        gy = state["gy"] if state else ()
+        ret = state["ret"] if state else ()
+        rlimit = state["rlimit"] if state else 0
+        extra_cc = state["cc"] if state else 0
+        extra_setup = list(state["setup"]) if state else []
+        for kit in (only or self.p.kits):
+            if kit.engine and not only:
                 continue
             if kit.commander and cmd_any is None:
                 continue
@@ -359,22 +444,32 @@ class Simulator:
             for slot in kit.slots:
                 opts = {}
                 for card, cost in slot.items():
+                    if card.endswith("@gy"):                  # needs to be in the graveyard
+                        real = card[:-3]
+                        if real in gy:
+                            opts[((real + "@gy",), 0, (), "", 0)] = True
+                        continue
                     for used, sc in self._sources(card, hs, T, 2, memo):
-                        if card in kit.setup and cost > 0:
-                            o = (used, 0, tuple(sorted(sc + (cost,))), "")
+                        if card in kit.earlier and cost > 0:
+                            # negative = must be paid on an earlier turn (summoning sickness)
+                            o = (used, 0, tuple(sorted(sc + (-cost,))), "", 0)
+                        elif card in kit.setup and cost > 0:
+                            o = (used, 0, tuple(sorted(sc + (cost,))), "", 0)
                         else:
-                            o = (used, cost, tuple(sorted(sc)), self.card_pips(card) if cost > 0 else "")
+                            o = (used, cost, tuple(sorted(sc)), self.card_pips(card) if cost > 0 else "", 0)
                         opts[o] = True
+                    if card in ret:                          # milled, then returned to the battlefield
+                        opts[((card,), 0, (), "", 1)] = True
                 if not opts:
                     ok = False
                     break
-                lst = sorted(opts, key=lambda o: (o[1] + sum(o[2]), len(o[0])))
+                lst = sorted(opts, key=lambda o: (o[1] + sum(abs(x) for x in o[2]), len(o[0])))
                 slot_opts.append(lst[:14])
             if not ok:
                 continue
             enab = [((), ())]
             if kit.enabler:
-                enab = [((), ())] if (opening & self.p.free_enablers) else []
+                enab = [((), ())] if (ctx["opening"] & self.p.free_enablers) else []
                 for e, cost in self.p.enablers.items():
                     for used, sc in self._sources(e, hs, T, 2, memo):
                         enab.append((used, sc + (int(cost),)))
@@ -382,32 +477,33 @@ class Simulator:
                     continue
             slot_opts.sort(key=len)
             # cheapest possible cost of the remaining slots, for pruning
-            mins = [min(c + sum(sc) for _, c, sc, _ in opts) for opts in slot_opts]
+            mins = [min(c + sum(abs(x) for x in sc) for _, c, sc, _, _ in opts) for opts in slot_opts]
             suffix = [0] * (len(mins) + 1)
             for i in range(len(mins) - 1, -1, -1):
                 suffix[i] = suffix[i + 1] + mins[i]
             base = (self.cmd_mv if kit.commander else 0)
-            if kit.extra + pen + base + suffix[0] > upper:
+            if kit.extra + pen + base + extra_cc + suffix[0] > upper:
                 continue
             self._supply = self._combo_supply(hand, T, kit.commander) if self.check_colors else None
+            self._rlimit = rlimit
             for e in enab:
-                if self._dfs(slot_opts, 0, set(e[0]), kit.extra + pen, list(e[1]), "", kit, hs, early, combo,
-                             upper - base, suffix):
+                if self._dfs(slot_opts, 0, set(e[0]), kit.extra + pen + extra_cc, list(e[1]) + extra_setup, "",
+                             kit, hs, early, combo, upper - base, suffix, 0):
                     return kit.name
         return None
 
-    def _dfs(self, slot_opts, i, used, cc, setup, pips, kit, hs, early, combo, upper, suffix):
-        if cc + sum(setup) + suffix[i] > upper:
+    def _dfs(self, slot_opts, i, used, cc, setup, pips, kit, hs, early, combo, upper, suffix, r):
+        if cc + sum(abs(x) for x in setup) + suffix[i] > upper or r > self._rlimit:
             return False
         if i == len(slot_opts):
             if not self._affordable(used, cc, setup, kit, hs, early, combo):
                 return False
             return self._supply is None or self._colors_ok(pips, used)
-        for u, c, sc, pp in slot_opts[i]:
+        for u, c, sc, pp, rt in slot_opts[i]:
             if not used.isdisjoint(u):
                 continue
             if self._dfs(slot_opts, i + 1, used | set(u), cc + c, setup + list(sc), pips + pp, kit, hs, early,
-                         combo, upper, suffix):
+                         combo, upper, suffix, r + rt):
                 return True
         return False
 
@@ -478,6 +574,15 @@ class Simulator:
                     budget += int(g)
             setup = setup + [self.cmd_mv]
         pools = list(early)
+        # pieces that must already be on the battlefield (summoning sickness): earlier turns only
+        for it in sorted((-x for x in setup if x < 0), reverse=True):
+            for j in range(len(pools)):
+                if pools[j] >= it:
+                    pools[j] -= it
+                    break
+            else:
+                return False
+        setup = [x for x in setup if x >= 0]
         spill = 0
         for it in sorted(setup, reverse=True):
             for j in range(len(pools)):

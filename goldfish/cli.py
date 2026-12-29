@@ -77,12 +77,12 @@ def _extra_kits(args, deck, prof, db, adds=()):
     prof.altwins = alts
     if getattr(args, "auto_wincons", False) or (alts and not getattr(args, "no_auto_altwins", False)):
         try:
-            auto = wincons.auto_kits(union, db, engines=bool(alts))
+            auto = wincons.auto_kits(union, db, engines=True)
             if getattr(args, "auto_wincons", False):
                 n = sum(1 for k in auto if not k.engine)
                 print(f"  + {n} winning combos from Commander Spellbook", file=sys.stderr)
             else:
-                # only needed to feed alternate-win cards: don't count them as wins on their own
+                # only needed to feed alternate-win cards / digging: don't count them as wins on their own
                 for k in auto:
                     k.engine = True
             kits += auto
