@@ -39,7 +39,7 @@ jobs:
           mkdir -p _site/data
           python tools/build_spellbook_index.py _site/data/spellbook.json || echo "::warning::Commander Spellbook copy not built"
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
       - id: deployment
