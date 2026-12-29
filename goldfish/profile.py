@@ -93,8 +93,9 @@ class Profile:
     free_enablers: set[str] = field(default_factory=set)
     kits: list[Kit] = field(default_factory=list)
     wins: list[dict] = field(default_factory=list)   # user-defined winning board states
-    life: int = 40
-    opponents: int = 3
+    life: int | None = None              # None = from the format
+    opponents: int | None = None
+    format: str | None = None
     thresholds: list[Threshold] = field(default_factory=list)
     altwins: list[AltWin] = field(default_factory=list)
     damage_cards: dict[str, int] = field(default_factory=dict)   # card -> damage/drain to EACH opponent when cast
@@ -156,8 +157,9 @@ def load_profile(path: str) -> Profile:
     )
     p.wins = list(raw.get("win", []))
     ws = raw.get("win_states", {})
-    p.life = int(ws.get("life", 40))
-    p.opponents = int(ws.get("opponents", 3))
+    p.life = int(ws["life"]) if "life" in ws else None
+    p.opponents = int(ws["opponents"]) if "opponents" in ws else None
+    p.format = raw.get("format")
     p.thresholds = [Threshold(**t) for t in raw.get("threshold", [])]
     p.altwins = [AltWin(**a) for a in raw.get("altwin", [])]
     p.damage_cards = {k: int(v) for k, v in raw.get("damage_cards", {}).items()}

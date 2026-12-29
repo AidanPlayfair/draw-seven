@@ -37,6 +37,7 @@ class Card:
     edhrec_rank: int | None = None
     keywords: list = field(default_factory=list)
     power: float | None = None        # creature power (None for non-creatures, 0 for */*)
+    legalities: dict = field(default_factory=dict)   # Scryfall format -> legal / not_legal / banned / restricted
     price: float | None = None        # cheapest USD price on Scryfall (None = unknown)
     priced: bool = False              # True once Scryfall price data has been read
 
@@ -112,6 +113,7 @@ class Card:
             edhrec_rank=d.get("edhrec_rank"),
             keywords=list(d.get("keywords", [])),
             power=power,
+            legalities=dict(d.get("legalities") or {}),
             price=min(prices) if prices else None,
             priced=True,
         )

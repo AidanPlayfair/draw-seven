@@ -1,0 +1,49 @@
+# 60-card example: Devoted Druid + Vizier of Remedies (infinite green mana), finishing with Walking
+# Ballista or Gavony Township. An illustrative list to show the 60-card features, not a tuned deck.
+
+name = "Druid combo (60-card example)"
+format = "modern"
+max_turn = 5
+
+[mulligan]
+keep_if_any = ["Devoted Druid", "Vizier of Remedies", "Chord of Calling", "Eldritch Evolution", "Collected Company"]
+min_lands = 1          # lots of mana creatures and Utopia Sprawl
+max_lands = 4
+mulligans = 2          # 1v1: London mulligan to 6, then 5 (no free mulligan)
+
+[mana.rocks]
+"Birds of Paradise" = { cost = 1, gain = 1, colors = "*" }
+"Noble Hierarch"    = { cost = 1, gain = 1, colors = "GW" }
+"Utopia Sprawl"     = { cost = 1, gain = 1, colors = "*" }
+
+[[tutor]]
+name = "Chord of Calling"
+cost = 3                # convoke with mana creatures
+finds = "creature mv<=3"
+
+[[tutor]]
+name = "Finale of Devastation"
+cost = 4
+finds = "creature mv<=2"
+
+[[tutor]]
+name = "Eldritch Evolution"
+cost = 3
+finds = "creature mv<=3"
+
+[[tutor]]
+name = "Ranger-Captain of Eos"
+cost = 3
+finds = "creature mv<=1"
+
+[groups]
+FINISH = { "Walking Ballista" = 0, "Gavony Township" = 0 }   # paid with the infinite mana
+
+[[kit]]
+name = "Devoted Druid + Vizier of Remedies"
+commander = false
+slots = [{ "Devoted Druid" = 2 }, { "Vizier of Remedies" = 3 }, "@FINISH"]
+earlier = ["Devoted Druid"]        # taps for mana, so it can't be summoning sick
+setup = ["Vizier of Remedies"]
+produces = ["mana"]
+payoff_slot = -1

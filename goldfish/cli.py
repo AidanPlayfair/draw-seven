@@ -12,6 +12,7 @@ from .cards import CardDB
 from .importers import ImportFailed, load_deck
 from .net import FetchError
 from .profile import Profile, auto_fill, load_profile
+from .formats import FORMATS, guess_format, legality_problems
 from . import optimize as opt
 from .sim import EMPTY, Simulator, run_parallel, wilson
 from .suggest import Filters, format_report, suggest
@@ -108,19 +109,33 @@ def _extra_kits(args, deck, prof, db, adds=()):
     return kits
 
 
+def _format(args, deck, prof):
+    """Format from --format, the profile, or a guess from the list; fills in life/opponents."""
+    key = getattr(args, "format", None) or prof.format
+    if key and key not in FORMATS:
+        sys.exit(f"Unknown format {key!r}. Choose from: {', '.join(FORMATS)}")
+    fmt = FORMATS[key] if key else guess_format(deck)
+    if prof.life is None:
+        prof.life = fmt.life
+    if prof.opponents is None:
+        prof.opponents = fmt.opponents
+    return fmt
+
+
 def _sim_for(deck, profile, db, mulligans, swap=None, args=None) -> Simulator:
+    fmt = _format(args, deck, profile)
     cards = deck.cards()
     if swap:
         cuts, adds = swap
         for c, a in zip(cuts, adds):
             if c in cards:
                 cards[cards.index(c)] = a
-            elif EMPTY in cards or len(cards) < 99:
+            elif EMPTY in cards or len(cards) < fmt.deck_size:
                 cards.append(a)
             else:
                 sys.exit(f"Can't cut {c!r}: it isn't in the deck.")
         for a in adds[len(cuts):]:
-            if len(cards) >= 99:
+            if len(cards) >= fmt.deck_size:
                 sys.exit("Deck is full: give a --cut for every --add.")
             cards.append(a)
     names = set(cards) | set(deck.commanders) | profile.known_cards()
@@ -128,13 +143,27 @@ def _sim_for(deck, profile, db, mulligans, swap=None, args=None) -> Simulator:
     missing = [m for m in missing if m in set(cards) | set(deck.commanders)]
     if missing:
         print(f"warning: Scryfall didn't recognise: {', '.join(missing)}", file=sys.stderr)
-    cmd_name = profile.commander or (deck.commanders[0] if deck.commanders else None)
-    if not cmd_name or db.get(cmd_name) is None:
-        sys.exit("No commander: add a Commander section to the list, or pass --commander.")
+    cmd = None
+    if fmt.commander:
+        cmd_name = profile.commander or (deck.commanders[0] if deck.commanders else None)
+        if not cmd_name or db.get(cmd_name) is None:
+            sys.exit(f"No commander: {fmt.name} needs one. Add a Commander section to the list, or pass "
+                     f"--commander (or --format for a 60-card format).")
+        cmd = db.get(cmd_name)
+    if len(cards) > fmt.deck_size and fmt.commander:
+        print(f"warning: {len(cards)} cards is more than {fmt.name} allows ({fmt.deck_size})", file=sys.stderr)
+    identity = cmd.color_identity if cmd else "WUBRG"
     if args is None or not getattr(args, "no_auto_roles", False):
-        auto_fill(profile, set(cards), db, db.get(cmd_name).color_identity)
-    sim = Simulator(cards, db.get(cmd_name), db, profile, mulligans=mulligans)
+        auto_fill(profile, set(cards), db, identity)
+    sim = Simulator(cards, cmd, db, profile, mulligans=mulligans, fmt=fmt)
     sim.check_colors = not (args is not None and getattr(args, "no_colors", False))
+    if args is not None and getattr(args, "draw", False):
+        sim.on_play = False
+    if args is not None and getattr(args, "play", False):
+        sim.on_play = True
+    # Oathbreaker: the signature spell sits in the command zone, always available
+    if fmt.key == "oathbreaker" and len(deck.commanders) > 1:
+        sim.extra_hand = set(deck.commanders[1:])
     return sim
 
 
@@ -166,7 +195,7 @@ def _print_roles(sim, res):
     print(head)
     roles = [r for r in ROLE_ORDER if deck_roles.get(r)] + sorted(r for r in deck_roles if r not in ROLE_ORDER)
     for r in roles:
-        line = f"  {r:<13}{deck_roles[r]:>9}{deck_roles[r] / 99:>8.0%}"
+        line = f"  {r:<13}{deck_roles[r]:>9}{deck_roles[r] / len(sim.cards):>8.0%}"
         for t in turns:
             line += f"{res.role_games[t].get(r, 0) / n:>11.0%}"
         line += f"{res.role_cards[turns[-1]].get(r, 0) / n:>11.1f}"
@@ -236,15 +265,22 @@ def cmd_optimize(args):
             seen.add(c)
             ordered.append(c)
     db.ensure(set(ordered) | set(deck.cards()) | set(deck.commanders), prices=args.max_price is not None)
-    cmd_card = db.get(prof.commander or deck.commanders[0])
+    probe = _sim_for(deck, prof, db, prof.mulligans, args=args)      # resolves format, commander, play/draw
+    fmt = probe.fmt
+    cmd_card = probe.commander if probe.has_commander else None
+    opt.SIM_OPTS.update(fmt=fmt, on_play=probe.on_play, extra_hand=probe.extra_hand)
     filters = _filters(args)
     from .suggest import gc_room
     room = gc_room(filters, None, sum(1 for n in deck.main if db.get(n) and db.get(n).game_changer))
-    ordered = [c for c in ordered if db.get(c) and set(db.get(c).color_identity) <= set(cmd_card.color_identity)
+    identity = set(cmd_card.color_identity) if cmd_card else set("WUBRG")
+
+    def legal(c):
+        return not fmt.legality or not c.legalities or c.legalities.get(fmt.legality) in ("legal", "restricted")
+    ordered = [c for c in ordered if db.get(c) and set(db.get(c).color_identity) <= identity and legal(db.get(c))
                and not db.get(c).is_land and filters.ok(db.get(c), room)][: args.candidates]
     cards = deck.cards()
     if not args.no_auto_roles:
-        auto_fill(prof, set(cards) | set(ordered), db, cmd_card.color_identity)
+        auto_fill(prof, set(cards) | set(ordered), db, "".join(sorted(identity)))
     colors = not args.no_colors
     out = {"kind": "optimize", "turn": turn}
     if ordered:
@@ -294,9 +330,10 @@ def cmd_mulligan(args):
     deck, prof, db = _prepared(args)
     prof.kits += _extra_kits(args, deck, prof, db)
     sim = _sim_for(deck, prof, db, 3, args=args)       # ensures card data + auto roles
+    opt.SIM_OPTS.update(fmt=sim.fmt, on_play=sim.on_play, extra_hand=sim.extra_hand)
     turn = prof.max_turn
     print(f"Trying keep rules over {args.games} games each…", file=sys.stderr)
-    results = opt.tune_mulligans(sim.cards, sim.commander, db, prof, args.games, args.seed, args.workers,
+    results = opt.tune_mulligans(sim.cards, sim.commander if sim.has_commander else None, db, prof, args.games, args.seed, args.workers,
                                  colors=sim.check_colors, progress=_progress)
     results.sort(key=lambda cr: (-cr[1].cumulative()[turn - 1], -cr[1].cumulative()[max(0, turn - 2)]))
     if args.json:
@@ -327,6 +364,14 @@ def cmd_import(args):
     missing = db.ensure(deck.all_names())
     print(deck.to_text(), end="")
     print(f"\n# {sum(deck.main.values())} cards + {len(deck.commanders)} commander(s) = {deck.size}", file=sys.stderr)
+    fmt = FORMATS[args.format] if args.format else guess_format(deck)
+    db.ensure(deck.all_names(), prices=True)
+    probs = legality_problems(deck, db, fmt)
+    print(f"# format: {fmt.name}" + ("" if args.format else " (guessed; set with --format)"), file=sys.stderr)
+    for pr in probs:
+        print(f"#   ! {pr}", file=sys.stderr)
+    if not probs:
+        print("#   legal", file=sys.stderr)
     if missing:
         print(f"# not found on Scryfall: {', '.join(missing)}", file=sys.stderr)
 
@@ -346,9 +391,11 @@ def cmd_sim(args):
     if args.csv:
         _csv_sim(args.csv, res, sim)
     if args.json:
-        print(json.dumps({"kind": "sim", "result": res.to_dict(), "deck_roles": dict(sim.deck_roles())}))
+        print(json.dumps({"kind": "sim", "result": res.to_dict(), "deck_roles": dict(sim.deck_roles()),
+                          "deck_size": len(sim.cards), "format": sim.fmt.name, "on_play": sim.on_play}))
         return
-    _print_result(deck.name or "deck", res, res.games)
+    _print_result(f"{deck.name or 'deck'} — {sim.fmt.name}" + ((", on the play" if sim.on_play else ", on the draw")
+                  if not sim.fmt.multiplayer else ""), res, res.games)
     _print_roles(sim, res)
     empties = sim.cards.count(EMPTY)
     if empties:
@@ -416,6 +463,10 @@ def cmd_wincons(args):
 def cmd_suggest(args):
     deck = _load(args)
     db = _db(args)
+    fmt = FORMATS[args.format] if args.format else guess_format(deck)
+    if not fmt.edhrec:
+        sys.exit(f"suggest compares with EDHREC's Commander data, so it only works for Commander-style formats "
+                 f"({fmt.name} given). sim, compare, optimize, mulligan and wincons work for every format.")
     protect = set()
     if args.profile:
         protect = _profile(args, deck).known_cards()
@@ -443,6 +494,7 @@ def main(argv=None):
         p.add_argument("--commander", action="append", help="commander name (repeat for partners)")
         p.add_argument("--profile", help="profile TOML (path, or a name from profiles/, e.g. uugguu)")
         p.add_argument("--offline", action="store_true", help="use cached card data only")
+        p.add_argument("--format", choices=list(FORMATS), help="format (default: from the profile, or guessed from the list)")
         if sim:
             p.add_argument("--games", type=int, default=2000)
             p.add_argument("--seed", type=int, default=1)
@@ -469,8 +521,10 @@ def main(argv=None):
                            help="also win with N power attacking in one turn (default: life x opponents)")
             p.add_argument("--commander-damage", type=int, nargs="?", const=0, metavar="N",
                            help="also count N commander damage (default 21: kills one opponent)")
-            p.add_argument("--life", type=int, help="starting life (default 40)")
-            p.add_argument("--opponents", type=int, help="number of opponents (default 3)")
+            p.add_argument("--life", type=int, help="starting life (default from the format)")
+            p.add_argument("--play", action="store_true", help="1v1: simulate going first (skip the first draw)")
+            p.add_argument("--draw", action="store_true", help="1v1: simulate going second")
+            p.add_argument("--opponents", type=int, help="number of opponents (default from the format)")
 
     p = sub.add_parser("import", help="load a deck and print it as a normalised list")
     common(p, sim=False)

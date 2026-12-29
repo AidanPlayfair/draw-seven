@@ -79,15 +79,26 @@ def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
 
 
 class Simulator:
-    def __init__(self, cards: list[str], commander: Card, db: CardDB, profile: Profile, mulligans: int = 3):
+    def __init__(self, cards: list[str], commander: Card | None, db: CardDB, profile: Profile, mulligans: int = 3,
+                 fmt=None):
+        from .formats import FORMATS
         self.db = db
         self.p = profile
+        self.fmt = fmt or FORMATS["commander"]
+        self.has_commander = commander is not None
+        if commander is None:   # 60-card formats: colours come from the deck itself
+            ident = "".join(sorted({x for n in set(cards) for x in ((db.get(n).color_identity if db.get(n) else ""))},
+                                   key="WUBRG".index)) or "WUBRG"
+            commander = Card("(no commander)", 0, "", "", "", ident)
         self.commander = commander
         self.identity = commander.color_identity or "WUBRG"
         self.mulligans = mulligans
+        self.on_play = self.fmt.on_play_default
+        self._open_n = 7
+        self.extra_hand: set[str] = set()   # always available (Oathbreaker signature spell)
         self.keep7 = profile.keep_score   # keep-score needed for a 7 (lands in range +1, key card +2)
         self.keep6 = min(2, self.keep7)
-        self.cards = list(cards) + [EMPTY] * max(0, 99 - len(cards))
+        self.cards = list(cards) + [EMPTY] * max(0, self.fmt.deck_size - len(cards))
         self._prep()
 
     # ------------------------------------------------------------------ setup
@@ -201,7 +212,7 @@ class Simulator:
     def deal(self, rng: random.Random, index_order: list[int] | None = None, deck: list[str] | None = None):
         """Returns (order, hand_size). order = kept hand followed by the library."""
         deck = deck or self.cards
-        sizes = [7, 7, 6, 5][: self.mulligans + 1]
+        sizes = ([7, 7, 6, 5] if self.fmt.free_mulligan else [7, 6, 5, 4])[: self.mulligans + 1]
         for i, size in enumerate(sizes):
             if index_order is not None and i == 0:
                 order = [deck[j] for j in index_order]
@@ -287,6 +298,8 @@ class Simulator:
         return self._pay_commander(src)
 
     def commander_turns(self, order: list[str], hsz: int, T: int) -> tuple[int | None, int | None]:
+        if not self.has_commander:
+            return None, None
         key = (id(order), hsz)
         hit = self._cmd_cache.get(key)
         if hit is not None and hit[3] is order:
@@ -339,7 +352,7 @@ class Simulator:
     # ------------------------------------------------------------------ check
     def check(self, order: list[str], hsz: int, T: int, spent: list[int] | None = None) -> str | None:
         hand = order[: hsz + T]
-        hs = set(hand)
+        hs = set(hand) | self.extra_hand
         pools = self.mana_by_turn(hand, T)
         if spent:
             pools = [max(0, a - b) for a, b in zip(pools, spent + [0] * len(pools))]
@@ -348,7 +361,7 @@ class Simulator:
         oneshot_total = sum(int(o.get("gain", 1)) for n, o in self.p.oneshot.items() if n in hs)
         mox_total = sum(int(g) for n, g in self.p.commander_mox.items() if n in hs)
         upper = combo + oneshot_total + mox_total + sum(early)
-        ctx = dict(order=order, hsz=hsz, T=T, hand=hand, hs=hs, opening=set(order[:hsz]), early=early,
+        ctx = dict(order=order, hsz=hsz, T=T, hand=hand, hs=hs, opening=set(order[:self._open_n]), early=early,
                    combo=combo, cmd_free=cmd_free, cmd_any=cmd_any, upper=upper, memo={})
         if not self.p.digs and not self._dig_kits:
             return self._check_kits(ctx, None)
@@ -367,7 +380,7 @@ class Simulator:
         library = order[hsz + T:]
         for d in self.p.digs:
             if d.commander:
-                if ctx["cmd_any"] is None or (d.taps and ctx["cmd_any"] >= T):
+                if not self.has_commander or ctx["cmd_any"] is None or (d.taps and ctx["cmd_any"] >= T):
                     continue
                 engine_setup = []
             elif d.card in hs:
@@ -436,9 +449,10 @@ class Simulator:
         for kit in (only or self.p.kits):
             if kit.engine and not only:
                 continue
-            if kit.commander and cmd_any is None:
+            needs_cmd = kit.commander and self.has_commander
+            if needs_cmd and cmd_any is None:
                 continue
-            pen = 2 if (kit.commander and (cmd_free is None or cmd_free > T) and cmd_any < T) else 0
+            pen = 2 if (needs_cmd and (cmd_free is None or cmd_free > T) and cmd_any < T) else 0
             slot_opts = []
             ok = True
             for slot in kit.slots:
@@ -481,10 +495,10 @@ class Simulator:
             suffix = [0] * (len(mins) + 1)
             for i in range(len(mins) - 1, -1, -1):
                 suffix[i] = suffix[i + 1] + mins[i]
-            base = (self.cmd_mv if kit.commander else 0)
+            base = (self.cmd_mv if needs_cmd else 0)
             if kit.extra + pen + base + extra_cc + suffix[0] > upper:
                 continue
-            self._supply = self._combo_supply(hand, T, kit.commander) if self.check_colors else None
+            self._supply = self._combo_supply(hand, T, needs_cmd) if self.check_colors else None
             self._rlimit = rlimit
             for e in enab:
                 if self._dfs(slot_opts, 0, set(e[0]), kit.extra + pen + extra_cc, list(e[1]) + extra_setup, "",
@@ -568,7 +582,7 @@ class Simulator:
         for n, o in self.p.oneshot.items():
             if n in hs and (n not in used or o.get("empties_hand")):
                 budget += int(o.get("gain", 1))
-        if kit.commander:
+        if kit.commander and self.has_commander:
             for n, g in self.p.commander_mox.items():
                 if n in hs and n not in used:
                     budget += int(g)
@@ -620,6 +634,9 @@ class Simulator:
 
     def play(self, rng, index_order=None, deck=None, res: "Result | None" = None) -> tuple[int | None, str | None]:
         order, hsz = self.deal(rng, index_order, deck)
+        self._open_n = hsz
+        if self.on_play:          # 1v1: the player going first skips their first draw
+            hsz -= 1
         if res is not None:   # what the player has seen by each turn, for the role breakdown
             res.record_roles({t: order[: hsz + t] for t in self.role_turns()}, self.roles)
         dmg = self.damage_by_turn(order, hsz, self.p.max_turn) if self.p.thresholds else None
@@ -655,7 +672,7 @@ class Simulator:
                 c = self.card.get(n)
                 if c is None or c.is_land:
                     continue
-                burn = self.p.damage_cards.get(n, 0) * self.p.opponents
+                burn = self.p.damage_cards.get(n, 0) * (self.p.opponents or 1)
                 pw = c.power if (c.power is not None and c.is_type("creature")) else None
                 if pw is None and not burn:
                     continue
@@ -722,7 +739,7 @@ def _worker_run(args):
     rb = Result(0, max_turn=a.p.max_turn) if b else None
     rng = random.Random(seed)
     for _ in range(games):
-        idx = list(range(99))
+        idx = list(range(len(a.cards)))
         rng.shuffle(idx)
         s = rng.random()
         for sim, res in ((a, ra), (b, rb)):

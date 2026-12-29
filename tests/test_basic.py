@@ -208,3 +208,37 @@ class TestDig(unittest.TestCase):
         sim.check_colors = False
         res, _ = run_parallel(sim, 300, seed=6, workers=1)
         self.assertTrue(res.by_kit and all("milled the library" in k for k in res.by_kit))
+
+
+class TestFormats(unittest.TestCase):
+    def test_guess_and_legality(self):
+        from goldfish.formats import FORMATS, guess_format, legality_problems
+        db = _db()
+        db.add(Card("Bolt", 1, "Instant", legalities={"modern": "legal", "pauper": "legal"}))
+        db.add(Card("Rare Thing", 2, "Creature", legalities={"modern": "legal", "pauper": "not_legal"}))
+        d = parse_text("4 Bolt\n4 Rare Thing\n20 Forest\n32 Filler\n")
+        self.assertEqual(guess_format(d).key, "constructed")
+        probs = legality_problems(d, db, FORMATS["pauper"])
+        self.assertTrue(any("Rare Thing" in p for p in probs))
+        d.main["Bolt"] = 5
+        self.assertTrue(any("5 copies of Bolt" in p for p in legality_problems(d, db, FORMATS["modern"])))
+
+    def test_on_the_play_sees_one_card_fewer(self):
+        from goldfish.formats import FORMATS
+        db = _db()
+        # a kit that needs 8 specific cards seen by turn 1: possible on the draw only
+        cards = ["Combo A"] * 30 + ["Filler"] * 30
+        prof = Profile(kits=[Kit("needs the draw", [{"Combo A": 0}] , commander=False)])
+        sim = Simulator(cards, None, db, prof, mulligans=0, fmt=FORMATS["modern"])
+        self.assertTrue(sim.on_play)
+        self.assertEqual(len(sim.cards), 60)
+        res, _ = run_parallel(sim, 200, seed=1, workers=1)
+        self.assertGreater(res.cumulative()[0], 0.9)          # 30 of 60 are Combo A: almost always in 7
+
+    def test_no_free_mulligan_in_1v1(self):
+        from goldfish.formats import FORMATS
+        db = _db()
+        sim = Simulator(["Forest"] * 60, None, db, Profile(keep_if_any={"Nope"}), mulligans=3, fmt=FORMATS["modern"])
+        import random
+        _, size = sim.deal(random.Random(1))
+        self.assertEqual(size, 4)           # never keeps (no key card): 7 -> 6 -> 5 -> 4

@@ -1,6 +1,6 @@
 # edh-goldfish
 
-A goldfish simulator and deck-tuning helper for Commander combo decks.
+A goldfish simulator and deck-tuning helper for combo decks: Commander (multiplayer and 1v1), Oathbreaker, Brawl, every 60-card format, and Limited.
 
 * **`sim`**: how often your deck has a win set up by turns 1–5 with nobody interacting.
 * **`compare`**: paired test of a change: same shuffles with and without the cards you add or cut.
@@ -85,6 +85,38 @@ pbpaste | goldfish sim - --profile uugguu        # macOS; on Linux use xclip -o,
 | ManaBox | `https://manabox.app/decks/<id>`, best effort. If it fails, Share → Copy as text and paste. |
 
 Use `--commander "Name"` (repeat for partners) if the commander isn't marked.
+
+## Formats
+
+`--format` (or `format = "..."` in a profile) sets deck size, life, opponents, mulligan rules,
+play/draw and the legality check. Without it, the format is guessed from the list: a commander
+and ~100 cards means Commander, 40 cards means Limited, anything else is a 60-card deck.
+
+| | Formats |
+|---|---|
+| Commander-style | `commander`, `cedh`, `duel` (1v1, 20 life), `brawl` / `standardbrawl` (59 + commander, 25 life), `oathbreaker` (the signature spell counts as always available), `paupercommander`, `predh` |
+| 60-card | `standard`, `pioneer`, `modern`, `legacy`, `vintage`, `pauper`, `premodern`, `timeless`, `historic`, `constructed` (no legality check) |
+| Limited | `limited` (40 cards) |
+
+What changes with the format:
+
+* **Multiplayer Commander:** you draw on turn 1 and the first mulligan is free.
+* **1v1 formats:** you're on the play by default, so you skip the first draw (use `--draw` for the other
+  case), and mulligans are plain London mulligans.
+* **No commander:** 60-card and Limited decks have none, so lines don't need one.
+* **Deck size, life and opponents** follow the format.
+
+`goldfish import --format modern deck.txt` reports deck size, too many copies, and banned or
+not-legal cards using Scryfall's legality data. `suggest` uses EDHREC's Commander data, so it only
+works for Commander-style formats. Every other command works for every format.
+
+`profiles/druid-combo.toml` with `examples/druid-combo-60.txt` is an illustrative Modern example
+(Devoted Druid + Vizier of Remedies):
+
+```bash
+goldfish sim examples/druid-combo-60.txt --profile druid-combo            # on the play
+goldfish sim examples/druid-combo-60.txt --profile druid-combo --draw
+```
 
 ## Profiles
 

@@ -28,13 +28,19 @@ class Variant:
         return self.delta[turn - 1]
 
 
+SIM_OPTS: dict = {}     # format, play/draw etc., set by the caller (see cli.py)
+
+
 def _run(cards, commander, db, profile, games, seed, workers, mulligans=3, colors=True,
          keep=(3, 2), lands=None) -> Result:
     p = profile
     if lands:
         p = Profile(**{**profile.__dict__, "min_lands": lands[0], "max_lands": lands[1]})
-    sim = Simulator(cards, commander, db, p, mulligans=mulligans)
+    sim = Simulator(cards, commander, db, p, mulligans=mulligans, fmt=SIM_OPTS.get("fmt"))
     sim.check_colors = colors
+    if "on_play" in SIM_OPTS:
+        sim.on_play = SIM_OPTS["on_play"]
+    sim.extra_hand = set(SIM_OPTS.get("extra_hand", ()))
     sim.keep7, sim.keep6 = keep
     res, _ = run_parallel(sim, games, seed, workers)
     return res
@@ -69,8 +75,8 @@ def best_adds(cards, commander, db: CardDB, profile: Profile, candidates: list[s
     base = _run(cards, commander, db, profile, games, seed, workers, colors=colors)
     if EMPTY in cards:
         slot, replaced = cards.index(EMPTY), None
-    elif len(cards) < 99:
-        cards = list(cards) + [EMPTY] * (99 - len(cards))
+    elif len(cards) < (SIM_OPTS["fmt"].deck_size if SIM_OPTS.get("fmt") else 99):
+        cards = list(cards) + [EMPTY] * ((SIM_OPTS["fmt"].deck_size if SIM_OPTS.get("fmt") else 99) - len(cards))
         slot, replaced = cards.index(EMPTY), None
     else:
         if not replace or replace not in cards:

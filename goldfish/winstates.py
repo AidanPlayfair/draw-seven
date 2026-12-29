@@ -92,7 +92,8 @@ def derive_altwin_kits(kits: list[Kit], altwins: list[AltWin], db) -> list[Kit]:
     return out
 
 
-def default_amount(t: Threshold, life: int, opponents: int) -> int:
+def default_amount(t: Threshold, life: int | None, opponents: int | None) -> int:
+    life, opponents = life or 40, opponents or 3
     if t.amount is not None:
         return int(t.amount)
     if t.kind == "commander_damage":
