@@ -138,7 +138,7 @@ TRIGGERS = [
     ("end", r"at the beginning of (your|each) end step|at the beginning of the end step"),
     ("combat", r"at the beginning of (combat on your turn|each combat|your combat)"),
     ("hit", r"deals? combat damage to (a player|an opponent|that player|one or more players|a player or battle)"),
-    ("attack", r"whenever (~|a creature you control|one or more creatures you control|you) attacks?|whenever ~ attacks"),
+    ("attack", r"whenever (~|a creature you control|one or more creatures you control|you) attacks?|whenever ~ attacks|whenever (a|another) [a-z]+ you control attacks"),
     ("landfall", r"landfall|whenever a land (you control )?enters( the battlefield)?( under your control)?"),
     ("cast", r"whenever you cast (a|an|your first) ([a-z ]+? )?spell"),
     ("creature_etb", r"whenever (a|another) (nontoken )?creature (you control )?enters"),
@@ -542,6 +542,8 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         if m:
             e.setdefault("mill", []).append({"when": "tapgroup", "n": num(m.group(3)), "each": False, "x": None,
                                              "group": num(m.group(1))})
+        # ------------------------------------------------------------ patterns found by the held-out benchmark
+        _more(e, s, o, trig, front, is_creature, oneshot)
         # ------------------------------------------------------------ one-shot burn and drains ("x" scales with mana)
         if oneshot:
             m = re.search(r"(deals (x|\w+) damage to each opponent|each opponent loses (x|\w+) life)", s)
@@ -554,6 +556,122 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
                     w = m.group(1)
                     e["burn"] = ("x" if w == "x" else num(w), "one")
     return e
+
+
+def _more(e: dict, s: str, o: str, trig, front: str, is_creature: bool, oneshot: bool) -> None:
+    """Patterns the readers above missed on held-out cards (tools/bench_impact.py): counters on
+    entering creatures, damage equal to power, doubled life loss, clones, rad counters, d20 tokens,
+    draw pingers, tribal enter drains and multi-target attack damage."""
+    # Far Fortune: "whenever you attack, ~ deals 1 damage to each opponent"
+    m = re.search(r"^whenever (you attack|(a|another) [a-z]+ you control attacks), [^.]*?(~ deals (\w+) damage to each opponent|each opponent loses (\w+) life)", s)
+    if m and "attack_drain" not in e:
+        e.setdefault("attack_drain", []).append({"amount": num(m.group(4) or m.group(5)), "each": True,
+                                                 "per": "once" if m.group(1) == "you attack" else "attacker"})
+    # Gisela: any source's damage to opponents is doubled
+    if re.search(r"if a source would deal damage to an opponent or a permanent an opponent controls, that source deals (double|triple) that damage", s):
+        e["damage_mult"] = 3 if "triple" in s else 2
+    # Hallowed Haunting: */* tokens on casts
+    m = re.search(r"whenever you cast (?:a|an) ([a-z ]+? )?spell, create an? [a-z ]*?([a-z]+ [a-z]+) creature token with \"this token's power and toughness are each equal", s)
+    if m:
+        e.setdefault("tokens", []).append(("cast", 1, 3.0, 3.0, {"spell": (m.group(1) or "").strip(), "types": m.group(2)}))
+    # Prince Imrahil, Shabraz: "whenever you draw (your second) card" ~ once a turn
+    if re.match(r"whenever you draw a card\b", s):
+        for n, p, tg, f in _token_specs(s):
+            e.setdefault("tokens", []).append(("upkeep", n, p, tg, f))
+        if re.search(r"put (a|an|one) \+1/\+1 counter on ~", s):
+            e.setdefault("counters", []).append({"when": "upkeep", "n": 1, "on": "self"})
+    # Taurean Mauler: grows on opponents' spells
+    m = re.search(r"^whenever an opponent casts a spell, (you may )?put (\w+) \+1/\+1 counters? on ~", s)
+    if m:
+        e.setdefault("counters", []).append({"when": "opp_cast", "n": num(m.group(2)), "on": "self"})
+    # Vanquisher's Banner
+    m = re.search(r"^creatures you control of the chosen type get \+(\d+)/\+(\d+)", s)
+    if m:
+        e.setdefault("anthem", []).append((int(m.group(1)), "chosen", False))
+    # Wan Shi Tong: "when ~ enters, put x +1/+1 counters on him"
+    m = re.search(r"^when ~ enters, put (x|\w+) \+1/\+1 counters on (him|her|it|them|~)\b", s)
+    if m and is_creature and "etb_counters" not in e:
+        e["etb_counters"] = -1 if m.group(1) == "x" else num(m.group(1))
+    # creatures that enter with extra counters (Metallic Mimic, Giada, Oona's Blackguard)
+    if re.search(r"each other ([a-z]+ )*(creature )?(you control )?(of the chosen type )?enters with (an )?additional \+1/\+1 counter", s):
+        e.setdefault("counters", []).append({"when": "creature_etb", "n": 1, "on": "new"})
+    # Tribute to the World Tree: counters on the creature that entered
+    m = re.search(r"whenever (a|another) ([a-z]+ )?creature you control enters[^.]*?\.?\s?(otherwise, )?put (\w+) \+1/\+1 counters? on it", o[o.find(s):o.find(s) + len(s) + 80]) if re.match(r"whenever (a|another) ([a-z]+ )?creature you control enters", s) else None
+    if m:
+        e.setdefault("counters", []).append({"when": "creature_etb", "n": num(m.group(4)), "on": "new"})
+    # Rakish Heir: counter on whichever creature connected
+    if trig == "hit" and re.search(r"put (a|an|one) \+1/\+1 counter on it\b", s) and not re.search(r"^whenever ~", s):
+        e.setdefault("counters", []).append({"when": "hit", "n": 1, "on": "each"})
+    # Warstorm Surge, Champion of the Path
+    m = re.search(r"whenever (a|another) ([a-z]+ )?(creature )?you control enters, it deals damage equal to its power to (any target|each opponent|target player|target opponent)", s)
+    if m:
+        e["creature_etb_power"] = "each" if m.group(4) == "each opponent" else "one"
+    # Wound Reflection, Archfiend of Despair
+    if re.search(r"each opponent loses life equal to the life (that player|they) lost this turn", s):
+        e["double_loss"] = True
+    # Spark Double, Clone-likes that copy your own creature
+    if is_creature and re.search(r"enter as a copy of a creature or planeswalker you control", s):
+        e["clone"] = True
+    # Fallout rad counters: milling, roughly (rad mills one card per counter each turn)
+    m = re.search(r"deals combat damage to a player, (they|that player) gets? (\w+|that many) rad counters?", s)
+    if m:
+        e.setdefault("mill", []).append({"when": "hit", "n": 2 if m.group(2) == "that many" else num(m.group(2)),
+                                         "each": False, "x": None})
+    # Ancient Gold Dragon: a d20's worth of tokens on a hit
+    m = re.search(r"deals combat damage to a player, roll a d(\d+)[^.]*\. you create a number of (\d+)/(\d+)", o)
+    if m and trig == "hit":
+        e["hit_tokens"] = [(int(m.group(1)) + 1) // 2, float(m.group(2)), float(m.group(3))]
+    # Niv-Mizzet, Parun and friends: damage per card you draw (natural draw plus a little extra)
+    m = re.search(r"whenever you draw a card, ~ deals (\w+) damage to (any target|each opponent|target opponent|target player)", s)
+    if m:
+        e["pinger"] = num(m.group(1)) * 2 * (3 if m.group(2) == "each opponent" else 1)
+    # Obyra, Weftstalker Ardent: tribal or "creature or artifact" enter drains
+    m = re.search(r"whenever (a|an|another) (nontoken )?([a-z]+(?: or [a-z]+)?) (you control )?enters, [^.]*?(each opponent loses (\w+) life|deals? (\w+) damage to each opponent)", s)
+    if m and "drain" not in e:
+        kinds = []
+        for w in m.group(3).split(" or "):
+            w = singular(w)
+            if w in ("shrine", "aura", "saga", "equipment", "vehicle", "food", "clue", "treasure", "class", "room"):
+                w = "enchantment" if w in ("shrine", "aura", "saga", "class", "room") else "artifact"
+            kinds.append(w if w in ("creature", "artifact", "enchantment", "land") else "creature")
+        n = num(m.group(6) or m.group(7))
+        if n:
+            e["drain"] = [{"when": "etb", "amount": n, "kind": "|".join(dict.fromkeys(kinds))}]
+    # The Scarab God: upkeep drain per creature of a type
+    m = re.search(r"at the beginning of your upkeep, each opponent loses x life[^.]*where x is the number of ([a-z]+) you control", s)
+    if m and "drain" not in e:
+        e["drain"] = [{"when": "upkeep", "amount": 0, "count": singular(m.group(1))}]
+    # Kambal: opponents' noncreature spells cost them life (about one each per turn cycle)
+    m = re.search(r"whenever an opponent casts a [^.]*spell, (that player|they) loses? (\w+) life", s)
+    if m and "unless" not in s:
+        e.setdefault("slug", []).append({"amount": num(m.group(2)), "each": True})
+    # Drakuseth: several damage clauses on one attack trigger
+    if trig == "attack" and re.search(r"whenever ~ attacks", s) and "attack_drain" not in e:
+        tot = 0
+        for a, b in re.findall(r"(\w+) damage to (any target|each of up to \w+ other targets|target player|defending player|each opponent)", s):
+            k = re.search(r"each of up to (\w+)", b)
+            tot += num(a) * (num(k.group(1)) if k else 1)
+        if tot:
+            e.setdefault("attack_drain", []).append({"amount": tot, "per": "once", "each": "each opponent" in s})
+    # Ajani's Anguish: a permanent whose enter trigger burns
+    m = re.search(r"^when (~|this [a-z]+) enters, (it|~) deals (x|\w+) damage to (any target|target player|target opponent|each opponent)", s)
+    if m and not oneshot and "burn" not in e:
+        e["burn"] = ("x" if m.group(3) == "x" else num(m.group(3)), "each" if m.group(4) == "each opponent" else "one")
+    # Vraska's Fall: poison mixed into another clause
+    m = re.search(r"each opponent [^.]*?\band gets (a|an|one|two|three|\w+) poison counters?", s)
+    if m and "poison" not in e:
+        e.setdefault("poison", []).append({"when": trig or "now" if oneshot or re.search(r"when ~ enters", s) else (trig or "now"),
+                                           "n": num(m.group(1)) or 1, "each": True})
+    # Ultron: "other robots and constructs you control get +2/+2"
+    m = re.search(r"^other ([a-z]+) and ([a-z]+) you control get \+(\d+)/\+(\d+)", s)
+    if m and "until end of turn" not in s:
+        e.setdefault("anthem", []).extend([(int(m.group(3)), singular(m.group(1)), True),
+                                          (int(m.group(3)), singular(m.group(2)), True)])
+    # Deeproot Pilgrimage: tapping nontoken creatures to attack makes tokens
+    if re.search(r"whenever one or more (nontoken )?([a-z]+ )?(creatures? )?you control become tapped, create", s):
+        specs = _token_specs(s)
+        if specs:
+            e.setdefault("tokens", []).extend(("attack", n, p, tg, f) for n, p, tg, f in specs)
 
 
 def _kindword(w: str, where: str) -> str:

@@ -91,10 +91,77 @@ def parse_answer(text: str):
     return e
 
 
+# Triggers a goldfish (no opponents acting, nothing dying unless the deck sacrifices) never fires.
+NEVER = re.compile(r"^(when|whenever)\b[^,]*(\bdies\b|is put into (a|your|an opponent's) graveyard|is dealt damage|"
+                   r"deals damage to you|becomes the target|attacks you|\bblocks\b|becomes blocked|leaves the battlefield|"
+                   r"you sacrifice|is turned face up|an opponent (attacks|draws|gains)|a player loses the game)")
+# The words a card needs somewhere in its live text for each kind of reading.
+CUES = {
+    "tokens": r"\bcreate", "hit_tokens": r"\bcreate", "counters": r"\+1/\+1 counter", "etb_counters": r"\+1/\+1 counter",
+    "anthem": r"gets? \+\d|get \+x", "pump": r"gets? \+", "self_pump": r"gets? \+|prowess", "gear": r"(equipped|enchanted) creature",
+    "drain": r"loses? [\w ]*life|damage", "attack_drain": r"loses? [\w ]*life|damage", "hit_drain": r"loses? [\w ]*life|damage",
+    "landfall_drain": r"loses? [\w ]*life|damage", "slug": r"loses? [\w ]*life|damage", "death_drain": r"loses? [\w ]*life|damage",
+    "etb_drain": r"loses? [\w ]*life|damage", "token_drain": r"loses? [\w ]*life|damage", "burn": r"damage|loses? [\w ]*life",
+    "burn_x": r"damage|loses? [\w ]*life", "pinger": r"damage", "fling_outlet": r"sacrifice", "creature_etb_power": r"equal to its power",
+    "damage_mult": r"double|triple", "burn_mult": r"double|triple", "damage_plus": r"plus \d|plus (one|two|three)",
+    "double_loss": r"lost this turn|twice that much|double", "poison": r"poison|toxic|infect", "proliferate": r"proliferate",
+    "mill": r"\bmills?\b|rad counter|into (their|his or her) graveyard", "mill_mult": r"\bmill", "cheat": r"onto the battlefield|to the battlefield",
+    "clone": r"\bcopy\b", "extra_combat": r"additional combat", "extra_turn": r"extra turn", "gain": r"gain[s]? [\w ]*life",
+    "storm": r"\bstorm\b", "monarch": r"monarch", "initiative": r"initiative", "cascade": r"cascade", "crew": r"\bcrew\b",
+}
+
+
+def live_text(oracle: str) -> str:
+    """Card text without reminder text and without abilities a goldfish never triggers."""
+    o = re.sub(r"\([^)]*\)", "", (oracle or "").lower())
+    keep, skipping = [], False
+    for line in o.split("\n"):
+        t = line.strip()
+        if t.startswith("•"):
+            if not skipping:
+                keep.append(line)                      # modal bullets go with the trigger above them
+            continue
+        m = re.search(r"only if you have (\d+) or more life", t)
+        skipping = bool(NEVER.search(t)) or bool(m and int(m.group(1)) > 60)
+        if not skipping:
+            keep.append(line)
+    return "\n".join(keep)
+
+
+def vet(e: dict, oracle: str) -> tuple[dict, list[str]]:
+    """Drop parts of a reading the card's live text gives no support for (the model's inventions)."""
+    if not e:
+        return e, []
+    live = live_text(oracle)
+    out, dropped = {}, []
+    for k, v in e.items():
+        cue = CUES.get(k)
+        ok = cue is None or re.search(cue, live)
+        if ok and k in ("tokens", "hit_tokens") and not re.search(r"(^|[.,:]\s*|\bthen |\band |\byou may |\byou )create", live):
+            ok = False                                  # "target opponent creates ..." is their token
+        if ok and k == "cheat" and isinstance(v, dict) and v.get("from") == "graveyard" and "graveyard" not in live:
+            ok = False
+        if ok:
+            out[k] = v
+        else:
+            dropped.append(k)
+    return out, dropped
+
+
 def check(req: dict) -> dict:
     kept, notes = {}, []
+    db = None
     for name, text in (req.get("answers") or {}).items():
         e = parse_answer(text)
+        if e:
+            try:
+                db = db or _db()
+                c = db.get(name)
+                e, dropped = vet(e, c.oracle) if c is not None and c.oracle else (e, [])
+                if dropped:
+                    notes.append(f"{name}: ignored {', '.join(dropped)} (not in the card's text)")
+            except Exception:
+                pass
         if e is None:
             notes.append(f"{name}: unreadable answer, skipped")
         elif e:

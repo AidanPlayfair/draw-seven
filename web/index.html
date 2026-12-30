@@ -468,7 +468,10 @@ async function readGapCards() {
   for (const n of Object.keys(answers)) keep[n] = k.readings[n] || {};   // {} = read, nothing found (don't ask again)
   store("aiextra", JSON.stringify(keep));
   const n = Object.keys(k.readings).length;
-  pstat(`The AI read ${Object.keys(answers).length} card${Object.keys(answers).length === 1 ? "" : "s"}; ${n} now count in the simulation.`);
+  const named = Object.keys(k.readings);
+  pstat(`The AI read ${Object.keys(answers).length} card${Object.keys(answers).length === 1 ? "" : "s"}; ${n} now count in the simulation` +
+        (named.length ? `: ${named.slice(0, 8).join(", ")}${named.length > 8 ? ", …" : ""}.` : ".") +
+        ((k.notes || []).length ? ` ${k.notes.join("; ")}.` : ""));
   return n;
 }
 $("aiprof").onclick = async () => {

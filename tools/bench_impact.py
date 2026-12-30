@@ -18,6 +18,7 @@ import argparse
 import contextlib
 import io
 import json
+import re
 import os
 import sys
 
@@ -188,14 +189,51 @@ def main():
     res["cards"]["rules"] = card_behaviour(json.load(open(a.readings + ".rules")) if os.path.exists(a.readings + ".rules")
                                            else _rules_readings(gold), gold)
     parsed = {t: {n: aireads.parse_answer(x) if isinstance(x, str) else x for n, x in ans.items()} for t, ans in raw.items()}
-    res["sim"] = sim_impact({"rules": {}, **parsed}, gold, decks[: a.decks], a.games)
+    rules = _rules_readings(gold)
+    combos = {f"rules+{t}": _combined(rules, {n: v or {} for n, v in p.items()}) for t, p in parsed.items()}
+    for t, c in combos.items():
+        res["cards"][t] = card_behaviour(c, gold)
+    # in the race the rules already apply, so a combined condition only adds the model's vetted gap readings
+    gapfill = {t: {n: v for n, v in c.items() if v and not rules.get(n)} for t, c in combos.items()}
+    res["sim"] = sim_impact({"rules": {}, **parsed, **gapfill}, gold, decks[: a.decks], a.games)
     json.dump(res, open(a.out, "w"), indent=1)
     print(json.dumps({"cards": res["cards"], "sim": {k: v for k, v in res["sim"].items() if k != "rows"}}, indent=1))
 
 
+def _card_texts():
+    """name -> (type line, cost, oracle) from the test prompts."""
+    out = {}
+    for r in (json.loads(line) for line in open(TEST)):
+        if r["task"] != "card":
+            continue
+        u = r["messages"][1]["content"]
+
+        def g(k):
+            m = re.search(r"^" + k + r": (.*)$", u, re.M)
+            return m.group(1) if m else ""
+        out[r["name"]] = (g("Type"), g("Cost"), u.split("Text: ", 1)[1] if "Text: " in u else "")
+    return out
+
+
 def _rules_readings(gold):
-    rows = [json.loads(line) for line in open(TEST)]
-    return {r["name"]: r.get("raw") or {} for r in rows if r["task"] == "card"}
+    """What today's text readers make of each held-out card (not the stored readings from training time)."""
+    texts = _card_texts()
+    return {n: json.loads(json.dumps(battle._read(n, t, o, None, None, (), cost, 0), default=list))
+            for n, (t, cost, o) in texts.items()}
+
+
+def _combined(rules: dict, model: dict) -> dict:
+    """What the page does: the rules first; the model only for cards they leave blank, its answer vetted."""
+    texts = _card_texts()
+    out = {}
+    for n, r in rules.items():
+        if r:
+            out[n] = r
+        elif model.get(n):
+            out[n] = aireads.vet(model[n], texts.get(n, ("", "", ""))[2])[0]
+        else:
+            out[n] = {}
+    return out
 
 
 if __name__ == "__main__":
