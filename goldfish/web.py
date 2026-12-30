@@ -45,7 +45,16 @@ def _coplay():
     from . import deckai
     if "c" not in _COPLAY:
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "coplay.json")
-        _COPLAY["c"] = deckai.CoPlay(data=json.load(open(p))) if os.path.exists(p) else None
+        data = None
+        if os.path.exists(p):
+            data = json.load(open(p))
+        elif os.environ.get("GOLDFISH_SITE"):            # web page: fetched the first time advice runs
+            try:
+                from .net import fetch_json
+                data = fetch_json(os.environ["GOLDFISH_SITE"] + "data/coplay.json")
+            except Exception:
+                data = None
+        _COPLAY["c"] = deckai.CoPlay(data=data) if data else None
     return _COPLAY["c"]
 
 
