@@ -109,12 +109,20 @@ def train():
 
 
 def to_mlc():
-    """Weights for WebLLM: the stock Qwen3-4B q4f16_1 config and tokenizer, with our weights."""
+    """Weights for WebLLM: the stock Qwen3-4B q4f16_1 config and tokenizer, with our weights.
+    MLC's wheels segfault on Kaggle's Python 3.13, so the conversion runs in its own Python 3.11 env."""
     from huggingface_hub import snapshot_download
-    sh("pip install -q --pre -f https://mlc.ai/wheels mlc-llm-nightly-cu130 mlc-ai-nightly-cu130")   # the CPU build segfaults while quantizing
     stock = snapshot_download(WEB_BASE, allow_patterns=["*.json", "*.txt", "tokenizer*", "merges*", "vocab*"])
     out = os.path.join(WORK, "mlc")
-    sh(f"python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cuda:1 -o {out}")   # second T4 is free
+    env = "/tmp/mlcenv"
+    sh("pip install -q uv")
+    sh(f"uv venv -q -p 3.11 {env}")
+    sh(f"uv pip install -q -p {env}/bin/python --prerelease allow -f https://mlc.ai/wheels "
+       "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors numpy torch --index-strategy unsafe-best-match "
+       "--extra-index-url https://download.pytorch.org/whl/cpu")
+    sh(f"{env}/bin/python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cpu -o {out}")
+    if not any(f.startswith("params_shard") for f in os.listdir(out)):
+        raise RuntimeError("conversion wrote no weight shards")
     for f in os.listdir(stock):
         if not f.startswith("params_shard") and f != "ndarray-cache.json" and not os.path.exists(os.path.join(out, f)):
             sh(f"cp '{stock}/{f}' '{out}/'")
@@ -207,6 +215,7 @@ def main():
         to_mlc()
     except Exception as e:
         log(f"MLC conversion failed: {e}")
+        sh(f"rm -rf {WORK}/mlc")
     upload(results)
     log("done")
 
