@@ -50,9 +50,17 @@ def log(msg):
 def hf_token():
     try:
         from kaggle_secrets import UserSecretsClient
-        return UserSecretsClient().get_secret("HF_TOKEN")
+        cl = UserSecretsClient()
+        for label in ("HF_TOKEN", "mtg token", "HF token", "hf_token", "huggingface"):
+            try:
+                v = cl.get_secret(label)
+                if v:
+                    return v.strip()
+            except Exception:
+                continue
     except Exception:
-        return os.environ.get("HF_TOKEN")
+        pass
+    return os.environ.get("HF_TOKEN")
 
 
 def train():
