@@ -63,7 +63,7 @@ def facts(e) -> set:
                 out.add(("gear", _num(v.get("power", 0)), tuple(sorted(v.get("grants", [])))))
             else:
                 out.add((k,))
-        except (TypeError, IndexError, AttributeError):
+        except Exception:                     # malformed answer: counts as a wrong fact
             out.add((k, "?"))
     return out
 

@@ -181,10 +181,15 @@ def main():
     log("benchmarking")
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import eval_model
-    results["benchmark"] = eval_model.run(BASE, os.path.join(WORK, "merged"), os.path.join(ROOT, "data", "train", "test.jsonl"),
-                                          limit=6 if SMOKE else None)
+    try:
+        results["benchmark"] = eval_model.run(BASE, os.path.join(WORK, "merged"), os.path.join(ROOT, "data", "train", "test.jsonl"),
+                                              limit=6 if SMOKE else None)
+    except Exception as e:
+        import traceback
+        log(f"benchmark failed: {e}\n{traceback.format_exc()}")
+        results["benchmark_error"] = str(e)
     json.dump(results, open(os.path.join(WORK, "results.json"), "w"), indent=1)
-    log(json.dumps(results["benchmark"]))
+    log(json.dumps(results.get("benchmark", results.get("benchmark_error"))))
     try:
         to_mlc()
     except Exception as e:
