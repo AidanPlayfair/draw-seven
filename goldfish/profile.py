@@ -624,11 +624,36 @@ def read_drains(c, is_commander: bool = False) -> list[dict]:
         kinds = [_KINDS.get(w, w) for w in m0.group(2).split(" or ")]
         if n:
             out.append({"card": c.name, "commander": is_commander, "when": "cast", "amount": n, "kind": "|".join(kinds)})
-    # opponents always draw in their draw step (Underworld Dreams): a point a turn each
-    for m0 in re.finditer(r"whenever an opponent draws a card,[^.]*?(deals (\w+) damage to that player|that player loses (\w+) life)", o):
-        n = _NUM.get(m0.group(2) or m0.group(3)) or 1
-        out.append({"card": c.name, "commander": is_commander, "when": "upkeep", "amount": n, "count": None})
+    # punishes opponents' draws (Nekusar, Underworld Dreams, Sheoldred, Bowmasters): per card they draw,
+    # in their draw steps (always) and from wheels and "each player draws" cards you cast
+    for m0 in re.finditer(r"whenever an opponent draws a card( except the first one they draw in each of their draw steps)?"
+                          r"[^.]*?(deals? (\w+) damage to (that player|any target)|(that player|they) loses? (\w+) life)", o):
+        n = _NUM.get(m0.group(3) or m0.group(6)) or (int(m0.group(3) or m0.group(6) or 1) if (m0.group(3) or m0.group(6) or "").isdigit() else 1)
+        out.append({"card": c.name, "commander": is_commander, "when": "opp_draw", "amount": n,
+                    "skip_first": bool(m0.group(1))})
     return out
+
+
+def extra_draws(c) -> int:
+    """Extra cards every player draws in their draw step (Howling Mine, Nekusar, Font of Mythos: 2)."""
+    o = (c.oracle or "").lower() if c else ""
+    m = re.search(r"at the beginning of each player's (?:draw step|upkeep),[^.]*that player draws (an additional card|a card|(\w+) additional cards)", o)
+    if not m:
+        return 0
+    return 1 if m.group(1) in ("an additional card", "a card") else (_NUM.get(m.group(2)) or 1)
+
+
+def opponent_draws(c) -> int:
+    """Cards each opponent draws when you cast this (wheels: 7; Vision Skeins: 2; Prosperity: ~3)."""
+    o = (c.oracle or "").lower() if c else ""
+    if re.search(r"each player (discards|shuffles) (their|his or her) hand[^.]*(then )?draws (seven|cards equal)", o):
+        return 7
+    m = re.search(r"(each player|each other player|each opponent|target player) draws (a card|(\w+) cards)", o)
+    if not m:
+        return 0
+    if m.group(2) == "a card":
+        return 1
+    return 3 if m.group(3) == "x" else (_NUM.get(m.group(3)) or 0)
 
 
 def canonical_names(p: Profile, db) -> int:

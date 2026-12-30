@@ -174,6 +174,11 @@ class Simulator:
         self._etb = {n: etb_drain(c) for n, c in self.card.items() if c is not None and etb_drain(c)}
         self._outlet = {n: sac_outlet(c) for n, c in self.card.items() if c is not None and sac_outlet(c)}
         self._clones = {n for n, c in self.card.items() if c is not None and is_clone(c)}
+        from .profile import extra_draws, opponent_draws
+        self._xdraw = {n: extra_draws(c) for n, c in self.card.items() if c is not None and extra_draws(c)}
+        if self.has_commander and extra_draws(self.commander):
+            self._xdraw["__cmd__"] = extra_draws(self.commander)
+        self._odraw = {n: opponent_draws(c) for n, c in self.card.items() if c is not None and opponent_draws(c)}
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
@@ -926,6 +931,11 @@ class Simulator:
             for d in engines:                               # upkeep drains
                 if d["when"] == "upkeep":
                     dealt += opp * (d["amount"] or count(d.get("count") or "permanent"))
+            if t > 1:                                       # opponents' turns since ours: their draw steps
+                extra = sum(v for k, v in self._xdraw.items() if (cast["__cmd__"] if k == "__cmd__" else cast[k]))
+                for d in engines:
+                    if d["when"] == "opp_draw":
+                        dealt += opp * d["amount"] * ((0 if d.get("skip_first") else 1) + extra)
             options = []
             watching = engines + [d for k, ds in by_card.items() if k in hand or k == "__cmd__" for d in ds]
             avail = Counter(hand)
@@ -948,11 +958,17 @@ class Simulator:
                 if engines_c and (n in self.p.enablers or n in self.p.free_enablers) and self._etb:
                     val += 1                                # lets the copy engine use any creature
                 for d in watching:                          # how much this card adds to the drains
+                    if d["when"] == "opp_draw":
+                        val += opp * d["amount"] * (self._odraw.get(n, 0) + self._xdraw.get(n, 0) * (left - 1))
+                        continue
                     if d["when"] in ("etb", "cast") and self._kind_match(c, d["kind"]):
                         val += d["amount"] * opp
                     elif d["when"] in ("end", "upkeep") and d.get("count") and self._kind_match(c, d["count"]):
                         val += opp * left
                 for d in by_card.get(n, ()):                # the drain engine itself
+                    if d["when"] == "opp_draw":
+                        val += opp * d["amount"] * max(1, left - 1)
+                        continue
                     per = d["amount"] or max(1, count(d.get("count") or "permanent"))
                     val += opp * per * (left if d["when"] in ("end", "upkeep") else 1)
                 if val <= 0:
@@ -973,6 +989,10 @@ class Simulator:
                 cast[n] += 1
                 dealt += burn
                 c = cmd if is_cmd else self.card.get(n)
+                if n in self._odraw:                        # a wheel / "each player draws": punishers fire
+                    for d in engines + by_card.get(n, []):
+                        if d["when"] == "opp_draw":
+                            dealt += opp * d["amount"] * self._odraw[n]
                 if n in self._clones:                       # enters as a copy of the best drain creature
                     tgt = max((x for x in perms + tokens if x.is_type("creature")), key=etb_value, default=None)
                     if tgt is not None and etb_value(tgt) > 0:

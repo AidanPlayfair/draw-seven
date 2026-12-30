@@ -560,3 +560,23 @@ class TestCardNames(unittest.TestCase):
         p = Profile(kits=[Kit("x", [{"Starfleet HQ, Under Assault": 0}, {"Swamp": 0}])])
         self.assertEqual(canonical_names(p, db), 1)
         self.assertEqual(p.kits[0].slots[0], {"Phyrexian Tower": 0})
+
+
+class TestOpponentDraws(unittest.TestCase):
+    def test_nekusar_pings_on_draws_and_wheels(self):
+        from goldfish.profile import read_drains
+        db = _db()
+        nek = Card("Nekusarish", 5, "Legendary Creature — Zombie Wizard", "{2}{U}{B}{R}", "UBR", "UBR", power=2.0, oracle=(
+            "At the beginning of each player's draw step, that player draws an additional card.\n"
+            "Whenever an opponent draws a card, Nekusarish deals 1 damage to that player."))
+        db.add(nek)
+        db.add(Card("Wheelish", 3, "Sorcery", "{2}{R}", "R", "R", oracle="Each player discards their hand, then draws seven cards."))
+        db.add(Card("Tri", 0, "Land", produced="UBR"))
+        d = read_drains(nek, True)
+        self.assertEqual((d[0]["when"], d[0]["amount"]), ("opp_draw", 1))
+        sim = Simulator(["Tri"] * 40 + ["Wheelish"] + ["Filler"] * 58, nek, db, Profile(drains=d, opponents=3, life=40))
+        sim.check_colors = False
+        order = ["Tri"] * 9 + ["Wheelish"] + ["Filler"] * 89
+        dmg = sim.damage_by_turn(order, 7, 7)
+        # Nekusar out on turn 5; turn 6: wheel (3 opponents x 7) + their draw steps (2 cards each) ...
+        self.assertGreaterEqual(dmg["dealt"][-1], 3 * 7 + 3 * 2)
