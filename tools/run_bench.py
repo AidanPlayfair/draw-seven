@@ -37,10 +37,12 @@ def main():
         answers[tag] = {r["name"]: o for r, o in zip(cards, outs)}
     rp = os.path.join(T.WORK, "readings.json")
     json.dump(answers, open(rp, "w"), indent=1)
+    api.upload_file(path_or_fileobj=rp, path_in_repo="bench/readings.json", repo_id=repo,
+                    commit_message="behaviour benchmark: model readings")
     T.log("simulating")
     out = os.path.join(T.WORK, "impact.json")
     T.sh(f"cd {T.ROOT} && python tools/bench_impact.py {rp} --games 2000 --decks 200 --out {out}")
-    for f in ("impact.json", "readings.json"):
+    for f in ("impact.json",):
         api.upload_file(path_or_fileobj=os.path.join(T.WORK, f), path_in_repo=f"bench/{f}", repo_id=repo,
                         commit_message=f"behaviour benchmark: {f}")
     T.log(f"uploaded to {repo}/bench")

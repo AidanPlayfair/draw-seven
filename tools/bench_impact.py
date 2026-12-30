@@ -110,6 +110,9 @@ def _sim(deck: dict, games: int, seed: int = 7):
             args.fn(args)
         except SystemExit:
             return None
+        except Exception as e:                 # a network hiccup (Spellbook, Scryfall): skip this deck
+            print(f"  sim failed for {deck['name']}: {e}", file=sys.__stderr__, flush=True)
+            return None
     try:
         res = json.loads(out.getvalue().strip().splitlines()[-1])["result"]
     except Exception:
@@ -152,8 +155,8 @@ def sim_impact(tags: dict, gold: dict, decks: list, games: int) -> dict:
             finally:
                 battle._OVERRIDES = full
                 battle.EXTRA.clear()
-        if not res.get("answer"):
-            continue
+        if not res.get("answer") or any(res.get(t) is None for t in conds):
+            continue                                   # every condition must have run for a fair comparison
         rows.append({"deck": d["name"], "held": d["held"], **res})
         print(f"[{i + 1}/{len(decks)}] {d['name']}: " + ", ".join(
             f"{t} {r['t8']:.2f}" for t, r in res.items() if r), file=sys.stderr, flush=True)
