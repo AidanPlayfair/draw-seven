@@ -128,6 +128,13 @@ def upload(results):
         log("no HF_TOKEN secret: skipping upload (files are in /kaggle/working)")
         return
     api = HfApi(token=tok)
+    global HF_USER
+    try:
+        who = api.whoami()
+        HF_USER = who["name"]
+        log(f"Hugging Face account: {HF_USER} (token role: {who.get('auth', {}).get('accessToken', {}).get('role', '?')})")
+    except Exception as e:
+        log(f"could not look up the token's account: {e}")
     card = readme(results)
     for repo, folder in ((NAME, "merged"), (NAME + "-MLC", "mlc"), (NAME + "-GGUF", "gguf")):
         path = os.path.join(WORK, folder)
