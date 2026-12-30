@@ -369,6 +369,25 @@ Changer limits follow the bracket you compare with: none for exhibition and core
 upgraded, or set `--gc-limit N`. Game Changers and prices are shown next to each card. Small brackets (e.g. cEDH pages for niche commanders) are built from few
 decks, so read their averages loosely.
 
+## Deck-specific advice
+
+The Recommend tab's **For this list** section reads your deck's own plan, not just the commander's
+EDHREC page. It finds the themes your cards build (tokens, +1/+1 counters, sacrifice, graveyard,
+landfall, a creature type, ...) and what the list is short of: payoffs for a well-fed engine, more
+enablers for its payoffs, cheap on-plan cards, protection for a commander that drives the plan,
+recursion, the roles decks at your bracket run, lands and colour fixing. For each gap it lists cards
+that do that job, legal and in your colours, bracket and budget, ranked by how they fit this list:
+how often real decks play them with your distinctive cards, the commander's EDHREC synergy, and
+creature type. Cards in the simulator's winning lines are never suggested as cuts, and once the
+Optimize step has run its measured value of each card is used too.
+
+**Keep or mulligan?** (Mulligan tab) plays a specific seven, dealt at random or typed in, against a
+fresh seven and says which finishes faster.
+
+With the on-device AI chosen, **Re-rank with the on-device AI** asks the model to pick from each
+shortlist and say why; it can't add cards that aren't on the list. How it was trained and how it's
+benchmarked: [docs/ADVICE.md](docs/ADVICE.md); results in `bench/`.
+
 ## What the model does and doesn't do
 
 * Multiplayer: you draw on turn 1. Free mulligan to 7, then London mulligans to 6 and 5, with a simple

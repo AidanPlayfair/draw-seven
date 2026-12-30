@@ -1,0 +1,219 @@
+{
+ "about": "50 cards released Oct 2026 or later, in no training data; labelled by hand against docs/CARD_SCHEMA.md (35 sampled from win-relevant text, 15 from the rest).",
+ "cards": {
+  "Way of the Deathbringer": {},
+  "Puppet Crafting": {},
+  "Obsidian Order Operative": {},
+  "Worf, Son of Mogh": {
+   "anthem": [
+    [
+     1,
+     "officer",
+     true
+    ]
+   ]
+  },
+  "The Everforger": {},
+  "Entrust the Spark": {},
+  "Tam, the Possibility": {
+   "proliferate": "activated"
+  },
+  "Reconnaissance Partition": {
+   "land_ramp": 1
+  },
+  "Mass Polymorph": {},
+  "The City on the Edge of Forever": {
+   "burn": [
+    2,
+    "each"
+   ]
+  },
+  "Pattern Buffer Preservation": {},
+  "Xenobotanist": {},
+  "Way of the Wildspeaker": {},
+  "Seven of Nine, Tertiary Adjunct": {},
+  "Chekov and McCoy": {},
+  "Hallway Heckler // Vicious Verse": {
+   "burn": [
+    1,
+    "one"
+   ]
+  },
+  "Captain Jonathan Archer": {
+   "tokens": [
+    [
+     "now",
+     1,
+     1,
+     1,
+     {
+      "types": "green dog"
+     }
+    ]
+   ]
+  },
+  "Worf, Still Not Merry": {
+   "tokens": [
+    [
+     "attack",
+     1,
+     1.0,
+     1.0,
+     {
+      "types": "blue faerie"
+     }
+    ]
+   ]
+  },
+  "Captain Michael Burnham": {
+   "trample": true,
+   "landfall_drain": [
+    {
+     "amount": 1,
+     "each": true
+    }
+   ]
+  },
+  "M'Ress, Crew Coordinator": {
+   "tokens": [
+    [
+     "landfall",
+     2,
+     1.0,
+     1.0,
+     {
+      "types": "red officer"
+     }
+    ]
+   ]
+  },
+  "Kang, Suspicious Captain": {},
+  "Shatterwing Pegasus": {},
+  "Nissa, Leyline Tamer": {},
+  "T'Challa, the Black Panther": {
+   "counters": [
+    {
+     "when": "cast",
+     "n": 2,
+     "on": "self"
+    }
+   ]
+  },
+  "Prudent Fateseer // Peer Review": {},
+  "Avacyn, Angel of Horror": {},
+  "Captain Janeway, Endgame": {
+   "tokens": [
+    [
+     "hit",
+     1,
+     1.0,
+     1.0,
+     {
+      "types": "red officer"
+     }
+    ]
+   ]
+  },
+  "Eardrum Rattler": {},
+  "Worf, Honor-Bound Warrior": {},
+  "Starfleet Security": {
+   "haste": true
+  },
+  "Thickest in the Thicket": {
+   "counters": [
+    {
+     "when": "now",
+     "n": 3,
+     "on": "one"
+    }
+   ]
+  },
+  "Identity Echo": {},
+  "Return to the Light Realms": {},
+  "Dominion Supervisor": {
+   "counters": [
+    {
+     "when": "now",
+     "n": 1,
+     "on": "one"
+    }
+   ]
+  },
+  "Captain James T. Kirk": {
+   "tokens": [
+    [
+     "now",
+     1,
+     1,
+     1,
+     {
+      "types": "red officer"
+     }
+    ],
+    [
+     "attack",
+     1,
+     1,
+     1,
+     {
+      "types": "red officer"
+     }
+    ]
+   ]
+  },
+  "Tangleweave Armor": {
+   "gear": {
+    "power": 3,
+    "grants": [],
+    "equip": 4
+   }
+  },
+  "Way of the Pyromancer": {},
+  "Infinite Coursework": {},
+  "Awaken the Inferno": {
+   "counters": [
+    {
+     "when": "now",
+     "n": 1,
+     "on": "one"
+    }
+   ]
+  },
+  "Khan, Despot by Design": {
+   "trample": true,
+   "burn": [
+    1,
+    "each"
+   ]
+  },
+  "Assimilate the Wounded": {},
+  "Janice Rand, Essential Aide": {
+   "counters": [
+    {
+     "when": "attack",
+     "n": 1,
+     "on": "one"
+    }
+   ]
+  },
+  "Charge the Sanctum": {
+   "pump": [
+    {
+     "when": "now",
+     "amount": 2,
+     "each": null,
+     "double strike": false,
+     "infect": false,
+     "haste": false
+    }
+   ]
+  },
+  "K't'inga-Class Battle Cruiser": {},
+  "Theorix Metamage // Omit Variables": {},
+  "Theorix Charm": {},
+  "Conquest Mission": {},
+  "Way of the Paradox": {},
+  "Energize": {},
+  "Glava, Five-Advents Mage": {}
+ }
+}

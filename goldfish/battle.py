@@ -635,7 +635,7 @@ def _more(e: dict, s: str, o: str, trig, front: str, is_creature: bool, oneshot:
                 w = "enchantment" if w in ("shrine", "aura", "saga", "class", "room") else "artifact"
             kinds.append(w if w in ("creature", "artifact", "enchantment", "land") else "creature")
         n = num(m.group(6) or m.group(7))
-        if n:
+        if n and "land" not in kinds:                    # lands entering is landfall, read elsewhere
             e["drain"] = [{"when": "etb", "amount": n, "kind": "|".join(dict.fromkeys(kinds))}]
     # The Scarab God: upkeep drain per creature of a type
     m = re.search(r"at the beginning of your upkeep, each opponent loses x life[^.]*where x is the number of ([a-z]+) you control", s)
@@ -654,7 +654,7 @@ def _more(e: dict, s: str, o: str, trig, front: str, is_creature: bool, oneshot:
         if tot:
             e.setdefault("attack_drain", []).append({"amount": tot, "per": "once", "each": "each opponent" in s})
     # Ajani's Anguish: a permanent whose enter trigger burns
-    m = re.search(r"^when (~|this [a-z]+) enters, (it|~) deals (x|\w+) damage to (any target|target player|target opponent|each opponent)", s)
+    m = re.search(r"^when (~|this [a-z]+) enters, (it|~|he|she|they) deals (x|\w+) damage to (any target|target player|target opponent|each opponent)", s)
     if m and not oneshot and "burn" not in e:
         e["burn"] = ("x" if m.group(3) == "x" else num(m.group(3)), "each" if m.group(4) == "each opponent" else "one")
     # Vraska's Fall: poison mixed into another clause

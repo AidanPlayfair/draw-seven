@@ -290,7 +290,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/handcheck.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -827,6 +827,9 @@ async function analyze() {
   if (sg) drawSuggest(sg); else note("r-suggest", "EDHREC recommendations need a commander. " + lastErr());
   if (t16) $("r-suggest").insertAdjacentHTML("beforeend", drawTop16(t16));
   tabState("suggest", sg || t16 ? "done" : "err");
+  say("Finding what this list is missing…");
+  ADV = await one(Math.min(1, n - 1), "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked });
+  if (ADV) drawAdvice(ADV);
 
   if ($("skipmull").checked) { note("r-mulligan", "Skipped (More settings)."); tabState("mulligan", "done"); }
   else {
@@ -835,6 +838,7 @@ async function analyze() {
     const mu = await parallelSim("mulligan", sa, mg, seed);
     if (mu) { drawMull(mu); tabState("mulligan", "done"); } else { note("r-mulligan", lastErr()); tabState("mulligan", "err"); }
   }
+  addHandCheck();
 
   if ($("skipopt").checked) { note("r-optimize", "Skipped (More settings)."); tabState("optimize", "done"); }
   else {
@@ -875,10 +879,106 @@ async function analyze() {
           cmp = await parallelSim("compare", a, games, seed);
         }
         drawOptimize({ meta, plan, cmp, values }); tabState("optimize", "done");
+        if (ADV) {
+          const vals = Object.fromEntries(values.map((v) => [v.card, v.delta[T - 1]]));
+          const again = await one(0, "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked, values: vals });
+          if (again) { again.measured = true; ADV = again; drawAdvice(ADV); }
+        }
       }
     }
   }
   say("Done");
+}
+
+
+// ---------- deck-specific gaps, fills and cuts (goldfish/deckai.py) ----------
+let ADV = null;
+function drawAdvice(d) {
+  let box = $("advice");
+  if (!box) { $("r-suggest").insertAdjacentHTML("afterbegin", `<div id="advice"></div>`); box = $("advice"); }
+  const th = (d.summary.themes || []).map((t) => `${esc(themeName(t.theme))} <span class="hint">${t.enablers} enablers · ${t.payoffs} payoffs${t.commander ? " · commander" : ""}</span>`);
+  let h = `<h2 class="sec">For this list</h2>`;
+  h += th.length ? `<p class="lead">Plan the deck is built around: ${th.join("; ")}</p>` : `<p class="hint">No strong card-type or mechanic theme found; gaps below are about roles and mana.</p>`;
+  if (!d.gaps.length) h += `<p>No clear gaps: the deck's themes are balanced and its roles are in the normal range for its bracket.</p>`;
+  for (const g of d.gaps) {
+    h += `<div class="gap"><h3>${esc(cap(g.label))}: ${esc(g.why)}</h3><p class="hint">About ${g.need} card${g.need > 1 ? "s" : ""}. Ranked by fit to this list: co-play with your cards, the commander's EDHREC synergy, and how many of your themes a card also helps.</p>`;
+    h += sugList(g.cards.map((c) => ({ ...c, why: c.why.length ? c.why.join("; ") : "" })));
+    h += `<div class="aipicks" id="ai-${cssId(g.id)}"></div></div>`;
+  }
+  if (d.cuts.length) {
+    h += `<h3>Weakest fits</h3><p class="hint">${d.measured ? "Includes the simulator's test of each card (Optimize tab), so cards your winning lines need rank last." : "By fit to the deck's themes and roles; cards in the simulator's winning lines are never listed. Run with Optimize on to add the simulator's test of each card."}</p>`;
+    h += sugList(d.cuts.map((c) => ({ ...c, why: c.why.join("; ") })));
+    h += `<div class="aipicks" id="ai-cuts"></div>`;
+  }
+  h += `<p><button id="aiadvice" class="secondary">Re-rank with the on-device AI</button> <span class="hint" id="aiadvstat">Uses the model chosen under On-device AI. It only picks from the cards listed above.</span></p>`;
+  box.innerHTML = h;
+  $("aiadvice").onclick = aiAdvice;
+}
+const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+const cssId = (s) => s.replace(/[^a-z0-9]/gi, "_");
+function themeName(t) {
+  if (t.startsWith("tribe:")) return t.slice(6) + " tribal";
+  return { counters: "+1/+1 counters", spells: "instants and sorceries" }[t] || t;
+}
+function pickJSON(text, key, allowed) {
+  text = (text || "").replace(/<think>[\s\S]*?<\/think>/g, "");
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return [];
+  let d; try { d = JSON.parse(m[0]); } catch { try { d = JSON.parse(m[0].replace(/,\s*([}\]])/g, "$1")); } catch { return []; } }
+  const low = new Map(allowed.map((a) => [a.toLowerCase(), a]));
+  const out = [], seen = new Set();
+  for (const p of d[key] || []) {
+    const real = low.get(String((p && p.card) || p || "").toLowerCase().trim());
+    if (real && !seen.has(real)) { seen.add(real); out.push({ name: real, why: (p && p.why) || "" }); }
+  }
+  return out;
+}
+async function aiAdvice() {
+  if (!ADV) return;
+  if (!navigator.gpu) { $("aiadvstat").textContent = "On-device AI needs WebGPU (Chrome or Edge on a computer, or Safari 26+)."; return; }
+  const btn = $("aiadvice"); btn.disabled = true;
+  try {
+    const pick = $("aimodel").value;
+    if (!llm || llmModel !== pick) { $("aiadvstat").textContent = "Loading the model (first time downloads it)…"; llm = await loadModel(pick); llmModel = pick; }
+    const ask = async (p) => {
+      const user = p.user + (/qwen3/i.test(llm.id) ? " /no_think" : "");
+      const r = await llm.eng.chat.completions.create({ temperature: 0, max_tokens: 600, messages: [{ role: "system", content: p.system }, { role: "user", content: user }] });
+      return r.choices[0].message.content || "";
+    };
+    let i = 0;
+    for (const g of ADV.gaps) {
+      $("aiadvstat").textContent = `AI reading gap ${++i} of ${ADV.gaps.length}…`;
+      const picks = pickJSON(await ask(g.prompt), "picks", g.allowed);
+      const info = new Map(g.cards.map((c) => [c.name, c]));
+      $("ai-" + cssId(g.id)).innerHTML = picks.length ? `<h4>AI picks</h4>` + sugList(picks.map((p) => ({ ...(info.get(p.name) || {}), name: p.name, why: p.why }))) : `<p class="hint">The AI gave no usable picks for this gap.</p>`;
+    }
+    if (ADV.cuts.length) {
+      $("aiadvstat").textContent = "AI reading the cut list…";
+      const cuts = pickJSON(await ask(ADV.cut_prompt), "cuts", ADV.cut_allowed);
+      $("ai-cuts").innerHTML = cuts.length ? `<h4>AI's cuts</h4>` + sugList(cuts) : "";
+    }
+    $("aiadvstat").textContent = "Done. AI picks come only from the shortlists above; legality, colours, bracket and budget were checked before it saw them.";
+  } catch (e) { $("aiadvstat").textContent = "The AI couldn't run: " + e.message; }
+  btn.disabled = false;
+}
+// ---------- keep or mulligan a specific seven ----------
+function addHandCheck() {
+  if ($("handcheck")) return;
+  $("r-mulligan").insertAdjacentHTML("beforeend", `<div id="handcheck"><h3>Keep or mulligan?</h3>
+    <p class="hint">Deal a seven, or type your own (one card per line). The simulator plays that exact hand against a fresh seven.</p>
+    <textarea id="handin" rows="4" placeholder="Leave empty to deal one at random"></textarea>
+    <p><button id="handbtn" class="secondary">Check this hand</button></p><div id="handout"></div></div>`);
+  $("handbtn").onclick = async () => {
+    $("handout").innerHTML = '<p class="hint">Playing it out…</p>';
+    const typed = $("handin").value.split("\n").map((x) => x.replace(/^\d+x?\s+/, "").trim()).filter(Boolean);
+    const d = await one(0, "hand", simArgs().join(" "), { hand: typed.length ? typed : null, games: 200, seed: Math.floor(Math.random() * 1e9) });
+    if (!d) { $("handout").innerHTML = `<p class="hint">${esc(lastErr())}</p>`; return; }
+    if (d.error) { $("handout").innerHTML = `<p class="hint">${esc(d.error)}</p>`; return; }
+    const diff = d.deck_turn - d.keep_turn;
+    $("handout").innerHTML = `<div class="chips">${d.hand.map((n) => chip(n)).join("")}</div>
+      <p class="big">${d.keep ? "Keep" : "Mulligan"} <small>${Math.abs(diff) < 0.05 ? "about as fast as a fresh seven" : `${Math.abs(diff).toFixed(1)} turns ${diff > 0 ? "faster" : "slower"} than a fresh seven`} (average win turn ${d.keep_turn} vs ${d.deck_turn}; ${d.lands} land${d.lands === 1 ? "" : "s"}; ${d.games} games)</small></p>`;
+    if (!typed.length) $("handin").value = d.hand.join("\n");
+  };
 }
 
 // ---------- compare and limited (separate runs) ----------
