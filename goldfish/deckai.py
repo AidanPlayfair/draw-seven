@@ -28,8 +28,8 @@ THEMES = {
                  r"that many plus one|additional \+1/\+1 counter|with \+1/\+1 counters? on (it|them)|for each \+1/\+1 counter|\bproliferate\b"),
     "sacrifice": (r"sacrifice (a|an|another|two|x) (other )?(nontoken )?(creature|artifact|permanent|token)s?\b[^.]*:|^sacrifice (a|another) |as an additional cost to cast this spell, sacrifice|\bexploit\b|\bcasualty\b|\bemerge\b|\bdevour\b",
                   r"whenever (a|another|one or more) (other )?(nontoken )?(creature|creatures|artifact|permanent|token)s? (you control )?(die|dies|is put into a graveyard)|whenever you sacrifice|whenever a creature dies"),
-    "graveyard": (r"\bmills?\b|\bsurveil\b|discard (a|two|three|x|your hand|any number)|put the top [^.]* into your graveyard|\bdredge\b|\bself-mill\b",
-                  r"from your graveyard|\bflashback\b|\bunearth\b|\bescape\b|card(s)? in your graveyard|\bdelve\b|\bthreshold\b|\bdisturb\b|\bembalm\b|\beternalize\b|\bretrace\b|\bjump-start\b|\bdescend\b"),
+    "graveyard": (r"\bmills?\b|\bsurveil\b|discard (a|two|three|x|your hand|any number)|put [^.]* into your graveyard|\bdredge\b|\bself-mill\b",
+                  r"from (your|a|their) graveyards?|\bflashback\b|\bunearth\b|\bescape\b|card(s)? in your graveyard|\bdelve\b|\bthreshold\b|\bdisturb\b|\bembalm\b|\beternalize\b|\bretrace\b|\bjump-start\b|\bdescend\b"),
     "spells": (r"^$",
                r"whenever you cast (an? )?(instant or sorcery|noncreature|instant|sorcery) spell|\bmagecraft\b|\bprowess\b|copy (target|that) (instant|sorcery)|"
                r"instant and sorcery spells you cast|instants? and sorcer(y|ies) cards? in your graveyard|\bstorm\b"),
@@ -463,7 +463,7 @@ def _score(c, gap, v: DeckView, coplay, deck_names, edh: dict | None = None) -> 
 
 # --------------------------------------------------------------------------- cuts
 def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = None,
-               protect: set[str] | None = None) -> list[dict]:
+               protect: set[str] | None = None, edh: dict | None = None) -> list[dict]:
     """Every nonland card, least useful to this list first. `values` = simulator leave-one-out deltas if known."""
     from .suggest import bracket_norms, role_tags
     norms = bracket_norms().get(str(v.bracket or 3)) or {}
@@ -477,14 +477,18 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         roles = role_tags(c)
         protected = [r for r in roles if v.roles[r] <= (norms.get(r) or {}).get("low", 0)]
         co = coplay.lift(c.name, [n for n in deck_names if n != c.name]) if coplay else 0.0
-        s = 1.2 * len(on_plan) + 0.8 * len(roles) + 1.4 * co - 0.2 * max(0, c.mv - 4)
+        pop = -math.log(c.edhrec_rank or 30000) / 4 + 2.5 if c.edhrec_rank else -0.5
+        inc = ((edh or {}).get(c.name) or {}).get("inclusion", 0.0)
+        s = 1.2 * len(on_plan) + 0.8 * len(roles) + 1.4 * co - 0.2 * max(0, c.mv - 4) + 0.8 * pop + 3.0 * inc
         if c.game_changer:
             s += 1.0
         if values and c.name in values:
             s += -6 * values[c.name]                     # value < 0 means the deck is worse without it
         why = []
-        if not on_plan:
+        if not on_plan and v.themes:
             why.append("does nothing for the deck's themes")
+        if edh and inc < 0.05:
+            why.append("rarely played with this commander")
         if c.mv >= 6:
             why.append(f"costs {c.mv:g}")
         if not roles:
@@ -737,7 +741,7 @@ def advise(v: DeckView, db, edh: dict | None = None, coplay: CoPlay | None = Non
             x["game_changer"] = bool(getattr(db.get(x["name"]), "game_changer", False))
         out.append({**g, "label": theme_label(g["theme"]) if g.get("theme") else ROLE_LABEL.get(g.get("role"), g["kind"]),
                     "cards": top[:per_gap], "prompt": rank_prompt(v, g, top, pick=min(5, len(top))), "allowed": [x["name"] for x in top]})
-    cuts = cut_scores(v, coplay, values=values, protect=protect)[:12]
+    cuts = cut_scores(v, coplay, values=values, protect=protect, edh=edh)[:12]
     return {"summary": v.summary(), "gaps": out, "cuts": cuts[:8], "cut_prompt": cut_prompt(v, cuts, pick=5),
             "cut_allowed": [c["name"] for c in cuts], "gap_prompt": gap_prompt(v, gaps) if len(gaps) > 1 else None,
             "gap_ids": [g["id"] for g in gaps]}
