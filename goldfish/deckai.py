@@ -482,7 +482,8 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         s = 1.2 * len(on_plan) + 0.8 * len(roles) + 1.4 * co - 0.2 * max(0, c.mv - 4) + 0.8 * pop + 3.0 * inc
         if c.game_changer:
             s += 1.0
-        if values and c.name in values:
+        interaction = bool(roles & {"removal", "counterspell", "board wipe", "protection"})
+        if values and c.name in values and not interaction:
             s += -6 * values[c.name]                     # value < 0 means the deck is worse without it
         why = []
         if not on_plan and v.themes:
@@ -491,6 +492,8 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
             why.append("rarely played with this commander")
         if c.mv >= 6:
             why.append(f"costs {c.mv:g}")
+        if interaction:
+            why.append("interaction: judged by fit and popularity, since a goldfish can't value it")
         if not roles:
             why.append("fills no role")
         out.append({"name": c.name, "score": round(s, 3), "keep_for": protected, "why": why, "mv": c.mv, "type": c.type_line,
