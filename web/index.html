@@ -228,7 +228,7 @@
         <label class="check"><input type="checkbox" id="skipmull"> Skip mulligan tuning</label>
         <label class="check"><input type="checkbox" id="skipopt"> Skip the optimized list (much faster)</label>
       </details>
-      <p class="hint">Interaction = removal, counterspells and board wipes. A goldfish never needs them, so the optimizer keeps at least this many (blank keeps what you have now).</p>
+      <p class="hint">Interaction = removal, counterspells and board wipes. A goldfish never needs them, so the optimizer keeps at least this many. Blank: what you have now, or the low end of what decks at your bracket run, whichever is less.</p>
     </div>
 
     <div class="pane" id="pane-compare">
@@ -685,6 +685,15 @@ function drawSuggest(d) {
   if (d.gc_room !== null && d.gc_room !== undefined && d.gc_room <= 0) h += `<p class="hint">No Game Changer slots left in this bracket, so none are recommended. The Optimize tab can still swap one Game Changer for another.</p>`;
   h += `<h3>Card types</h3>` + vsBars(Object.entries(d.types).filter(([k]) => k !== "Land").map(([k, [y, a]]) => ({ label: k, you: y, avg: a })));
   h += `<h3>Mana curve (nonland)</h3>` + vsBars(Object.entries(d.curve).filter(([, [y, a]]) => y || a >= 0.5).map(([k, [y, a]]) => ({ label: "MV " + k, you: y, avg: a })));
+  if (d.norms && d.norms.length) {
+    const top = Math.max(...d.norms.map((x) => Math.max(x.have, x.high)), 1);
+    h += `<h3>Against typical bracket ${d.norm_bracket} decks</h3><p class="hint">Bar: your count. Shaded range: the middle half of EDHREC average decks at this bracket; the line is the typical count.</p><div class="hbars">` +
+      d.norms.map((x) => `<div class="hb"><span class="hb-l">${esc(x.label)}</span><span class="hb-t" style="position:relative">` +
+        `<span style="position:absolute;left:${100 * x.low / top}%;width:${100 * (x.high - x.low) / top}%;top:0;bottom:0;background:var(--line)"></span>` +
+        `<span class="hb-f ${x.verdict === "ok" ? "" : "avg"}" style="position:relative;width:${100 * x.have / top}%;opacity:.85"></span>` +
+        `<span style="position:absolute;left:${100 * x.typical / top}%;top:-2px;bottom:-2px;width:2px;background:var(--ink)"></span></span>` +
+        `<span class="hb-v">${x.have} <span class="hint">(${x.low}–${x.high})</span>${x.verdict === "low" ? ' <span class="warn">low</span>' : x.verdict === "high" ? " high" : ""}</span></div>`).join("") + `</div>`;
+  }
   const roles = Object.entries(d.roles).sort((a, b) => b[1] - a[1]);
   h += `<h3>Roles in the deck</h3>` + hbars(roles.map(([k, v]) => ({ label: esc(k), value: v, text: String(v), cls: "soft" })));
   if (d.adds.length) h += `<h3>Recommended adds</h3>` + sugList(d.adds);

@@ -74,14 +74,26 @@ def role_tags(c: Card) -> set[str]:
         tags.add("draw")
     if "counter target" in o:
         tags.add("counterspell")
-    if re.search(r"(destroy|exile) target (creature|artifact|enchantment|permanent|nonland)", o):
+    if re.search(r"(destroy|exile) (up to (one|two|three) )?(another )?target (creature|artifact|enchantment|permanent|nonland|planeswalker|attacking|tapped|nontoken|noncreature|legendary|card)", o) or \
+            re.search(r"deals? (\d+|x|damage equal to [^.]*) (damage )?to (target|any target|another target|up to one target)( creature| planeswalker| attacking)?", o) or \
+            re.search(r"target creature (an opponent controls |you don't control )?gets -(\d+|x)/-(\d+|x)", o) or \
+            re.search(r"\bfights? (another )?(target|up to one target)", o) or \
+            re.search(r"(target player|target opponent|each opponent) sacrifices (a|an|that many|two)", o) or \
+            re.search(r"return (target|up to one target) (nonland permanent|creature|permanent|artifact|enchantment)[^.]* to (its|their) owner's hand", o) or \
+            re.search(r"(put|shuffle)s? (target|it) (nonland permanent|creature|permanent)?[^.]*into (its|their) owner's library", o) or \
+            re.search(r"gain control of target (creature|artifact|permanent)", o) or \
+            re.search(r"the owner of target (permanent|creature|nonland permanent) shuffles it", o):
         tags.add("removal")
     if re.search(r"(put|return)s? (target|a|up to one target) creature card from (a|your|their|an opponent's) "
                  r"graveyard (onto|to) the battlefield", o):
         tags.add("reanimation")
     if "sacrifice a creature" in o and ":" in o:
         tags.add("sac outlet")
-    if re.search(r"(destroy|exile) all (creatures|nonland permanents|artifacts|other)", o):
+    if re.search(r"(destroy|exile) all (creatures|nonland permanents|artifacts|other|nonland|permanents|enchantments|attacking)", o) or \
+            re.search(r"(all|each) (other )?creatures? (gets?|get) -(\d+|x)/-(\d+|x)", o) or \
+            re.search(r"deals? (\d+|x|damage equal to [^.]*) (damage )?to each (other )?(creature|nonland|non-|player and each creature)", o) or \
+            re.search(r"return (all|each) (nonland permanents|creatures|other nonland|nonland)[^.]* to (its|their) owners'? hands?", o) or \
+            re.search(r"each player sacrifices (all|each|x|that many|three|two)", o):
         tags.add("board wipe")
     if re.search(r"return (target|up to \w+ target) [^.]*card[^.]* from your graveyard to your hand", o):
         tags.add("recursion")
@@ -186,6 +198,56 @@ def bracket_number(key) -> int | None:
         if k in (b["name"].lower(), b["edhrec"]):
             return n
     return {"core": 2, "upgraded": 3, "optimized": 4, "cedh": 5}.get(k)
+
+
+_NORMS = None
+NORM_ROLES = [("interaction", "Interaction (removal, wipes, counters)"), ("removal", "Removal"), ("board wipe", "Board wipes"),
+              ("counterspell", "Counterspells"), ("ramp", "Ramp"), ("draw", "Card draw"), ("tutor", "Tutors"), ("lands", "Lands")]
+
+
+def bracket_norms() -> dict:
+    """What EDHREC average decks at each bracket run (data/bracket_norms.json, from tools/bracket_norms.py)."""
+    global _NORMS
+    if _NORMS is None:
+        import json
+        import os
+        _NORMS = {}
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "bracket_norms.json")
+        try:
+            if os.path.exists(path):
+                with open(path) as f:
+                    _NORMS = json.load(f)
+            else:
+                from .net import IN_BROWSER, fetch
+                if IN_BROWSER:
+                    _NORMS = json.loads(fetch(os.environ.get("GOLDFISH_SITE", "") + "data/bracket_norms.json"))
+        except Exception:
+            _NORMS = {}
+    return _NORMS
+
+
+def norm_check(roles: dict, lands: int, bracket: int | None) -> list[dict]:
+    """The deck's counts against what decks at its bracket typically run."""
+    n = bracket_norms().get(str(bracket or 3))
+    if not n:
+        return []
+    have = dict(roles)
+    have["lands"] = lands
+    have["interaction"] = sum(roles.get(k, 0) for k in ("removal", "board wipe", "counterspell"))
+    out = []
+    for k, label in NORM_ROLES:
+        if k not in n:
+            continue
+        v, lo, typ, hi = have.get(k, 0), n[k]["low"], n[k]["typical"], n[k]["high"]
+        verdict = "low" if v < lo else ("high" if v > hi else "ok")
+        out.append({"role": k, "label": label, "have": v, "low": lo, "typical": typ, "high": hi, "verdict": verdict})
+    return out
+
+
+def interaction_floor(bracket: int | None) -> int | None:
+    """How much interaction to keep at a bracket: the lower quartile of real decks there."""
+    n = bracket_norms().get(str(bracket)) if bracket else None
+    return int(round(n["interaction"]["low"])) if n and "interaction" in n else None
 
 
 def deck_bracket(gc: int, fast: int, two_card: int) -> int:
@@ -341,7 +403,7 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
     themes = [(t.get("value"), t.get("slug"), t.get("count")) for t in (edh.get("panels") or {}).get("taglinks", [])]
     return {
         "commander": deck.commanders, "identity": identity, "theme": theme, "shape": sh,
-        "bracket": (f"Bracket {num} ({BRACKETS[num]['name']})" if num else bracket), "edhrec_page": slug,
+        "bracket": (f"Bracket {num} ({BRACKETS[num]['name']})" if num else bracket), "edhrec_page": slug, "bracket_key": num,
         "fast_mana": fast_now, "fast_room": fast_room,
         "target_types": t_types, "target_curve": t_curve, "type_delta": type_delta, "curve_delta": curve_delta,
         "need_types": need_types, "need_mv": need_mv, "over_types": over_types, "over_mv": over_mv,
@@ -369,7 +431,9 @@ def report_json(r: dict) -> dict:
             "fast_mana": r.get("fast_mana", 0), "fast_room": r.get("fast_room"),
             "max_price": f.max_price if f else None,
             "adds": [sug(x) for x in r["adds"]], "fill": [sug(x) for x in r["fill"]], "cuts": [sug(x) for x in r["cuts"]],
-            "themes": [{"name": v, "slug": slug, "decks": n} for v, slug, n in r["themes"][:12]]}
+            "themes": [{"name": v, "slug": slug, "decks": n} for v, slug, n in r["themes"][:12]],
+            "norms": norm_check(dict(sh.roles), sh.lands, bracket_number(r.get("bracket_key")) or 3),
+            "norm_bracket": bracket_number(r.get("bracket_key")) or 3}
 
 
 def format_report(r: dict) -> str:
@@ -379,6 +443,13 @@ def format_report(r: dict) -> str:
     L.append("Compared with: EDHREC " + (f"{r['bracket']} bracket" if r["bracket"] else "average of all decks")
              + " (change with --bracket)")
     L.append(f"Deck size: {r['deck_size']} (lands {sh.lands}, nonland {sh.nonland})")
+    nb = bracket_number(r.get("bracket_key")) or 3
+    rows = norm_check(dict(sh.roles), sh.lands, nb)
+    if rows:
+        L.append(f"Against typical bracket {nb} decks (EDHREC averages; low-typical-high):")
+        for x in rows:
+            flag = {"low": "  ← below most decks", "high": "  ← above most decks"}.get(x["verdict"], "")
+            L.append(f"  {x['label']:40s} {x['have']:>3}   {x['low']:g}–{x['typical']:g}–{x['high']:g}{flag}")
     if sh.game_changers:
         L.append(f"Game Changers ({len(sh.game_changers)}): " + ", ".join(sorted(sh.game_changers)))
     f = r.get("filters")

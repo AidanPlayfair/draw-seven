@@ -25,7 +25,7 @@ from .decklist import Deck
 from .net import FetchError
 from .profile import auto_fill
 from .sim import EMPTY
-from .suggest import BRACKETS, FAST_MANA_GC, Filters, bracket_number, deck_bracket, role_tags
+from .suggest import interaction_floor, BRACKETS, FAST_MANA_GC, Filters, bracket_number, deck_bracket, role_tags
 
 INTERACTION = {"removal", "counterspell", "board wipe"}
 _CTX: dict = {}
@@ -170,6 +170,7 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
             "flags": flags, "bracket": bracket,
             "commanders": deck.commanders, "format": fmt.name, "singleton": bool(fmt.commander),
             "interaction": sum(x["count"] for x in cards if x["interaction"]),
+            "interaction_floor": interaction_floor(ctx.bracket or ctx.deck_bracket) if fmt.edhrec else None,
             "near": [n for n in ctx.near if n in cands]}
 
 
@@ -215,7 +216,9 @@ def plan(meta_d: dict, value_list: list[dict], add_list: list[dict], min_interac
     val = {v["card"]: -score(v["delta"]) for v in value_list}          # how much worse without it
     cards = {c["name"]: c for c in meta_d["cards"]}
     inter = meta_d["interaction"]
-    floor = inter if min_interaction is None else min_interaction
+    # default: keep what the deck has, but never below what most decks at its bracket run
+    bf = meta_d.get("interaction_floor")
+    floor = (min(inter, bf) if bf is not None else inter) if min_interaction is None else min_interaction
     cut_pool = []
     for c in meta_d["cards"]:
         if c["land"] or c["name"] in keep:

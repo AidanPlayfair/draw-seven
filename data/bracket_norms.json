@@ -1,0 +1,317 @@
+{
+ "1": {
+  "decks": 148,
+  "removal": {
+   "low": 5.0,
+   "typical": 7.0,
+   "high": 9.8
+  },
+  "board wipe": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "counterspell": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.8
+  },
+  "ramp": {
+   "low": 6.0,
+   "typical": 9.0,
+   "high": 11.0
+  },
+  "draw": {
+   "low": 7.0,
+   "typical": 9.5,
+   "high": 13.0
+  },
+  "tutor": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "protection": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "recursion": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 1.0
+  },
+  "lands": {
+   "low": 35.0,
+   "typical": 36.0,
+   "high": 37.0
+  },
+  "game changers": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 0.0
+  },
+  "interaction": {
+   "low": 8.0,
+   "typical": 10.0,
+   "high": 13.0
+  },
+  "avg mana value": {
+   "low": 2.8,
+   "typical": 3.1,
+   "high": 3.4
+  }
+ },
+ "2": {
+  "decks": 148,
+  "removal": {
+   "low": 5.0,
+   "typical": 7.0,
+   "high": 10.0
+  },
+  "board wipe": {
+   "low": 1.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "counterspell": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.8
+  },
+  "ramp": {
+   "low": 6.0,
+   "typical": 8.0,
+   "high": 11.0
+  },
+  "draw": {
+   "low": 7.0,
+   "typical": 10.0,
+   "high": 12.0
+  },
+  "tutor": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "protection": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "recursion": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 1.0
+  },
+  "lands": {
+   "low": 35.0,
+   "typical": 36.0,
+   "high": 36.8
+  },
+  "game changers": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 0.0
+  },
+  "interaction": {
+   "low": 8.0,
+   "typical": 10.0,
+   "high": 13.0
+  },
+  "avg mana value": {
+   "low": 2.9,
+   "typical": 3.1,
+   "high": 3.4
+  }
+ },
+ "3": {
+  "decks": 148,
+  "removal": {
+   "low": 6.0,
+   "typical": 7.0,
+   "high": 10.0
+  },
+  "board wipe": {
+   "low": 1.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "counterspell": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 3.0
+  },
+  "ramp": {
+   "low": 7.0,
+   "typical": 9.0,
+   "high": 12.0
+  },
+  "draw": {
+   "low": 6.0,
+   "typical": 9.0,
+   "high": 12.8
+  },
+  "tutor": {
+   "low": 1.0,
+   "typical": 2.0,
+   "high": 3.0
+  },
+  "protection": {
+   "low": 0.0,
+   "typical": 2.0,
+   "high": 3.0
+  },
+  "recursion": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 1.0
+  },
+  "lands": {
+   "low": 35.0,
+   "typical": 35.0,
+   "high": 36.0
+  },
+  "game changers": {
+   "low": 1.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "interaction": {
+   "low": 8.2,
+   "typical": 11.0,
+   "high": 13.0
+  },
+  "avg mana value": {
+   "low": 2.9,
+   "typical": 3.1,
+   "high": 3.3
+  }
+ },
+ "4": {
+  "decks": 148,
+  "removal": {
+   "low": 5.0,
+   "typical": 6.0,
+   "high": 9.0
+  },
+  "board wipe": {
+   "low": 1.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "counterspell": {
+   "low": 0.0,
+   "typical": 2.0,
+   "high": 4.0
+  },
+  "ramp": {
+   "low": 7.0,
+   "typical": 10.0,
+   "high": 13.0
+  },
+  "draw": {
+   "low": 6.0,
+   "typical": 8.0,
+   "high": 12.0
+  },
+  "tutor": {
+   "low": 3.0,
+   "typical": 4.5,
+   "high": 6.0
+  },
+  "protection": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 3.0
+  },
+  "recursion": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 1.0
+  },
+  "lands": {
+   "low": 34.0,
+   "typical": 34.0,
+   "high": 35.0
+  },
+  "game changers": {
+   "low": 5.0,
+   "typical": 6.0,
+   "high": 8.0
+  },
+  "interaction": {
+   "low": 8.0,
+   "typical": 10.0,
+   "high": 14.0
+  },
+  "avg mana value": {
+   "low": 2.7,
+   "typical": 3.0,
+   "high": 3.2
+  }
+ },
+ "5": {
+  "decks": 148,
+  "removal": {
+   "low": 4.0,
+   "typical": 6.0,
+   "high": 7.8
+  },
+  "board wipe": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 1.0
+  },
+  "counterspell": {
+   "low": 1.0,
+   "typical": 5.5,
+   "high": 8.0
+  },
+  "ramp": {
+   "low": 12.0,
+   "typical": 17.0,
+   "high": 20.0
+  },
+  "draw": {
+   "low": 5.2,
+   "typical": 8.0,
+   "high": 10.8
+  },
+  "tutor": {
+   "low": 5.0,
+   "typical": 7.0,
+   "high": 9.0
+  },
+  "protection": {
+   "low": 0.0,
+   "typical": 1.0,
+   "high": 2.0
+  },
+  "recursion": {
+   "low": 0.0,
+   "typical": 0.0,
+   "high": 1.0
+  },
+  "lands": {
+   "low": 29.0,
+   "typical": 30.0,
+   "high": 32.0
+  },
+  "game changers": {
+   "low": 10.0,
+   "typical": 15.0,
+   "high": 19.8
+  },
+  "interaction": {
+   "low": 8.0,
+   "typical": 12.0,
+   "high": 14.8
+  },
+  "avg mana value": {
+   "low": 2.0,
+   "typical": 2.3,
+   "high": 2.5
+  }
+ }
+}
