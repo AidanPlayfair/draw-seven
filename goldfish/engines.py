@@ -116,7 +116,7 @@ def add_enablers(p: Profile, cards: dict, engines: list[CopyEngine]) -> list[str
     return out
 
 
-def burst_kits(p: Profile, cards: dict, commanders: list[str], engines: list[CopyEngine], db, limit: int = 24,
+def burst_kits(p: Profile, cards: dict, commanders: list[str], engines: list[CopyEngine], db, limit: int = 90,
                per_tutor: int = 6) -> list[Kit]:
     """Engine + ETB-tutor creature: the creature and its token copies tutor 1 + N times. For each win
     line the deck already has whose pieces those tutors can find (a graveyard piece counts as a
@@ -225,16 +225,46 @@ def burst_kits(p: Profile, cards: dict, commanders: list[str], engines: list[Cop
                     continue
                 slots.append(opts)
             gains = sum(int(p.oneshot.get(n, {}).get("gain", 0)) for n in found_names)
-            kit = Kit(f"Burst: {t.name} finds {', '.join(sorted(found_names))}", slots,
-                      extra=max(0, extra - gains - 1), commander=eng.commander, enabler=enabler,
-                      setup={n for s in rest for n in s} | {t.name}, produces=set(k.produces))
-            out.append(kit)
+            label = ", ".join(sorted(found_names))
+            ex = max(0, extra - gains - 1)
+            setup = {n for s in rest for n in s} | {t.name}
+            out.append(Kit(f"Burst: {t.name} finds {label}", slots, extra=ex, commander=eng.commander,
+                           enabler=enabler, setup=setup, produces=set(k.produces)))
+            # other ways to get the tutor creature onto the battlefield
+            body = slots[1:]
+            rean = {n: int(cards[n].mv) for n in reanim if n not in found_names and _reanimates(cards[n], tc)}
+            if rean:                                   # Entomb / self-mill it, then Reanimate / Exhume / Necromancy
+                out.append(Kit(f"Burst: {t.name} (reanimated) finds {label}", [{t.name + "@gy": 0}, rean] + body,
+                               extra=ex, commander=eng.commander, enabler=enabler, setup=setup - {t.name},
+                               produces=set(k.produces)))
+                for led, o in p.oneshot.items():       # Lion's Eye Diamond: discard it, reanimate with the mana
+                    if o.get("empties_hand") and led in in_deck:
+                        out.append(Kit(f"Burst: {t.name} + {led} + reanimation finds {label}",
+                                       [{t.name: 0}, {led: 0}, rean] + body, extra=ex, commander=eng.commander,
+                                       enabler=enabler, setup=setup - {t.name}, produces=set(k.produces)))
+            if enabler:                                # a changeling clone of it doesn't need an enabler
+                ch = {n: int(cards[n].mv) for n, c in cards.items() if _changeling_clone(c)}
+                if ch:
+                    out.append(Kit(f"Burst: {t.name} + changeling clone finds {label}", [{t.name: int(tc.mv)}, ch] + body,
+                                   extra=ex, commander=eng.commander, enabler=False, setup=setup | set(ch),
+                                   produces=set(k.produces)))
             made += 1
             if len(out) >= limit:
                 return out
             if made >= per_tutor:
                 break
     return out
+
+
+def _reanimates(r, target) -> bool:
+    """Can this reanimation spell return the target? (Unearth: mana value 3 or less.)"""
+    m = re.search(r"mana value (\d+) or less", _o(r))
+    return target is not None and (not m or target.mv <= int(m.group(1)))
+
+
+def _changeling_clone(c) -> bool:
+    from .profile import is_clone
+    return c is not None and is_clone(c) and ("Changeling" in (c.keywords or []) or "changeling" in _o(c))
 
 
 def prepare(p: Profile, cards: dict, commanders: list[str], db) -> list[str]:

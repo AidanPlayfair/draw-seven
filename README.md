@@ -131,7 +131,7 @@ python -m goldfish profile my-deck.txt --prompt                  # prompt for an
 python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:3b   # ask a local model (Ollama) for extra lines
 ```
 
-On the web page, **Generate profile from deck** writes the same file into the profile box. **Add lines with on-device AI** then runs a small model in your browser (WebLLM, Qwen 2.5 1.5B or 3B, downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
+On the web page, the profile is **written automatically on Run** when none is picked (shown as "Generated from this deck"), or with **Generate profile from deck**. **Add lines with AI** can use **Claude** with your own Anthropic API key (stored only in your browser and sent only to Anthropic; `--llm anthropic:claude-sonnet-5-5` on the command line with `ANTHROPIC_API_KEY`), which reads every card's full text and writes deck-specific lines the way a person would. It can also run a small model in your browser (WebLLM, Qwen 2.5 1.5B or 3B, downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
 
 ## EDH Top 16 (cEDH tournament lists)
 

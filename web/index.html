@@ -149,14 +149,18 @@
     </select>
     <div class="row tight">
       <button class="ghost" id="genprof" type="button">Generate profile from deck</button>
-      <button class="ghost" id="aiprof" type="button">Add lines with on-device AI (beta)</button>
+      <button class="ghost" id="aiprof" type="button">Add lines with AI</button>
       <select id="aimodel" aria-label="AI model" style="flex:1 1 150px">
-        <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Small model (~1 GB)</option>
-        <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Better model (~2 GB)</option>
-        <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B (~2 GB)</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet (your API key, best)</option>
+        <option value="claude-opus-5-5">Claude Opus (your API key, deepest)</option>
+        <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">On-device small model (~1 GB)</option>
+        <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">On-device better model (~2 GB)</option>
       </select>
     </div>
-    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile. The AI button then asks a small model running on your device (no data leaves it) to add deck-specific lines, following <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/PROFILE_GUIDE.md" target="_blank" rel="noopener">the profile guide</a>; every line it writes is checked against your deck before it's kept.</p>
+    <div id="keyrow" class="row tight">
+      <input id="apikey" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-…), stays in this browser" aria-label="Anthropic API key">
+    </div>
+    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile. It also happens automatically on Run when no profile is picked. The AI button then has Claude (with your own Anthropic API key, sent only to Anthropic) or a small model running on your device add deck-specific lines, following <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/PROFILE_GUIDE.md" target="_blank" rel="noopener">the profile guide</a>; every line it writes is checked against your deck before it's kept.</p>
     <details>
       <summary>Edit profile</summary>
       <textarea id="profile" rows="14" spellcheck="false" autocomplete="off"></textarea>
@@ -374,7 +378,7 @@ async function generateProfile() {
   const fmt = $("format").value ? `--format ${$("format").value}` : "";
   const d = await one(0, "profile", fmt);
   if (!d) { pstat("Couldn't write a profile: " + lastErr()); return null; }
-  $("profile").value = d.toml; profileLoaded = d.toml; store("genprofile", d.toml);
+  $("profile").value = d.toml; profileLoaded = d.toml; store("genprofile", d.toml); store("gendeck", $("deck").value);
   $("profileSel").value = "generated";
   document.querySelector("#profile").closest("details").open = true;
   pstat(`Profile written (${(d.toml.match(/\[\[kit\]\]/g) || []).length} lines, plus mana, tutors and draw). Edit it, or add lines with the AI button.`);
@@ -382,13 +386,42 @@ async function generateProfile() {
 }
 $("genprof").onclick = () => { LOG = []; generateProfile(); };
 let llm = null, llmModel = "";
+const showKey = () => { $("keyrow").style.display = $("aimodel").value.startsWith("claude") ? "" : "none"; };
+$("aimodel").addEventListener("change", () => { store("aimodel", $("aimodel").value); showKey(); });
+if (store("aimodel")) $("aimodel").value = store("aimodel");
+try { $("apikey").value = localStorage.getItem("gf:apikey") || ""; } catch {}
+$("apikey").addEventListener("input", () => { try { localStorage.setItem("gf:apikey", $("apikey").value.trim()); } catch {} });
+showKey();
+async function askClaude(model, system, user) {
+  const key = $("apikey").value.trim();
+  if (!key) throw new Error("paste your Anthropic API key first (console.anthropic.com → API keys)");
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: {
+      "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json",
+      "anthropic-dangerous-direct-browser-access": "true" },
+    body: JSON.stringify({ model, max_tokens: 8000, system, messages: [{ role: "user", content: user }] }) });
+  const d = await r.json();
+  if (!r.ok) throw new Error((d.error && d.error.message) || ("HTTP " + r.status));
+  return d.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+}
 $("aiprof").onclick = async () => {
   LOG = [];
-  if (!navigator.gpu) { pstat("On-device AI needs WebGPU: Chrome or Edge on a computer, or Safari 26 or later on iPhone, iPad and Mac."); return; }
+  const model = $("aimodel").value, claude = model.startsWith("claude");
+  if (!claude && !navigator.gpu) { pstat("On-device AI needs WebGPU: Chrome or Edge on a computer, or Safari 26 or later on iPhone, iPad and Mac. Or pick Claude."); return; }
   if ($("profileSel").value !== "generated" || !$("profile").value.trim()) { if (!(await generateProfile())) return; }
   $("aiprof").disabled = true;
   try {
-    const model = $("aimodel").value;
+    if (claude) {
+      const pr = parseOut(await call(0, { req: { command: "llm_prompt", deck: $("deck").value, profile: $("profile").value, full: true } }));
+      if (!pr) throw new Error(lastErr());
+      pstat(`${model.includes("opus") ? "Claude Opus" : "Claude Sonnet"} is working through the deck (about a minute)…`);
+      const answer = await askClaude(model, pr.system, pr.user);
+      pstat("Checking Claude's lines against your deck…");
+      const m = parseOut(await call(0, { req: { command: "llm_merge", deck: $("deck").value, profile: $("profile").value, answer } }));
+      if (!m) throw new Error(lastErr());
+      $("profile").value = m.toml; profileLoaded = m.toml; store("genprofile", m.toml);
+      pstat((m.added ? `Added ${m.added} line${m.added > 1 ? "s" : ""} (named "AI: …"). ` : "No new lines passed the checks. ") + m.notes.join("; "));
+      return;
+    }
     if (!llm || llmModel !== model) {
       pstat("Loading the AI library…");
       const webllm = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm");
@@ -409,7 +442,7 @@ $("aiprof").onclick = async () => {
     $("profile").value = m.toml; profileLoaded = m.toml; store("genprofile", m.toml);
     pstat((m.added ? `Added ${m.added} line${m.added > 1 ? "s" : ""} (named "AI: …"). ` : "No new lines passed the checks. ") + m.notes.join("; "));
   } catch (e) {
-    pstat("On-device AI failed: " + (e.message || e));
+    pstat("AI failed: " + (e.message || e));
   } finally { $("aiprof").disabled = false; }
 };
 $("poolexample").onclick = async () => { $("deck").value = (await call(0, { file: "examples/sealed-pool-fdn.txt" })).text; store("deck", $("deck").value); };
@@ -871,6 +904,11 @@ $("run").onclick = async () => {
   $("sharebox").style.display = "none"; $("out").textContent = "";
   const t0 = performance.now();
   try {
+    const stale = $("profileSel").value === "generated" && store("gendeck") !== $("deck").value && $("profile").value === store("genprofile");
+    if (mode !== "limited" && ($("profileSel").value === "" || stale || ($("profileSel").value === "generated" && !$("profile").value.trim()))) {
+      $("status").textContent = "No profile picked: writing one from the deck…";
+      await generateProfile();
+    }
     if (mode === "analyze") { $("single").innerHTML = ""; await analyze(); }
     else { $("single").innerHTML = ""; delete CSV.single; await (mode === "compare" ? runCompare() : runLimited()); }
     if (mode !== "analyze") $("status").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;

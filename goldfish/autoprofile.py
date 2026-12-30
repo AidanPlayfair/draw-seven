@@ -150,7 +150,7 @@ def guide_text() -> str:
         return ""
 
 
-def prompt(deck, db, draft_toml: str, max_cards: int = 75) -> tuple[str, str]:
+def prompt(deck, db, draft_toml: str, max_cards: int = 75, full: bool = False) -> tuple[str, str]:
     """(system, user) messages for an LLM: the guide, the deck with short card texts, and the draft."""
     lines = []
     names = sorted(set(deck.main) | set(deck.commanders))
@@ -160,12 +160,19 @@ def prompt(deck, db, draft_toml: str, max_cards: int = 75) -> tuple[str, str]:
         if c is None or c.is_land:
             continue
         o = re.sub(r"\([^)]*\)", "", c.oracle or "").replace("\n", " ")
-        lines.append(f"- {n} ({c.mana_cost or 'no cost'}, {c.type_line.split(' — ')[0]}): {o[:110]}")
+        lines.append(f"- {n} ({c.mana_cost or 'no cost'}, {c.type_line}): {o if full else o[:110]}")
     cmd = ", ".join(deck.commanders) or "none (60-card or Limited deck)"
-    user = (f"Commander: {cmd}\n\nNonland cards in the deck (name, cost, type: text):\n" + "\n".join(lines[:max_cards]) +
+    n_lines = 20 if full else 6
+    user = (f"Commander: {cmd}\n\nNonland cards in the deck (name, cost, type: text):\n" +
+            "\n".join(lines if full else lines[:max_cards]) +
             "\n\nDraft profile the engine already wrote (its lines are already counted):\n```toml\n" +
-            draft_toml[-2000:] + "\n```\n\nWrite up to 6 NEW [[kit]] blocks for win lines this deck has that the draft "
-            "is missing. Output only TOML [[kit]] blocks.")
+            (draft_toml if full else draft_toml[-2000:]) + "\n```\n\n" +
+            (f"Think through how this deck actually wins, card by card, the way an expert player would: every "
+             f"combo, loop, finite kill, reanimation line and tutor chain, including lines that need the commander "
+             f"or an enabler. Then write up to {n_lines} NEW [[kit]] blocks for lines the draft is missing, with "
+             f"realistic costs. Output only TOML [[kit]] blocks." if full else
+             f"Write up to {n_lines} NEW [[kit]] blocks for win lines this deck has that the draft is missing. "
+             f"Output only TOML [[kit]] blocks."))
     return guide_text(), user
 
 
@@ -241,6 +248,21 @@ def merge_llm(base: Profile, deck, db, text: str) -> tuple[list[Kit], list[str]]
     return kits, notes
 
 
+def ask_anthropic(model: str, system: str, user: str) -> str:
+    """Claude through the Anthropic API (key in ANTHROPIC_API_KEY)."""
+    import urllib.request
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise SystemExit("Set ANTHROPIC_API_KEY to use --llm anthropic:MODEL")
+    body = json.dumps({"model": model, "max_tokens": 8000, "system": system,
+                       "messages": [{"role": "user", "content": user}]}).encode()
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
+        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        d = json.loads(r.read())
+    return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
+
+
 def ask_ollama(model: str, system: str, user: str, url: str = "http://localhost:11434") -> str:
     from .net import fetch_json
     d = fetch_json(url + "/api/chat", payload={"model": model, "stream": False, "options": {"temperature": 0.2},
@@ -261,10 +283,11 @@ def cmd_profile(args):
         return
     if args.llm:
         kind, _, model = args.llm.partition(":")
-        if kind != "ollama" or not model:
-            raise SystemExit("--llm takes ollama:MODEL, e.g. ollama:qwen2.5:3b (https://ollama.com)")
-        system, user = prompt(deck, db, toml)
-        kits, notes = merge_llm(prof, deck, db, ask_ollama(model, system, user))
+        if kind not in ("ollama", "anthropic") or not model:
+            raise SystemExit("--llm takes ollama:MODEL (e.g. ollama:qwen2.5:3b) or anthropic:MODEL (e.g. anthropic:claude-sonnet-5-5)")
+        system, user = prompt(deck, db, toml, full=(kind == "anthropic"))
+        answer = ask_anthropic(model, system, user) if kind == "anthropic" else ask_ollama(model, system, user)
+        kits, notes = merge_llm(prof, deck, db, answer)
         for n in notes:
             print("  " + n, file=__import__("sys").stderr)
         prof.kits += kits
@@ -297,5 +320,5 @@ def web_prompt(req: dict) -> dict:
     from .importers import load_deck
     deck = load_deck(req.get("deck", ""))
     db = cli._db(cli.build_parser().parse_args(["sim", "-"]))
-    system, user = prompt(deck, db, req.get("profile", ""))
+    system, user = prompt(deck, db, req.get("profile", ""), full=bool(req.get("full")))
     return {"kind": "prompt", "system": system, "user": user}
