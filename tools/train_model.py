@@ -120,12 +120,13 @@ def to_mlc():
     sh(f"uv pip install -q -p {env}/bin/python --prerelease allow -f https://mlc.ai/wheels "
        "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors 'numpy<2' ml_dtypes torch psutil requests tqdm transformers sentencepiece tiktoken fastapi uvicorn shortuuid prompt_toolkit --index-strategy unsafe-best-match "
        "--extra-index-url https://download.pytorch.org/whl/cpu")
-    sh(f"{env}/bin/python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cpu -o {out}")
+    sh(f"{env}/bin/python {os.path.dirname(os.path.abspath(__file__))}/mlc_np_convert.py {WORK}/merged --quantization q4f16_1 --device cpu -o {out}")
     if not any(f.startswith("params_shard") for f in os.listdir(out)):
         raise RuntimeError("conversion wrote no weight shards")
     for f in os.listdir(stock):
-        if not f.startswith("params_shard") and f != "ndarray-cache.json" and not os.path.exists(os.path.join(out, f)):
+        if not f.startswith("params_shard") and f not in ("ndarray-cache.json", "tensor-cache.json") and not os.path.exists(os.path.join(out, f)):
             sh(f"cp '{stock}/{f}' '{out}/'")
+    sh(f"cp '{out}/tensor-cache.json' '{out}/ndarray-cache.json'")
     return out
 
 

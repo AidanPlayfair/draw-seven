@@ -37,11 +37,22 @@ def main():
          "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors 'numpy<2' ml_dtypes torch psutil requests tqdm "
          "transformers sentencepiece tiktoken fastapi uvicorn shortuuid prompt_toolkit "
          "--index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu")
-    T.sh(f"{env}/bin/python -m mlc_llm convert_weight {merged} --quantization q4f16_1 --device cpu -o {out}")
+    T.sh(f"{env}/bin/python {os.path.dirname(os.path.abspath(__file__))}/mlc_np_convert.py {merged} --quantization q4f16_1 --device cpu -o {out}")
     if not any(f.startswith("params_shard") for f in os.listdir(out)):
         sys.exit("conversion wrote no weight shards")
+    import json
+    import shutil
+    mine = json.load(open(os.path.join(out, "tensor-cache.json")))
+    ref = json.load(open(os.path.join(stock, "tensor-cache.json" if os.path.exists(
+        os.path.join(stock, "tensor-cache.json")) else "ndarray-cache.json")))
+    lay = lambda d: sorted((r["name"], tuple(r["shape"]), r["dtype"]) for s in d["records"] for r in s["records"])
+    if lay(mine) != lay(ref):
+        sys.exit("converted tensor names/shapes differ from the stock Qwen3-4B MLC build; "
+                 "the prebuilt WebLLM library would not load them")
+    T.log(f"tensor layout matches stock ({len(lay(mine))} tensors)")
+    shutil.copy(os.path.join(out, "tensor-cache.json"), os.path.join(out, "ndarray-cache.json"))
     for f in os.listdir(stock):
-        if not f.startswith("params_shard") and f != "ndarray-cache.json" and not os.path.exists(os.path.join(out, f)):
+        if not f.startswith("params_shard") and f not in ("ndarray-cache.json", "tensor-cache.json") and not os.path.exists(os.path.join(out, f)):
             T.sh(f"cp '{stock}/{f}' '{out}/'")
 
     rid = f"{user}/{T.NAME}-MLC"
