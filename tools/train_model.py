@@ -76,12 +76,22 @@ def train():
     ds = load_dataset("json", data_files=os.path.join(ROOT, "data", "train", "train.jsonl"), split="train")
     ds = ds.map(lambda r: {"text": tok.apply_chat_template(r["messages"], tokenize=False, enable_thinking=False)},
                 remove_columns=ds.column_names)
-    args = SFTConfig(output_dir=os.path.join(WORK, "ckpt"), per_device_train_batch_size=4, gradient_accumulation_steps=4,
-                     num_train_epochs=EPOCHS, max_steps=int(STEPS) if STEPS else -1, learning_rate=1.5e-4,
-                     lr_scheduler_type="cosine", warmup_ratio=0.03, logging_steps=10, save_strategy="no",
-                     fp16=True, bf16=False, optim="adamw_8bit", weight_decay=0.01, max_seq_length=2560,
-                     dataset_text_field="text", report_to="none", seed=7)
-    tr = SFTTrainer(model=model, tokenizer=tok, train_dataset=ds, args=args)
+    import inspect
+    cfg = dict(output_dir=os.path.join(WORK, "ckpt"), per_device_train_batch_size=4, gradient_accumulation_steps=4,
+               num_train_epochs=EPOCHS, max_steps=int(STEPS) if STEPS else -1, learning_rate=1.5e-4,
+               lr_scheduler_type="cosine", warmup_steps=5 if SMOKE else 30, logging_steps=10, save_strategy="no",
+               fp16=True, bf16=False, optim="adamw_8bit", weight_decay=0.01, max_seq_length=2560,
+               dataset_text_field="text", report_to="none", seed=7)
+    sig = inspect.signature(SFTConfig.__init__).parameters
+    if "max_seq_length" not in sig and "max_length" in sig:       # renamed in newer TRL
+        cfg["max_length"] = cfg.pop("max_seq_length")
+    dropped = [k for k in cfg if k not in sig]
+    if dropped:
+        log(f"SFTConfig doesn't take {dropped}; leaving them out")
+    args = SFTConfig(**{k: v for k, v in cfg.items() if k in sig})
+    tsig = inspect.signature(SFTTrainer.__init__).parameters
+    tok_kw = "processing_class" if "processing_class" in tsig else "tokenizer"
+    tr = SFTTrainer(model=model, train_dataset=ds, args=args, **{tok_kw: tok})
     tr = train_on_responses_only(tr, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n")
     log(f"training on {len(ds)} examples")
     stats = tr.train()
