@@ -116,7 +116,8 @@ Profiles are optional. Every simulation also reads these off the list:
   - **Burn and drains:** burn and X spells, damage doublers, pingers, drains on every kind of trigger (Gray Merchant devotion, Nekusar, Sulfuric Vortex, Yuriko), aristocrats with sac outlets.
   - **Lifegain and landfall:** lifegain payoffs (Sanguine Bond, Vito); landfall from land drops, ramp spells and fetch lands.
   - **Cheats and spells:** reanimation and Sneak Attack; storm, cast triggers (Talrand, Vivi), prowess, cascade and discover.
-  - **Card flow:** cantrips and draw engines add cards, blink re-triggers enter effects (Brago), clones copy the best creature.
+  - **Card flow:** cantrips and draw engines add cards, blink re-triggers enter effects (Brago), clones copy the best creature, the monarch draws.
+  - **The initiative:** the Undercity is ventured into when you take it and every upkeep after (you keep it in a goldfish), along the best path for damage: Secret Entrance, Forge, Trap! (5 life), Catacombs (4/1 Skeleton), Throne of the Dead Three (best creature of the top ten with three counters), then again.
   - **Alternate wins** that need no combo (Felidar Sovereign, Epic Struggle, Mayael's Aria).
 
   A game counts as won when the opponents' worth of damage, commander damage, poison and mill adds up to all of them, and the win is credited to whichever did the most.
@@ -383,7 +384,7 @@ decks, so read their averages loosely.
   mana works out: setup pieces fit in earlier turns, everything else on the combo turn.
 * Nobody interacts, and lines are assumed to work once assembled. Counterspells and removal show up as
   dead cards unless something rewards casting them (Talrand, prowess), in which case opponents are assumed
-  to give them targets. Things a goldfish can't have aren't played out: goad, stealing, voting, dungeons,
+  to give them targets. Things a goldfish can't have aren't played out: goad, stealing, voting, dungeons other than the Undercity,
   coin flips and die rolls (the deck's other wins still count). Use the sim to compare versions of your deck, not as a prediction of real games.
 * Typical speed: about 1,200 games/second per core for a profile with ~30 lines. The command line
   uses all cores but one (`--workers`). The web page runs one Python worker per core, up to 4.

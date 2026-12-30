@@ -182,8 +182,10 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
     m = re.search(r"([a-z]+) spells you cast have cascade", o)
     if m:
         e["grant_cascade"] = singular(m.group(1))
-    if re.search(r"you become the monarch|you take the initiative", o):
+    if re.search(r"you become the monarch", o):
         e["monarch"] = True
+    if re.search(r"you take the initiative", o):
+        e["initiative"] = True                         # venture into the Undercity now and every upkeep
     m = re.search(r"earthbend (\d+|x)", o)
     if m:
         n = X_GUESS if m.group(1) == "x" else int(m.group(1))

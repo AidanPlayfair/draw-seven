@@ -115,7 +115,7 @@ NOT_MODELLED = {
     "Forced Combat": "Goad makes opponents attack each other; a goldfish has no opposing creatures, so only the deck's own damage counts.",
     "Theft": "Stealing needs opponents' cards; a goldfish has none, so only the deck's own threats count.",
     "Donate": "Giving opponents bad permanents (Hellkite Tyrant, Demonic Pact) doesn't happen in a goldfish.",
-    "Dungeon": "Venturing isn't played out; the deck's other damage counts.",
+    "Dungeon": "The Undercity is played (taking the initiative: ventures on entering and every upkeep, best path for damage); the other dungeons aren't yet.",
     "The Ring": "Ring tempts aren't played out; the ring-bearer attacks like any creature.",
     "Attractions": "Attractions aren't played out.",
     "Coin Flip": "Coin flips aren't rolled; Chance Encounter counts through Spellbook combos only.",

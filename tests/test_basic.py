@@ -688,3 +688,18 @@ class TestStrategies(unittest.TestCase):
         bear = Card("Bear", 2, "Creature — Bear", "{1}{G}", "G", "G", power=2.0, toughness=2.0)
         sim, d = _race(cmd, [copter, casc, bear], ["Tri", "Tri", copter.name, "Tri", casc.name, "Tri", "Tri", "Tri"] + ["Bear"] * 3, T=6, hsz=8)
         self.assertGreaterEqual(d["power"][-1], 5 + 3 + 2)           # crewed copter, cascader, a free bear
+
+    def test_undercity_initiative(self):
+        from goldfish import battle
+        cmd = Card("Delver Captain", 2, "Legendary Creature — Human", "{1}{W}", "W", "W", power=2.0, toughness=2.0)
+        adv = Card("Plume Adventurer", 3, "Creature — Orc Cleric", "{2}{W}", "W", "W", power=3.0, toughness=1.0,
+                   oracle="When this creature enters, you take the initiative.")
+        fatty = Card("Big Find", 7, "Creature — Giant", "{6}{G}", "G", "G", power=7.0, toughness=7.0)
+        self.assertTrue(battle.read(adv)["initiative"])
+        order = ["Tri", "Tri", adv.name, "Tri", "Tri", "Tri", "Tri", "Tri"] + ["Filler"] * 8 + [fatty.name]
+        sim, d = _race(cmd, [adv, fatty], order, T=7)
+        # T3 enter + upkeeps T4-T7: entrance, forge, Trap! (5), Catacombs (4/1), Throne (Big Find + 3 counters)
+        self.assertGreaterEqual(d["dealt"][-1], 5)
+        sim._trace = []
+        d2 = sim.damage_by_turn(order + ["Filler"] * 99, 7, 8)
+        self.assertGreaterEqual(d2["power"][-1], 3 + 2 + 2 + 4 + 10)    # adventurer+forge, commander, skeleton, 10/10 find

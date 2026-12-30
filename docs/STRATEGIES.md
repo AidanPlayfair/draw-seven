@@ -310,7 +310,7 @@ Goldfish numbers are fast by design (no blockers, removal or counterspells) and 
 | Sagas | 5,777 | Tom Bombadil | 0% | 35% | damage and drain to lethal 27%, commander damage to lethal 8% |
 | Morph | 4,974 | Kadena, Slinking Sorcerer | 2% | 49% | damage and drain to lethal 48% |
 | Triggered Abilities | 4,918 | Katara, the Fearless | 2% | 66% | damage and drain to lethal 64%, commander damage to lethal 2% |
-| Dungeon (Venturing isn't played out; the deck's other damage counts.) | 4,734 | Sefris of the Hidden Ways | 2% | 69% | damage and drain to lethal 69% |
+| Dungeon (The Undercity is played (taking the initiative: ventures on entering and every upkeep, best path for damage); the other dungeons aren't yet.) | 4,734 | Sefris of the Hidden Ways | 2% | 69% | damage and drain to lethal 69% |
 | Ad Nauseam | 4,394 | Kraum, Ludevic's Opus // Tymna the Weaver | 55% | 74% | combo: Demonic Consultation + Thassa's Oracle 63%, combo: Tainted Pact + Thassa's Oracle 10% |
 | Fight | 2,985 | Wolverine, Best There Is | 3% | 33% | commander damage to lethal 30%, damage and drain to lethal 3% |
 | Bounce | 2,830 | Clement, the Worrywort | 0% | 52% | damage and drain to lethal 52% |

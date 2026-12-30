@@ -1220,6 +1220,48 @@ class Simulator:
                         make_tokens(spec, x.name, st2)
                 gain("now", only=x.name)
 
+        def venture():
+            """The Undercity (the initiative). The path the race takes, best for damage:
+            Secret Entrance (a basic land) -> Forge (two +1/+1 counters; Lost Well if no creature) ->
+            Trap! (target player loses 5; Stash after Lost Well) -> Catacombs (a 4/1 Skeleton with menace) ->
+            Throne of the Dead Three (best creature of the top ten onto the battlefield with three +1/+1
+            counters). Completing it starts a new run on the next venture."""
+            nonlocal undercity, drawn, dealt, mana
+            st2 = statics()
+            room = undercity
+            undercity = (undercity + 1) % 5
+            if room == 0:
+                drawn += 1                                    # the basic land comes to hand
+            elif room == 1:
+                if creatures:
+                    best(creatures)["ctr"] += 2 * st2["ctr"][0] + st2["ctr"][1]
+                    path.append("forge")
+                else:
+                    path.append("well")
+            elif room == 2:
+                if path and path[-1] == "forge":
+                    dealt += 5 * st2["dmg_mult"]
+                else:
+                    mana += 1                                 # Stash: a Treasure
+            elif room == 3:
+                make_tokens(("now", 1, 4.0, 1.0, {"types": "skeleton"}), "Undercity", st2)
+            else:
+                path.clear()
+                top = order[hsz + t_now + int(drawn): hsz + t_now + int(drawn) + 10]
+                cs = [self.card[n] for n in top if self.card.get(n) is not None and self.card[n].is_type("creature")
+                      and cast[n] == 0]
+                if cs:
+                    bc = max(cs, key=lambda c: (c.power or 0) + 5 * bool(self._etb.get(c.name)))
+                    n3 = self._dn.get(bc.name, bc.name)
+                    cast[n3] += 1
+                    perms.append(bc)
+                    dealt += etb_value(bc)
+                    engines.extend(by_card.get(n3, []))
+                    y = new_creature(n3, bc, bc.power, bc.toughness, t_now)
+                    y["ctr"] += 3 * st2["ctr"][0] + st2["ctr"][1]
+
+        path: list = []
+
         def make_tokens(spec, src, st, attacking=False):
             when, n, p, tg, flags = spec
             if n == -1:
@@ -1255,6 +1297,8 @@ class Simulator:
         cast_t: dict = {}
         revealed: set = set()        # cards cascade/discover already took from the library
         monarch = False
+        initiative = False
+        undercity = 0         # rooms of the Undercity done in the current run
         drawn = 0.0           # extra cards from cantrips and draw engines
         draw_rate = 0.0
         gear_wait: list = []          # equipment and auras waiting for a creature or equip mana
@@ -1335,6 +1379,8 @@ class Simulator:
                         if pe["when"] == "upkeep":
                             poison += pe["n"] * (opp if pe["each"] else 1)
                 gain("upkeep")
+                if initiative:
+                    venture()
                 for _, bl in st["blink"]:
                     if bl["when"] in ("upkeep", "activated"):
                         reetb(bl["all"])
@@ -1537,6 +1583,8 @@ class Simulator:
                         v += 4 * (e.get("cascade", 0) or 1)
                     if e.get("grant_cascade"):
                         v += 3 * max(0, left - 1)
+                    if e.get("initiative"):
+                        v += 6 + (0 if initiative else 5 * max(0, left - 1))
                     if e.get("monarch") and left > 1:
                         v += 1.5 * (left - 1)
                     if e.get("blink"):
@@ -1676,6 +1724,9 @@ class Simulator:
                             infect_now |= pu["infect"]
                     if e.get("land_ramp"):
                         landfall(e["land_ramp"], st)
+                    if e.get("initiative"):
+                        initiative = True
+                        venture()
                     if e.get("monarch") and not monarch:
                         monarch = True
                         draw_rate += 1
