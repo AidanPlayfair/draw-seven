@@ -123,6 +123,16 @@ With no profile at all, Tayam now sets up a win by turn 5 in about 49% of games 
 
 Not modelled, because they need an opponent to do something: Rhystic Study, Mystic Remora, Smothering Tithe, Dockside Extortionist, and interaction (a goldfish never needs it).
 
+## Generate a profile (with optional on-device AI)
+
+```bash
+python -m goldfish profile my-deck.txt --write my.toml           # everything the engine detects, editable
+python -m goldfish profile my-deck.txt --prompt                  # prompt for any LLM: guide + deck + draft
+python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:3b   # ask a local model (Ollama) for extra lines
+```
+
+On the web page, **Generate profile from deck** writes the same file into the profile box. **Add lines with on-device AI** then runs a small model in your browser (WebLLM, Qwen 2.5 1.5B or 3B, downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
+
 ## EDH Top 16 (cEDH tournament lists)
 
 ```bash

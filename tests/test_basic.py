@@ -507,3 +507,34 @@ class TestCopyEngine(unittest.TestCase):
         order = ["Tri"] * 5 + ["Leyliney", "Seer"] + ["Tri"] * 6 + ["Merchant", "Imagey"] + ["Filler"] * 85
         d = sim.damage_by_turn(order, 7, 8)
         self.assertGreaterEqual(d["dealt"][-1], 120)       # Gray + clone + two sacrifices: 40 a player
+
+
+class TestAutoProfile(unittest.TestCase):
+    def test_merge_llm_checks_cards(self):
+        from collections import Counter
+        from goldfish.autoprofile import merge_llm, to_toml
+        from goldfish.decklist import Deck
+        db = _db()
+        for n in ("Gray Merchant of Asphodel", "Phantasmal Image", "Viscera Seer"):
+            db.add(Card(n, 2, "Creature", "{1}{B}", "B", "B"))
+        deck = Deck(commanders=["Uugguu, the Omniplasm"], main=Counter({"Gray Merchant of Asphodel": 1, "Phantasmal Image": 1, "Viscera Seer": 1}))
+        answer = """```toml
+[[kit]]
+name = "Gray drain"
+enabler = true
+slots = [{ "Gray Merchant of Asphodel" = 5 }, { "Phantasmal image" = 2 }, { "Viscera Seer" = 1 }]
+
+[[kit]]
+name = "Made up"
+slots = [{ "Black Lotus" = 0 }, { "Viscera Seer" = 1 }]
+```"""
+        kits, notes = merge_llm(Profile(), deck, db, answer)
+        self.assertEqual([k.name for k in kits], ["AI: Gray drain"])
+        self.assertIn({"Phantasmal Image": 2}, kits[0].slots)            # case fixed to the deck's name
+        self.assertTrue(any("Black Lotus" in n for n in notes))
+        p = Profile(name="x", kits=kits)
+        path = os.path.join(tempfile.mkdtemp(), "p.toml")
+        with open(path, "w") as f:
+            f.write(to_toml(p))
+        from goldfish.profile import load_profile
+        self.assertEqual(load_profile(path).kits[0].slots, kits[0].slots)   # round-trips

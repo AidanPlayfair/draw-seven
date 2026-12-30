@@ -78,7 +78,8 @@ def _extra_kits(args, deck, prof, db, adds=()):
     prof.altwins = alts
     if getattr(args, "auto_wincons", False) or (alts and not getattr(args, "no_auto_altwins", False)):
         try:
-            auto = wincons.auto_kits(union, db, engines=True)
+            have = {k.name for k in prof.kits}
+            auto = [k for k in wincons.auto_kits(union, db, engines=True) if k.name not in have]
             if getattr(args, "auto_wincons", False):
                 n = sum(1 for k in auto if not k.engine)
                 print(f"  + {n} winning combos from Commander Spellbook", file=sys.stderr)
@@ -719,6 +720,14 @@ def build_parser():
     p.add_argument("--no-scryfall", action="store_true", help="skip the Scryfall gap-filling search")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_suggest)
+
+    p = sub.add_parser("profile", help="write a profile for any deck from what the engine detects (and optionally an LLM)")
+    common(p, sim=False)
+    p.add_argument("--write", metavar="FILE.toml")
+    p.add_argument("--prompt", action="store_true", help="print the LLM prompt (guide + deck + draft) instead")
+    p.add_argument("--llm", metavar="ollama:MODEL", help="ask a local model for extra win lines, e.g. ollama:qwen2.5:3b")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=lambda a: __import__("goldfish.autoprofile", fromlist=["x"]).cmd_profile(a))
 
     p = sub.add_parser("top16", help="what cEDH tournament lists for your commander play (EDH Top 16)")
     common(p, sim=False)

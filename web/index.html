@@ -144,8 +144,19 @@
       <option value="profiles/tayam.toml">Tayam, Luminous Enigma (self-mill example)</option>
       <option value="profiles/druid-combo.toml">Druid combo (60-card Modern example)</option>
       <option value="profiles/template.toml">Template (start your own)</option>
-      <option value="">None (board states / Spellbook only)</option>
+      <option value="">None (everything found automatically)</option>
+      <option value="generated">Generated from this deck</option>
     </select>
+    <div class="row tight">
+      <button class="ghost" id="genprof" type="button">Generate profile from deck</button>
+      <button class="ghost" id="aiprof" type="button">Add lines with on-device AI (beta)</button>
+      <select id="aimodel" aria-label="AI model" style="flex:1 1 150px">
+        <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Small model (~1 GB)</option>
+        <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Better model (~2 GB)</option>
+        <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B (~2 GB)</option>
+      </select>
+    </div>
+    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile. The AI button then asks a small model running on your device (no data leaves it) to add deck-specific lines, following <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/PROFILE_GUIDE.md" target="_blank" rel="noopener">the profile guide</a>; every line it writes is checked against your deck before it's kept.</p>
     <details>
       <summary>Edit profile</summary>
       <textarea id="profile" rows="14" spellcheck="false" autocomplete="off"></textarea>
@@ -281,7 +292,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -350,11 +361,57 @@ let mode = "analyze", rtab = "sim", busy = false, profileLoaded = "", LOG = [];
 const CSV = {};                       // per results tab
 async function loadProfile() {
   const f = $("profileSel").value;
+  if (f === "generated") { const t = store("genprofile"); if (t) { $("profile").value = t; profileLoaded = t; } return; }
   if (!f) { $("profile").value = ""; profileLoaded = ""; return; }
   const d = await call(0, { file: f });
   $("profile").value = d.text; profileLoaded = d.text;
 }
 $("profileSel").onchange = loadProfile;
+const pstat = (t) => { $("profstatus").textContent = t; };
+async function generateProfile() {
+  if (!$("deck").value.trim()) { pstat("Paste a decklist first."); return null; }
+  pstat("Reading the deck and writing a profile…");
+  const fmt = $("format").value ? `--format ${$("format").value}` : "";
+  const d = await one(0, "profile", fmt);
+  if (!d) { pstat("Couldn't write a profile: " + lastErr()); return null; }
+  $("profile").value = d.toml; profileLoaded = d.toml; store("genprofile", d.toml);
+  $("profileSel").value = "generated";
+  document.querySelector("#profile").closest("details").open = true;
+  pstat(`Profile written (${(d.toml.match(/\[\[kit\]\]/g) || []).length} lines, plus mana, tutors and draw). Edit it, or add lines with the AI button.`);
+  return d.toml;
+}
+$("genprof").onclick = () => { LOG = []; generateProfile(); };
+let llm = null, llmModel = "";
+$("aiprof").onclick = async () => {
+  LOG = [];
+  if (!navigator.gpu) { pstat("On-device AI needs WebGPU: Chrome or Edge on a computer, or Safari 26 or later on iPhone, iPad and Mac."); return; }
+  if ($("profileSel").value !== "generated" || !$("profile").value.trim()) { if (!(await generateProfile())) return; }
+  $("aiprof").disabled = true;
+  try {
+    const model = $("aimodel").value;
+    if (!llm || llmModel !== model) {
+      pstat("Loading the AI library…");
+      const webllm = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm");
+      pstat("Downloading the model (only the first time; it's cached afterwards)…");
+      llm = await webllm.CreateMLCEngine(model, { initProgressCallback: (p) => pstat(p.text || "Loading the model…") },
+        { context_window_size: 8192 });
+      llmModel = model;
+    }
+    const pr = parseOut(await call(0, { req: { command: "llm_prompt", deck: $("deck").value, profile: $("profile").value } }));
+    if (!pr) throw new Error(lastErr());
+    pstat("The model is reading your deck and writing lines…");
+    const reply = await llm.chat.completions.create({ temperature: 0.2, max_tokens: 1400,
+      messages: [{ role: "system", content: pr.system }, { role: "user", content: pr.user }] });
+    const answer = reply.choices[0].message.content || "";
+    pstat("Checking the model's lines against your deck…");
+    const m = parseOut(await call(0, { req: { command: "llm_merge", deck: $("deck").value, profile: $("profile").value, answer } }));
+    if (!m) throw new Error(lastErr());
+    $("profile").value = m.toml; profileLoaded = m.toml; store("genprofile", m.toml);
+    pstat((m.added ? `Added ${m.added} line${m.added > 1 ? "s" : ""} (named "AI: …"). ` : "No new lines passed the checks. ") + m.notes.join("; "));
+  } catch (e) {
+    pstat("On-device AI failed: " + (e.message || e));
+  } finally { $("aiprof").disabled = false; }
+};
 $("poolexample").onclick = async () => { $("deck").value = (await call(0, { file: "examples/sealed-pool-fdn.txt" })).text; store("deck", $("deck").value); };
 $("example").onclick = async () => {
   const sel = $("profileSel").value;

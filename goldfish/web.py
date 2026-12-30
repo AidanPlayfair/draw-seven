@@ -34,6 +34,16 @@ def handle(req: dict) -> str:
             f.write(req["profile"])
     if req["command"] == "analysis":
         return _analysis(req)
+    if req["command"] in ("llm_prompt", "llm_merge"):
+        from . import autoprofile
+        out, log = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            try:
+                fn = autoprofile.web_prompt if req["command"] == "llm_prompt" else autoprofile.web_merge
+                print(json.dumps(fn(req)), file=out)
+            except Exception as e:
+                print(f"Error: {type(e).__name__}: {e}", file=log)
+        return json.dumps({"out": out.getvalue(), "log": log.getvalue()})
     argv = [req["command"], "/tmp/deck.txt"]
     prof = (req.get("profile") or "").strip()
     if prof:
@@ -48,7 +58,7 @@ def handle(req: dict) -> str:
             with open("/tmp/ratings.csv", "w") as f:
                 f.write(req["ratings"])
             argv += ["--ratings", "/tmp/ratings.csv"]
-    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited", "wincons", "suggest", "top16"):
+    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited", "wincons", "suggest", "top16", "profile"):
         argv.append("--json")
     argv += shlex.split(req.get("args") or "")
     out, log = io.StringIO(), io.StringIO()

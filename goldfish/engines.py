@@ -250,7 +250,8 @@ def prepare(p: Profile, cards: dict, commanders: list[str], db) -> list[str]:
         en = add_enablers(p, cards, engines)
         if en:
             notes.append("type enablers: " + ", ".join(en))
-        bk = burst_kits(p, cards, commanders, engines, db)
+        have = {k.name for k in p.kits}
+        bk = [k for k in burst_kits(p, cards, commanders, engines, db) if k.name not in have]
         if bk:
             p.kits += bk
             notes.append(f"{len(bk)} tutor-burst lines")
