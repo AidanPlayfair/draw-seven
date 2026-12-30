@@ -482,3 +482,28 @@ class TestMoreMechanics(unittest.TestCase):
                  "Scrubland", "Pacifism-ish", "Scrubland", "Pacifism-ish"] + ["Filler"] * 88
         dmg = sim.damage_by_turn(order, 7, 4)
         self.assertGreater(dmg["dealt"][-1], 3 * 3)          # auras on (assumed) opposing creatures drain every end step
+
+
+class TestCopyEngine(unittest.TestCase):
+    def test_gray_merchant_with_uugguu_is_lethal(self):
+        from goldfish.engines import copy_engines
+        db = _db()
+        ug = Card("Oozy Commander", 3, "Legendary Creature — Ooze", "{B}{G}{U}", "BGU", "BGU", power=3.0, oracle=(
+            "Whenever another nontoken Ooze creature you control dies, create two tokens that are copies of that creature, "
+            "except they're 2/2 and they aren't legendary."))
+        db.add(ug)
+        db.add(Card("Merchant", 5, "Creature — Zombie", "{3}{B}{B}", "B", "B", power=2.0, oracle=(
+            "When this creature enters, each opponent loses X life, where X is your devotion to black.")))
+        db.add(Card("Imagey", 2, "Creature — Illusion", "{1}{U}", "U", "U", oracle="You may have this creature enter as a copy of any creature on the battlefield."))
+        db.add(Card("Seer", 1, "Creature — Vampire", "{B}", "B", "B", oracle="Sacrifice a creature: Scry 1."))
+        db.add(Card("Leyliney", 4, "Enchantment", "{2}{G}{G}", "G", "G", oracle="Creatures you control are the chosen type in addition to their other types."))
+        db.add(Card("Tri", 0, "Land", produced="BGU"))
+        engs = copy_engines({"Oozy Commander": ug}, ["Oozy Commander"])
+        self.assertEqual((engs[0].copies, engs[0].ctype), (2, "ooze"))
+        prof = Profile(opponents=3, life=40, enablers={"Leyliney": 4}, copy_engines=engs)
+        cards = ["Tri"] * 40 + ["Merchant", "Imagey", "Seer", "Leyliney"] + ["Filler"] * 55
+        sim = Simulator(cards, ug, db, prof)
+        sim.check_colors = False
+        order = ["Tri"] * 5 + ["Leyliney", "Seer"] + ["Tri"] * 6 + ["Merchant", "Imagey"] + ["Filler"] * 85
+        d = sim.damage_by_turn(order, 7, 8)
+        self.assertGreaterEqual(d["dealt"][-1], 120)       # Gray + clone + two sacrifices: 40 a player

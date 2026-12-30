@@ -13,7 +13,7 @@ from .importers import ImportFailed, load_deck
 from .net import FetchError
 from .profile import add_clone_slots, auto_digs, read_drains, Profile, auto_fill, load_profile
 from .formats import FORMATS, guess_format, legality_problems
-from . import optimize as opt
+from . import engines, optimize as opt
 from .sim import EMPTY, Simulator, run_parallel, wilson
 from .suggest import Filters, format_report, suggest
 from . import wincons
@@ -112,9 +112,10 @@ def _extra_kits(args, deck, prof, db, adds=()):
             found += [d for d in read_drains(db.get(n)) if d["card"] not in have]
         if found:
             prof.drains += found
-            if not prof.thresholds:
-                prof.thresholds.append(Threshold("drain and damage = lethal", "damage", None))
             print(f"  + drain win: {', '.join(sorted({d['card'] for d in found}))}", file=sys.stderr)
+    # every deck can also win by damage and drains (combat, Gray Merchant, Eriette, ...)
+    if not prof.thresholds and not getattr(args, "no_damage_race", False):
+        prof.thresholds.append(Threshold("damage and drain to lethal", "damage", None))
     for k, v in (("life", getattr(args, "life", None)), ("opponents", getattr(args, "opponents", None))):
         if v:
             setattr(prof, k, v)
@@ -172,6 +173,8 @@ def _sim_for(deck, profile, db, mulligans, swap=None, args=None) -> Simulator:
         add_clone_slots(profile, set(cards), db)
         if cmd is not None:
             auto_digs(profile, cmd, identity)
+        for note in engines.prepare(profile, {n: db.get(n) for n in set(cards) if db.get(n)}, list(deck.commanders), db):
+            print(f"  + {note}", file=sys.stderr)
     sim = Simulator(cards, cmd, db, profile, mulligans=mulligans, fmt=fmt)
     sim.check_colors = not (args is not None and getattr(args, "no_colors", False))
     if args is not None and getattr(args, "draw", False):
@@ -627,8 +630,12 @@ def build_parser():
                            help="don't guess roles (mana, tutors, draw) for cards the profile doesn't mention")
             p.add_argument("--win", action="append", metavar='"A + B + C"',
                            help="a winning board state to count (commander allowed; 'A|B' for alternatives)")
-            p.add_argument("--auto-wincons", action="store_true",
-                           help="also count every winning combo Commander Spellbook finds in the deck")
+            p.add_argument("--auto-wincons", action="store_true", default=True,
+                           help="count every winning combo Commander Spellbook finds in the deck (on by default)")
+            p.add_argument("--no-auto-wincons", dest="auto_wincons", action="store_false",
+                           help="only count the profile's lines and --win")
+            p.add_argument("--no-damage-race", action="store_true",
+                           help="don't count wins by combat damage and drains")
             p.add_argument("--alt", action="append", metavar='"CARD=NEEDS"',
                            help="alternate-win card and the infinite resource it needs (mana, life, creatures, "
                                 "death, draw, treasures, artifacts, storm, etb), e.g. \"Helix Pinnacle=mana\"")

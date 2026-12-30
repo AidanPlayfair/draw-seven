@@ -99,6 +99,15 @@ Cards your profile doesn't mention get a role from their rules text, so any deck
 - **Extra land drops:** Exploration, Azusa (+2), Dryad of the Ilysian Grove, Oracle of Mul Daya, Burgeoning: more lands a turn while you have them in hand. Explore-style spells count as one extra land.
 - **Untap keys:** Voltaic Key and Manifold Key untap your best artifact rock each turn (Sol Ring + Key = one more mana a turn).
 
+### Engines found automatically (any deck, any format)
+
+Profiles are optional. Every simulation also reads these off the list:
+
+- **Commander Spellbook combos** are counted by default (`--no-auto-wincons` turns them off), in every format: Spellbook's combos aren't Commander-only. Infinite-mana combos use mana sinks in the deck (Walking Ballista, Fireball) as their payoff.
+- **A damage race** runs for every deck (`--no-damage-race` turns it off): combat, recurring drains, and enter-the-battlefield drains like Gray Merchant (devotion counted from everything on the battlefield, tokens included). Clones re-trigger the best one.
+- **Copy engines:** "whenever a [type] creature you control dies, create token copies of it" (Uugguu). Type enablers (Maskwood Nexus, Arcane Adaptation, Leyline of Transformation, Unnatural Selection, Artificial Evolution) and changelings are detected. With a free sac outlet, drain creatures are sacrificed for copies that drain again, so Gray Merchant + a clone with Uugguu is found as lethal.
+- **Tutor bursts:** a copy engine plus a creature that tutors when it enters or exploits (Spellseeker, Rune-Scarred Demon, Sidisi, Formidable Speaker) tutors 1 + N times. Any combo the deck has whose pieces those tutors can find becomes a line, including graveyard routes (Entomb + Shallow Grave for Scholar of the Ages) and loops that fetch their own payoff. With no profile, Uugguu finds Spellseeker into Scholar this way.
+
 ### Combos and commander engines without a profile
 
 - **Where pieces start.** Commander Spellbook says whether each piece must be on the battlefield, in hand, in the graveyard or in the library. Graveyard pieces count when they're in the graveyard (Entomb, Buried Alive, or a dig engine), and library pieces only need to be in the deck, because the combo finds them itself (Spellseeker chains).

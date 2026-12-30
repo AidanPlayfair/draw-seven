@@ -250,6 +250,12 @@ def deck_payoffs(deck: Deck, db: CardDB) -> dict[str, list[str]]:
             p["etb"].append(name)
         if "Storm" in c.keywords:
             p["storm"].append(name)
+        # mana sinks that kill with unlimited mana (Walking Ballista, Fireball, Torment of Hailfire)
+        if re.search(r"\{x\}[^.]*(deals? x damage|loses? x life)|deals x damage to (any target|each opponent|target player)|"
+                     r"put a \+1/\+1 counter on (it|this creature|" + re.escape(name.lower()) + r")[^.]*remove a \+1/\+1 counter[^.]*deals? 1 damage|"
+                     r"remove a \+1/\+1 counter from (it|this creature|" + re.escape(name.lower()) + r"): [^.]*deals? 1 damage|"
+                     r"repeat the following process x times", o):
+            p["mana"].append(name)
     return p
 
 
@@ -334,6 +340,8 @@ def combo_to_kit(cb: Combo, db: CardDB, payoffs: dict[str, list[str]],
                 group = group or payoffs["etb"]
             elif STORM_RE.search(feat) and payoffs.get("storm"):
                 group = group or payoffs["storm"]
+            elif re.search(r"infinite [a-z ]*mana", feat, re.I) and payoffs.get("mana"):
+                group = group or payoffs["mana"]          # Walking Ballista, Fireball
         if not group:
             if not engines or not tags:
                 return None

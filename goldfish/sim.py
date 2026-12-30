@@ -79,6 +79,9 @@ def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
     return ((c - r) / d, (c + r) / d)
 
 
+from .engines import qualifies  # noqa: E402
+
+
 def alt_cost(c) -> dict:
     """Ways a card can be cast for less than its mana value (read from its text)."""
     o = (c.oracle or "").lower()
@@ -166,6 +169,11 @@ class Simulator:
         self._lands_played = 0
         self._board = (0, 0, 1)
         self._alt = {n: alt_cost(c) for n, c in self.card.items() if c is not None}
+        from .engines import etb_drain, sac_outlet
+        from .profile import is_clone
+        self._etb = {n: etb_drain(c) for n, c in self.card.items() if c is not None and etb_drain(c)}
+        self._outlet = {n: sac_outlet(c) for n, c in self.card.items() if c is not None and sac_outlet(c)}
+        self._clones = {n for n, c in self.card.items() if c is not None and is_clone(c)}
         # what each tutor can find, cached
         self._finds: dict[tuple[str, str], bool] = {}
         self.bottom_order = self._bottom_order()
@@ -887,6 +895,30 @@ class Simulator:
 
         def count(kind):
             return sum(1 for c in perms if self._kind_match(c, kind))
+
+        engines_c = self.p.copy_engines or []
+        tokens = []           # token copies on the battlefield (count for devotion and "X = number of")
+
+        def devotion(col):
+            return sum((x.mana_cost or "").split(" // ")[0].count("{" + col + "}") +
+                       len(re.findall(r"\{" + col + r"/[^}]+\}|\{[^}]+/" + col + r"\}", (x.mana_cost or "").split(" // ")[0]))
+                       for x in perms + tokens) + (
+                (cmd.mana_cost or "").count("{" + col + "}") if cast["__cmd__"] else 0)
+
+        def etb_value(c):
+            d = self._etb.get(c.name)
+            if not d:
+                return 0
+            return opp * (d[0] or devotion(d[1]))
+
+        def engine_on():
+            return [e for e in engines_c if (cast["__cmd__"] if e.commander else any(x.name == e.card for x in perms))]
+
+        def type_ok(c, e):
+            return qualifies(c, e) or (e.ctype and any(x.name in self.p.enablers or x.name in self.p.free_enablers for x in perms))
+
+        def outlet_on():
+            return any(self._outlet.get(x.name) == "free" for x in perms) or any(self._outlet.get(x) == "free" and self.is_land.get(x) for x in hand)
         for t in range(1, T + 1):
             hand = order[: hsz + t]
             mana = self.mana_by_turn(hand, t)[-1]
@@ -903,9 +935,18 @@ class Simulator:
                 c = self.card.get(n)
                 if c is None or c.is_land:
                     continue
-                burn = self.p.damage_cards.get(n, 0) * opp
+                burn = self.p.damage_cards.get(n, 0) * opp if n not in self._etb else 0
                 pw = c.power if (c.power is not None and c.is_type("creature")) else 0
-                val = pw + burn
+                val = pw + burn + etb_value(c)
+                if n in self._clones:                       # copies the best enter-the-battlefield drain out
+                    best = max((etb_value(x) for x in perms + tokens if x.is_type("creature")), default=0)
+                    val += best
+                if engine_on() and self._etb.get(n):        # dies -> token copies drain again
+                    val += sum(e.copies for e in engine_on()) * etb_value(c)
+                if self._outlet.get(n) == "free" and engines_c:
+                    val += 1
+                if engines_c and (n in self.p.enablers or n in self.p.free_enablers) and self._etb:
+                    val += 1                                # lets the copy engine use any creature
                 for d in watching:                          # how much this card adds to the drains
                     if d["when"] in ("etb", "cast") and self._kind_match(c, d["kind"]):
                         val += d["amount"] * opp
@@ -932,6 +973,20 @@ class Simulator:
                 cast[n] += 1
                 dealt += burn
                 c = cmd if is_cmd else self.card.get(n)
+                if n in self._clones:                       # enters as a copy of the best drain creature
+                    tgt = max((x for x in perms + tokens if x.is_type("creature")), key=etb_value, default=None)
+                    if tgt is not None and etb_value(tgt) > 0:
+                        c = tgt
+                        perms.append(tgt)
+                        dealt += etb_value(tgt)
+                        continue
+                if not is_cmd and self._etb.get(n):
+                    perms.append(c)
+                    dealt += etb_value(c)
+                    engines += by_card.get(n, [])
+                    if c.is_type("creature") and pw:
+                        board.append((pw, t, haste, False))
+                    continue
                 for d in engines:                           # cast and enter triggers of drains in play
                     if d["when"] in ("etb", "cast") and self._kind_match(c, d["kind"]):
                         dealt += d["amount"] * opp
@@ -940,6 +995,14 @@ class Simulator:
                     perms.append(c)
                 if (pw or is_cmd) and c.is_type("creature"):
                     board.append((pw, t, haste, is_cmd))
+            # sacrifice drain creatures to a copy engine (Uugguu): each makes token copies that drain again
+            if engine_on() and outlet_on():
+                for e in engine_on():
+                    for x in [x for x in perms if self._etb.get(x.name) and type_ok(x, e)]:
+                        perms.remove(x)
+                        for _ in range(e.copies):
+                            tokens.append(x)
+                        dealt += e.copies * etb_value(x)
             attack = [b for b in board if b[1] < t or b[2]]
             power = sum(b[0] for b in attack)
             dealt += power

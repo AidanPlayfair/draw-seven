@@ -108,6 +108,7 @@ class Profile:
     doublers: dict[str, dict] = field(default_factory=dict)
     # recurring drains: [{card, commander, when, amount, count, kind}] (Eriette: end step, X = Auras)
     drains: list[dict] = field(default_factory=list)
+    copy_engines: list = field(default_factory=list)      # filled in by engines.prepare
     tutors: list[Tutor] = field(default_factory=list)
     enablers: dict[str, int] = field(default_factory=dict)
     free_enablers: set[str] = field(default_factory=set)
@@ -135,6 +136,13 @@ class Profile:
         s |= {a.card for a in self.altwins} | set(self.damage_cards)
         s |= {d.card for d in self.digs if d.card}
         return {base_name(x) for x in s}
+
+    def role_cards(self) -> set[str]:
+        """Cards the profile gives a mana, card or tutor role (not just a place in a win line)."""
+        s = set(self.rocks) | set(self.oneshot) | set(self.land_mox) | set(self.commander_mox) | set(self.draw)
+        s |= {t.name for t in self.tutors} | set(self.reducers) | set(self.land_drops) | set(self.untappers)
+        s |= set(self.doublers) | set(self.enablers) | set(self.free_enablers)
+        return s
 
     def combo_pieces(self) -> set[str]:
         s = set()
@@ -231,6 +239,8 @@ def _term(t: str, c: Card) -> bool:
         return not c.is_land
     if t == "permanent":
         return not (c.is_type("instant") or c.is_type("sorcery"))
+    if t == "nonlegendary":
+        return "legendary" not in c.type_line.lower()
     if t.startswith("non") and t[3:] in ("creature", "artifact", "enchantment", "instant", "sorcery", "planeswalker", "land"):
         return not c.is_type(t[3:])
     if t == "multicolored":
@@ -277,7 +287,9 @@ def _tutor_pred(o: str) -> tuple[str, str] | None:
         words.append("nonland")
     elif what.strip() in ("", "a", "an"):
         words.append("any")
-    if "legendary" in what:
+    if "nonlegendary" in what:
+        words.append("nonlegendary")
+    elif "legendary" in what:
         words.append("legendary")
     for col in ("white", "blue", "black", "red", "green"):
         if col in what:
@@ -314,17 +326,26 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
     ramp, treasures. Cards: tutors (what they find and where it goes: hand, top of library,
     battlefield, graveyard), draw spells, card selection, draw-on-enter creatures, upkeep draw
     engines, wheels. Returns what it added. Anything unusual can still go in the profile by hand."""
-    known = p.known_cards()
+    known = p.role_cards()          # cards with a role already (kit pieces can still get one)
     added = []
     ident = set(identity)
     for n in sorted(set(names)):
         if n in known:
             continue
         c = db.get(n)
-        if c is None or c.is_land:
+        if c is None:
+            continue
+        if c.is_land:                                # lands only matter here for transmute (Tolaria West)
+            tm = re.search(r"transmute ((\{[^}]+\})+)", (c.oracle or "").lower())
+            if tm:
+                cost = sum(int(x) if x.isdigit() else 1 for x in re.findall(r"\{([^}]+)\}", tm.group(1)))
+                p.tutors.append(Tutor(n, cost, "mv=0", "now"))
+                added.append(f"{n} (tutor: mana value 0, transmute)")
             continue
         raw = re.sub(r"\([^)]*\)", "", c.oracle.lower().replace("\n", " "))     # drop reminder text
         raw = raw.replace(c.name.lower(), "~")
+        if "," in c.name and "legendary" in c.type_line.lower():       # "Sidisi" for Sidisi, Undead Vizier
+            raw = re.sub(r"\b" + re.escape(c.name.split(",")[0].lower()) + r"\b", "~", raw)
         raw = re.sub(r"\bthis (artifact|creature|enchantment|card|spell|permanent|planeswalker)\b", "~", raw)
         o = re.sub(r"(cycling|channel|forecast|transmute)[^.]*\.", "", raw)       # abilities from hand
         perm = not (c.is_type("instant") or c.is_type("sorcery"))
@@ -358,11 +379,14 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
         elif re.search(r"exile ~ from your hand: add", o):
             p.oneshot[n] = {"gain": 1, "colors": colors}
             role = "free mana from hand"
-        elif not perm and re.match(r"^add (\{[wubrgc]\}){2,}", o.strip()):
-            gain = _mana_amount(o) - mv
+        elif not perm and re.match(r"^(as an additional cost to cast (?:this spell|~), sacrifice a creature\. )?add (\{[wubrgc]\}){2,}", o.strip()):
+            gain = _mana_amount(o.split("creature. ")[-1]) - mv
             if gain > 0:
                 p.oneshot[n] = {"gain": gain, "colors": colors}
                 role = f"ritual +{gain}"
+        elif not perm and re.search(r"sacrifice a creature\. add an amount of \{[wubrg]\} equal to the sacrificed creature's mana value", o):
+            p.oneshot[n] = {"gain": 2 - mv + 1, "colors": colors}          # a typical 2-3 drop
+            role = "ritual (sacrifice)"
         elif re.search(r"search your library for (a|an|up to (one|two)) basic land cards?|search your library for (a|an|up to (one|two)) "
                        r"[^.]*?(forest|island|swamp|plains|mountain|land) cards?", o) and "onto the battlefield" in o and mv <= 4:
             gain = 2 if re.search(r"up to two [^.]*onto the battlefield", o) and "one onto the battlefield" not in o else 1
@@ -446,7 +470,8 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
             continue
         # ---- tutors (instants, sorceries, and permanents that tutor when they enter)
         act = re.search(r"((?:\{[^}]+\}(?:, )?)+)(?:, [^:.]*)?: search your library", o) if perm else None
-        if mv <= 4 and "search your library" in o and (not perm or act or re.search(r"when ~ enters[^.]*search your library", o)):
+        etb_t = re.search(r"when ~ (enters|exploits a creature)(?:[^.]*\.)?[^.]*search your library", o)
+        if (mv <= 5 or (etb_t and c.is_type("creature"))) and "search your library" in o and (not perm or act or etb_t):
             t = _tutor_pred(o)
             if t:
                 pred, timing = t
@@ -458,7 +483,7 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
                     cost = mv + sum(int(x) if x.isdigit() else (0 if x == "t" else 1) for x in syms)
                     if "t" in syms and c.is_type("creature") and timing == "now":
                         timing = "next_turn"             # summoning sick: tutors from the next turn
-                if cost <= 5:
+                if cost <= 6 or etb_t:
                     p.tutors.append(Tutor(n, cost, pred, timing))
                     added.append(f"{n} (tutor: {pred}{'' if timing == 'now' else ', ' + timing})")
                     continue
