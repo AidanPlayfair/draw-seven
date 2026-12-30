@@ -959,7 +959,10 @@ class Simulator:
                     val += 1                                # lets the copy engine use any creature
                 for d in watching:                          # how much this card adds to the drains
                     if d["when"] == "opp_draw":
-                        val += opp * d["amount"] * (self._odraw.get(n, 0) + self._xdraw.get(n, 0) * (left - 1))
+                        if d in engines:                    # a wheel is only worth it once the punisher is out
+                            val += opp * d["amount"] * (self._odraw.get(n, 0) + self._xdraw.get(n, 0) * (left - 1))
+                        else:
+                            val += opp * d["amount"] * self._xdraw.get(n, 0) * max(0, left - 2)
                         continue
                     if d["when"] in ("etb", "cast") and self._kind_match(c, d["kind"]):
                         val += d["amount"] * opp
@@ -971,6 +974,8 @@ class Simulator:
                         continue
                     per = d["amount"] or max(1, count(d.get("count") or "permanent"))
                     val += opp * per * (left if d["when"] in ("end", "upkeep") else 1)
+                if n in self._odraw and not any(d["when"] == "opp_draw" for d in engines) and pw == 0:
+                    continue                                # hold wheels until a punisher is out
                 if val <= 0:
                     continue
                 options.append((n, int(c.mv), pw, burn, "Haste" in c.keywords, False, val))
