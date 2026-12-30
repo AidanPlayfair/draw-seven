@@ -111,10 +111,10 @@ def train():
 def to_mlc():
     """Weights for WebLLM: the stock Qwen3-4B q4f16_1 config and tokenizer, with our weights."""
     from huggingface_hub import snapshot_download
-    sh("pip install -q --pre -f https://mlc.ai/wheels mlc-llm-nightly-cu123 mlc-ai-nightly-cu123")
+    sh("pip install -q --pre -f https://mlc.ai/wheels mlc-llm-nightly-cpu mlc-ai-nightly-cpu")   # weight conversion needs no GPU
     stock = snapshot_download(WEB_BASE, allow_patterns=["*.json", "*.txt", "tokenizer*", "merges*", "vocab*"])
     out = os.path.join(WORK, "mlc")
-    sh(f"python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 -o {out}")
+    sh(f"python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cpu -o {out}")
     for f in os.listdir(stock):
         if not f.startswith("params_shard") and f != "ndarray-cache.json" and not os.path.exists(os.path.join(out, f)):
             sh(f"cp '{stock}/{f}' '{out}/'")
@@ -134,7 +134,13 @@ def upload(results):
         if not os.path.isdir(path):
             continue
         rid = f"{HF_USER}/{repo}"
-        api.create_repo(rid, exist_ok=True, repo_type="model")
+        try:
+            api.create_repo(rid, exist_ok=True, repo_type="model")
+        except Exception as e:
+            log(f"Hugging Face refused to create {rid}: {e}\n"
+                "The token needs WRITE access: make one at huggingface.co/settings/tokens and put it in the Kaggle secret. "
+                "Files are still in /kaggle/working.")
+            return
         with open(os.path.join(path, "README.md"), "w") as f:
             f.write(card)
         with open(os.path.join(path, "results.json"), "w") as f:
