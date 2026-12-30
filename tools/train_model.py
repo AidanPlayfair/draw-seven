@@ -30,7 +30,10 @@ WEB_BASE = os.environ.get("WEB_BASE", "mlc-ai/Qwen3-4B-q4f16_1-MLC")      # its 
 HF_USER = os.environ.get("HF_USER", "AidanPlayfair")
 NAME = os.environ.get("MODEL_NAME", "draw-seven-qwen3-4b")
 EPOCHS = float(os.environ.get("EPOCHS", "2"))
-STEPS = os.environ.get("STEPS")                     # limit for a quick test run
+SMOKE = bool(os.environ.get("SMOKE"))             # a few steps, tiny benchmark, "-smoke" repos: checks the setup
+STEPS = os.environ.get("STEPS") or ("6" if SMOKE else None)
+if SMOKE:
+    NAME += "-smoke"
 
 
 def sh(cmd):
@@ -78,6 +81,8 @@ def train():
     model.save_pretrained(os.path.join(WORK, "lora"))
     tok.save_pretrained(os.path.join(WORK, "lora"))
     model.save_pretrained_merged(os.path.join(WORK, "merged"), tok, save_method="merged_16bit")
+    if SMOKE:
+        return stats.metrics
     try:
         model.save_pretrained_gguf(os.path.join(WORK, "gguf"), tok, quantization_method="q4_k_m")
     except Exception as e:
@@ -158,7 +163,8 @@ def main():
     log("benchmarking")
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import eval_model
-    results["benchmark"] = eval_model.run(BASE, os.path.join(WORK, "merged"), os.path.join(ROOT, "data", "train", "test.jsonl"))
+    results["benchmark"] = eval_model.run(BASE, os.path.join(WORK, "merged"), os.path.join(ROOT, "data", "train", "test.jsonl"),
+                                          limit=6 if SMOKE else None)
     json.dump(results, open(os.path.join(WORK, "results.json"), "w"), indent=1)
     log(json.dumps(results["benchmark"]))
     try:

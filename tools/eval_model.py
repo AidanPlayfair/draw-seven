@@ -130,10 +130,10 @@ def generate(model_path, prompts, max_new):
     return outs
 
 
-def run(stock, tuned, test_path):
+def run(stock, tuned, test_path, limit=None):
     rows = [json.loads(l) for l in open(test_path)]
-    cards = [r for r in rows if r["task"] == "card"]
-    decks = [r for r in rows if r["task"] == "deck"][:100]
+    cards = [r for r in rows if r["task"] == "card"][:limit]
+    decks = [r for r in rows if r["task"] == "deck"][:limit or 100]
     want_c = [json.loads(r["messages"][-1]["content"]) for r in cards]
     want_d = [json.loads(r["messages"][-1]["content"]) for r in decks]
     res = {"card": {"n": len(cards), "readers": card_scores([(r.get("raw") or {}, w) for r, w in zip(cards, want_c)])},
