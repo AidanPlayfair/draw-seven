@@ -228,6 +228,7 @@ class Simulator:
             for full, short in self._dn.items():
                 if short in d and full not in d:
                     d[full] = d[short]
+        self._clones |= {n for n, e in self._battle.items() if e.get("clone")}
         self._clones |= {full for full, short in self._dn.items() if short in self._clones}
         self._battle_cmd = battle.read(self.commander) if self.has_commander else {}
         self._trace = None
@@ -973,6 +974,11 @@ class Simulator:
         for d in drains:
             by_card.setdefault("__cmd__" if d.get("commander") else d["card"], []).append(d)
         B = self._battle
+        for n_, e_ in list(B.items()) + ([("__cmd__", self._battle_cmd)] if self.has_commander else []):
+            if e_.get("drain") and n_ not in by_card and not (n_ == self.commander.name and "__cmd__" in by_card):
+                by_card[n_] = [{"card": n_, "commander": n_ == "__cmd__", "when": d.get("when", "end"), "amount": d.get("amount", 1),
+                                "count": d.get("count"), "kind": d.get("kind", "creature"), **({"min_mv": d["min_mv"]} if "min_mv" in d else {})}
+                               for d in e_["drain"]]
         bcmd = self._battle_cmd
         engines_c = self.p.copy_engines or []
         tokens = []           # token copies from copy engines (count for devotion and "X = number of")
@@ -1000,7 +1006,9 @@ class Simulator:
                   "haste": False, "infect": False, "tough": None, "exalted": 0, "combats": 0, "mill_mult": 1,
                   "gain_pc": 0, "lg_pay": [], "lg_ctr": [], "death": [], "fling": 0, "attack_drain": [],
                   "landfall_drain": [], "slug": [], "prolif": [], "self_pump": [], "death_mult": 1,
-                  "gear_tutor": set(), "mill_tap": False, "tapgroup": [], "grant_cascade": [], "blink": []}
+                  "gear_tutor": set(), "mill_tap": False, "tapgroup": [], "grant_cascade": [], "blink": [],
+                  "etb_power": [], "token_drain": [], "ds_one": False, "mill_on_loss": False, "dmg_to_mill": False,
+                  "burn_mult": 1, "double_loss": False}
             srcs = [(x.name, x) for x in perms] + ([("__cmd__", cmd)] if cast["__cmd__"] else [])
             for n, _c in srcs:
                 e = fx(n)
@@ -1045,6 +1053,15 @@ class Simulator:
                     st["tapgroup"].append(e["tapgroup_drain"])
                 if e.get("grant_cascade"):
                     st["grant_cascade"].append(e["grant_cascade"])
+                if e.get("creature_etb_power"):
+                    st["etb_power"].append(e["creature_etb_power"])
+                if e.get("token_drain"):
+                    st["token_drain"].append(e["token_drain"])
+                st["ds_one"] |= bool(e.get("ds_one"))
+                st["mill_on_loss"] |= bool(e.get("mill_on_loss"))
+                st["dmg_to_mill"] |= bool(e.get("mill_from_damage"))
+                st["burn_mult"] *= e.get("burn_mult", 1)
+                st["double_loss"] |= bool(e.get("double_loss"))
                 if e.get("blink") and e["blink"]["when"] != "now":
                     st["blink"].append((n, e["blink"]))
             st["combats"] = min(st["combats"], 3)
@@ -1104,7 +1121,7 @@ class Simulator:
             for amt, scope, other, src in st["anthem"]:
                 if other and src == x["name"]:
                     continue
-                if scope in ("creature", "") or (scope == "token" and x["token"]) or scope in x["types"]:
+                if scope in ("creature", "", "chosen") or (scope == "token" and x["token"]) or scope in x["types"]:
                     p += amt
             if st["tough"] == "all" or (st["tough"] == "defender" and x["defender"]):
                 tg = x["tg"] + x["ctr"] + x["gear"] + x["pump"] + pump
@@ -1137,7 +1154,15 @@ class Simulator:
             for n2, _c2 in [(y.name, y) for y in perms] + ([("__cmd__", cmd)] if cast["__cmd__"] else []):
                 for ce in fx(n2).get("counters", ()):
                     if ce["when"] == "creature_etb":
-                        add_counters(ce, n2, st)
+                        if ce["on"] == "new":
+                            if not token or ce.get("tokens", True):
+                                x["ctr"] += ce["n"] * st["ctr"][0] + st["ctr"][1]
+                        elif n2 != name:
+                            add_counters(ce, n2, st)
+            if st["etb_power"] and x["p"] + x["ctr"] > 0:
+                nonlocal dealt
+                for who in st["etb_power"]:
+                    dealt += (x["p"] + x["ctr"]) * (opp if who == "each" else 1)
             return x
 
         def add_counters(ce, src, st):
@@ -1261,19 +1286,29 @@ class Simulator:
                     y["ctr"] += 3 * st2["ctr"][0] + st2["ctr"][1]
 
         path: list = []
+        sagas: list = []
 
         def make_tokens(spec, src, st, attacking=False):
             when, n, p, tg, flags = spec
             if n == -1:
                 k = flags.get("x")
-                n = (sum(1 for y in creatures if y["name"] == src) if k == "named" else count(k)) if k else X_GUESS
-            n = int(n * st["token_mult"])
+                if k == "power_self":
+                    me = [y for y in creatures if y["name"] == src or (src == "__cmd__" and y["cmd"])]
+                    n = int(power_of(me[0], st)[0]) if me else 1
+                else:
+                    n = (sum(1 for y in creatures if y["name"] == src) if k == "named" else count(k)) if k else X_GUESS
+            n = int(n * st["token_mult"] + (0.5 if n % 1 else 0))
             if flags.get("named_bonus"):
                 p = tg = 2 + cast[src] - 1
             for _ in range(min(n, 60)):
                 x = new_creature(src + " token", None, p, tg, t_now, haste=attacking, token=True,
                                  types=flags.get("types", ""), flags=flags)
                 x["attacking"] = attacking
+                if flags.get("pt_x"):
+                    x["scale"] = (1, "creature", 0)
+            nonlocal dealt
+            for a, each in st["token_drain"]:
+                dealt += a * min(n, 60) * (opp if each else 1)
             return n
 
         def mill(n, each, st, x=None):
@@ -1330,6 +1365,7 @@ class Simulator:
             gain("death", k)
         for t in range(1, T + 1):
             t_now = t
+            dealt_at_start = dealt
             if t > 1:
                 drawn += draw_rate
             hand = order[: hsz + t + int(drawn)]
@@ -1351,6 +1387,13 @@ class Simulator:
                     for d in engines:
                         if d["when"] == "opp_draw":
                             dealt += opp * d["amount"] * ((0 if d.get("skip_first") else 1) + extra)
+                    for n2 in [y.name for y in perms] + (["__cmd__"] if cast["__cmd__"] else []):
+                        for spec in fx(n2).get("tokens", ()):
+                            if spec[0] == "opp_cast":
+                                make_tokens(("now", max(1, round(spec[1] * opp * 0.7))) + tuple(spec[2:]), n2, st)
+                        for ce in fx(n2).get("counters", ()):
+                            if ce["when"] == "opp_cast":
+                                add_counters(dict(ce, n=ce["n"] * opp), n2, st)
                     for sl in st["slug"]:
                         if sl["amount"] == "half":
                             dealt += opp * max(0, (life - dealt / opp)) / 2
@@ -1379,6 +1422,11 @@ class Simulator:
                         if pe["when"] == "upkeep":
                             poison += pe["n"] * (opp if pe["each"] else 1)
                 gain("upkeep")
+                for sg in list(sagas):
+                    make_tokens(sg[0], "saga", st)
+                    sg[1] -= 1
+                    if sg[1] <= 0:
+                        sagas.remove(sg)
                 if initiative:
                     venture()
                 for _, bl in st["blink"]:
@@ -1442,7 +1490,7 @@ class Simulator:
                         sc = e.get("scale")
                         if sc:
                             p += sc[0] * max(0, count(sc[1]) - sc[2])
-                        p += sum(a[0] for a in st["anthem"] if a[1] in ("creature", ""))
+                        p += sum(a[0] for a in st["anthem"] if a[1] in ("creature", "", "chosen"))
                         if st["tough"] and c.toughness:
                             p = max(p, c.toughness)
                         mult = 2 if (e.get("double strike") or st["ds"]) else 1
@@ -1459,7 +1507,7 @@ class Simulator:
                         n *= st["token_mult"]
                         if f.get("named_bonus"):
                             p = 2 + cast[c.name]
-                        per = n * (p + sum(a[0] for a in st["anthem"] if a[1] in ("creature", "token", "")))
+                        per = n * (p + sum(a[0] for a in st["anthem"] if a[1] in ("creature", "token", "", "chosen")))
                         if when == "now":
                             v += per * (swings + (combats if f.get("haste") or st["haste"] else 0))
                         elif when in ("upkeep", "end", "combat", "activated"):
@@ -1549,6 +1597,10 @@ class Simulator:
                         amt, who = e["burn"]
                         if amt == "x":
                             amt = max(0, mana - int(c.mv))
+                        elif amt == "power":
+                            amt = max((power_of(y, st)[0] for y in creatures), default=0)
+                        if e.get("burn_x"):
+                            amt += count(e["burn_x"])
                         v += amt * (opp if who == "each" else 1)
                     if "storm" in e:
                         kind, amt = e["storm"]
@@ -1694,7 +1746,11 @@ class Simulator:
                         if amt == "x":
                             amt = mana
                             mana = 0
-                        dealt += amt * (opp if who == "each" else 1) * (st["dmg_mult"] if who == "one" else 1)
+                        elif amt == "power":
+                            amt = max((power_of(y, st)[0] for y in creatures), default=0)
+                        if e.get("burn_x"):
+                            amt += count(e["burn_x"])
+                        dealt += amt * (opp if who == "each" else 1) * (st["dmg_mult"] if who == "one" else 1) * st["burn_mult"]
                         if e.get("gain_burn"):
                             lifegain(amt * (opp if who == "each" else 1), st)
                     if "storm" in e:
@@ -1762,6 +1818,10 @@ class Simulator:
                     for spec in e.get("tokens", ()):
                         if spec[0] == "now":
                             make_tokens(spec, n, st)
+                        elif spec[0] == "saga":
+                            make_tokens(spec, n, st)
+                            if spec[4].get("chapters", 1) > 1:
+                                sagas.append([spec, spec[4]["chapters"] - 1])
                     for ce in e.get("counters", ()):
                         if ce["when"] == "now":
                             add_counters(ce, n, st)
@@ -1914,8 +1974,9 @@ class Simulator:
                         attack = [y for y in attack if y not in home]
                     pw_total = 0.0
                     hitters = []
+                    ds_pick = best(attack) if (st["ds_one"] and attack) else None
                     for y in attack:
-                        p, inf, ds = power_of(y, st, pump_now, ds_now or y.get("ds_now", False))
+                        p, inf, ds = power_of(y, st, pump_now, ds_now or y.get("ds_now", False) or y is ds_pick)
                         if st["exalted"] and len(attack) == 1:
                             p += st["exalted"]
                         hits = 2 if ds else 1
@@ -1923,6 +1984,8 @@ class Simulator:
                         pw_total += p
                         if inf or infect_now or y.get("infect_now"):
                             poison += p * hits
+                        elif st["dmg_to_mill"]:
+                            mill(dmg, True, st)
                         else:
                             dealt += dmg
                             if y["cmd"] and self.has_commander:
@@ -1944,6 +2007,18 @@ class Simulator:
                                     poison += pe["n"]
                             if fx(n2).get("proliferate") == "hit" and p > 0:
                                 poison += min(opp, poison)
+                    for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
+                        e2 = fx(n2)
+                        for ce in e2.get("counters", ()):
+                            if ce["when"] == "hit" and hitters:
+                                if ce["on"] == "each":
+                                    for z in hitters:
+                                        z["ctr"] += ce["n"]
+                                elif any(z["name"] == n2 or (n2 == "__cmd__" and z["cmd"]) for z in hitters):
+                                    add_counters(ce, n2, st)
+                        ht = e2.get("hit_tokens")
+                        if ht and any(z["name"] == n2 or (n2 == "__cmd__" and z["cmd"]) for z in hitters):
+                            make_tokens(("now", ht[0], ht[1], ht[2], {}), n2, st)
                     for src_, bl in st["blink"]:
                         if bl["when"] == "hit" and any(z["name"] == src_ or (src_ == "__cmd__" and z["cmd"]) for z in hitters):
                             reetb(bl["all"])
@@ -1978,7 +2053,7 @@ class Simulator:
                     ready = any(y["name"] == n2 and y["turn"] < t for y in creatures) or (
                         n2 != "__cmd__" and not self.card.get(n2, cmd).is_type("creature"))
                     if e.get("pinger") and ready:
-                        dealt += e["pinger"] * st["dmg_mult"]
+                        dealt += e["pinger"] * st["dmg_mult"] * st["burn_mult"]
                     for spec in e.get("tokens", ()):
                         if spec[0] == "activated" and ready:
                             make_tokens(spec, n2, st)
@@ -2027,8 +2102,12 @@ class Simulator:
                     for y in creatures:
                         y["turn"] = min(y["turn"], t - 1)          # summoning sickness wears off
                     pump_now = 0.0
-            # aristocrats: sacrificing everything now, if that would finish the job (not done unless lethal)
             st = statics()
+            if st["double_loss"]:
+                dealt += dealt - dealt_at_start                 # Wound Reflection, Archfiend of Despair
+            if st["mill_on_loss"]:
+                mill((dealt - dealt_at_start) / opp, True, st)   # Mindcrank: each opponent mills what they lost
+            # aristocrats: sacrificing everything now, if that would finish the job (not done unless lethal)
             burst = 0.0
             if (st["death"] or st["fling"]) and outlet_on():
                 k = len(creatures)

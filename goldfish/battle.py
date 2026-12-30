@@ -570,8 +570,57 @@ def _kindword(w: str, where: str) -> str:
     return singular(w.split()[-1]) if w else "creature"
 
 
+_OVERRIDES: dict | None = None
+EXTRA: dict = {}          # readings added at run time (the on-device AI), name -> effects
+
+
+def overrides() -> dict:
+    """Hand-checked readings for cards the text readers get wrong (data/card_effects.json)."""
+    global _OVERRIDES
+    if _OVERRIDES is None:
+        import json
+        import os
+        _OVERRIDES = {}
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "card_effects.json")
+        try:
+            if os.path.exists(path):
+                with open(path) as f:
+                    _OVERRIDES = json.load(f)
+            else:
+                from .net import IN_BROWSER, fetch
+                if IN_BROWSER:
+                    _OVERRIDES = json.loads(fetch(os.environ.get("GOLDFISH_SITE", "") + "data/card_effects.json"))
+        except Exception:
+            _OVERRIDES = {}
+    return _OVERRIDES
+
+
+def normalise(e: dict) -> dict:
+    """Readings from JSON (labels, the AI) in the shapes the race uses."""
+    e = dict(e)
+    if "tokens" in e:
+        e["tokens"] = [tuple(x[:4]) + (dict(x[4]) if len(x) > 4 else {},) for x in e["tokens"]]
+    if "anthem" in e:
+        e["anthem"] = [tuple(x) for x in e["anthem"]]
+    if "gear" in e:
+        g = dict(e["gear"])
+        g["grants"] = set(g.get("grants") or ())
+        g.setdefault("power", 0)
+        e["gear"] = g
+    for k in ("burn", "death_drain", "token_drain", "storm", "extra_combat"):
+        if k in e and isinstance(e[k], list):
+            e[k] = tuple(e[k])
+    if "single_pump" in e:
+        e["single_pump"] = dict(e["single_pump"], grants=set(e["single_pump"].get("grants") or ()))
+    return e
+
+
 def read(c) -> dict:
     if c is None:
         return {}
-    return _read(c.name, c.type_line or "", c.oracle or "", c.power, c.toughness, tuple(c.keywords or ()),
-                 c.mana_cost or "", c.mv)
+    e = _read(c.name, c.type_line or "", c.oracle or "", c.power, c.toughness, tuple(c.keywords or ()),
+              c.mana_cost or "", c.mv)
+    fix = overrides().get(c.name) or overrides().get(c.name.split(" // ")[0]) or EXTRA.get(c.name)
+    if fix:
+        e = {**e, **normalise(fix)}
+    return e

@@ -1,0 +1,1776 @@
+{
+"Aberrant Return": {},
+"Abigale, Poet Laureate": {},
+"Abzan Falconer": {},
+"Academy Rector": {},
+"Aether Channeler": {
+"tokens": [
+[
+"now",
+1,
+1,
+1,
+{
+"types": "bird"
+}
+]
+]
+},
+"Afterlife from the Loam": {},
+"Aftermath Analyst": {},
+"Agatha of the Vile Cauldron": {},
+"Agatha's Soul Cauldron": {},
+"Agent of the Iron Throne": {
+"death_drain": [
+1,
+true
+]
+},
+"Ajani's Anguish": {
+"burn": [
+"x",
+"one"
+]
+},
+"Ajani, the Greathearted": {},
+"Alandra, Sky Dreamer": {
+"tokens": [
+[
+"upkeep",
+1,
+2,
+2,
+{
+"types": "drake"
+}
+]
+]
+},
+"Alesha, Who Laughs at Fate": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "attack"
+}
+]
+},
+"All Will Be One": {},
+"Altar of Dementia": {},
+"Altar of the Brood": {
+"mill": [
+{
+"each": true,
+"n": 1,
+"when": "creature_etb",
+"x": null
+}
+]
+},
+"Aminatou's Augury": {},
+"Ancient Brass Dragon": {},
+"Ancient Cellarspawn": {},
+"Ancient Gold Dragon": {
+"hit_tokens": [
+10,
+1,
+1
+]
+},
+"Animist's Awakening": {},
+"Anzrag's Rampage": {},
+"Applied Geometry": {
+"tokens": [
+[
+"now",
+1,
+6,
+6,
+{
+"types": "fractal"
+}
+]
+]
+},
+"Arasta of the Endless Web": {
+"tokens": [
+[
+"opp_cast",
+1,
+1,
+2,
+{
+"types": "spider"
+}
+]
+]
+},
+"Archfiend of Despair": {
+"double_loss": true
+},
+"Armored Skyhunter": {},
+"Army of the Damned": {
+"tokens": [
+[
+"now",
+13,
+2,
+2,
+{
+"types": "zombie"
+}
+]
+]
+},
+"Ashcoat of the Shadow Swarm": {},
+"Ashiok, Dream Render": {
+"mill": [
+{
+"each": false,
+"n": 4,
+"when": "upkeep",
+"x": null
+}
+]
+},
+"Assault Intercessor": {},
+"Assemble the Entmoot": {},
+"Augusta, Order Returned": {},
+"Awaken the Honored Dead": {},
+"Ayara, First of Locthwain": {
+"drain": [
+{
+"amount": 1,
+"kind": "creature",
+"when": "etb"
+}
+]
+},
+"Azor's Elocutors": {},
+"Balor": {},
+"Baloth Prime": {},
+"Bane of Progress": {},
+"Banner of Kinship": {
+"anthem": [
+[
+3,
+"chosen",
+false
+]
+]
+},
+"Barret, Avalanche Leader": {},
+"Basim Ibn Ishaq": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "hit"
+}
+]
+},
+"Battle of Wits": {},
+"Baylen, the Haymaker": {},
+"Beastmaster Ascension": {},
+"Belladonna Took": {},
+"Bilbo, Birthday Celebrant": {},
+"Biomancer's Familiar": {},
+"Birth of the Imperium": {
+"tokens": [
+[
+"now",
+3,
+2,
+2,
+{
+"types": "astartes warrior"
+}
+]
+]
+},
+"Birthing Pod": {},
+"Bishop of Wings": {},
+"Bite Down": {},
+"Black Market Connections": {
+"tokens": [
+[
+"upkeep",
+1,
+3,
+2,
+{
+"types": "shapeshifter"
+}
+]
+]
+},
+"Blessed Sanctuary": {},
+"Bloodline Pretender": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "creature_etb"
+}
+]
+},
+"Bolas's Citadel": {},
+"Bone Miser": {},
+"Braids, Arisen Nightmare": {
+"drain": [
+{
+"amount": 2,
+"when": "end"
+}
+]
+},
+"Brallin, Skyshark Rider": {},
+"Brash Taunter": {},
+"Brazen Dwarf": {},
+"Breakneck Rider": {},
+"Bred for the Hunt": {},
+"Breena, the Demagogue": {},
+"Broodspinner": {},
+"Burnout Bashtronaut": {},
+"Caged Sun": {
+"anthem": [
+[
+1,
+"chosen",
+false
+]
+]
+},
+"Carrion Feeder": {},
+"Cavalier of Thorns": {},
+"Cazur, Ruthless Stalker": {},
+"Cemetery Tampering": {},
+"Chainweb Aracnir": {},
+"Champion of the Path": {
+"creature_etb_power": "each"
+},
+"Chance Encounter": {},
+"Chandra's Ignition": {
+"burn": [
+"power",
+"each"
+]
+},
+"Chaos Warp": {},
+"Charismatic Conqueror": {},
+"Chief of the Wilds": {},
+"Chocobo Kick": {},
+"Chronicle of Victory": {
+"anthem": [
+[
+2,
+"chosen",
+false
+]
+]
+},
+"Clarion Spirit": {
+"tokens": [
+[
+"upkeep",
+1,
+1,
+1,
+{
+"types": "spirit"
+}
+]
+]
+},
+"Clifftop Lookout": {},
+"Coalstoke Gearhulk": {},
+"Colossal Grave-Reaver": {},
+"Combustible Gearhulk": {},
+"Comet, Stellar Pup": {},
+"Cool but Rude": {},
+"Cordial Vampire": {},
+"Cosmic Hunger": {},
+"Cradle Clearcutter": {},
+"Crawling Infestation": {},
+"Crime Novelist": {},
+"Cult of the Waxing Moon": {},
+"Currency Converter": {},
+"Curse of Clinging Webs": {},
+"Darksteel Reactor": {},
+"Darksteel Splicer": {
+"tokens": [
+[
+"now",
+3,
+3,
+3,
+{
+"types": "phyrexian golem"
+}
+]
+]
+},
+"Deadbridge Chant": {},
+"Deathcap Marionette": {},
+"Deathrite Shaman": {
+"drain": [
+{
+"amount": 2,
+"when": "upkeep"
+}
+]
+},
+"Deathspore Thallid": {},
+"Deekah, Fractal Theorist": {
+"tokens": [
+[
+"cast",
+1,
+2,
+2,
+{
+"spell": "instant or sorcery",
+"types": "fractal"
+}
+]
+]
+},
+"Deeproot Elite": {
+"counters": [
+{
+"n": 1,
+"on": "one",
+"when": "creature_etb"
+}
+]
+},
+"Deeproot Pilgrimage": {
+"tokens": [
+[
+"attack",
+1,
+1,
+1,
+{
+"types": "merfolk"
+}
+]
+]
+},
+"Defense of the Heart": {},
+"Delirium": {},
+"Denzilore Fatehold": {},
+"Derevi, Empyrial Tactician": {},
+"Descendants' Fury": {},
+"Descent into Avernus": {
+"slug": [
+{
+"amount": 4,
+"each": true
+}
+]
+},
+"Desecrated Tomb": {},
+"Detective of the Month": {},
+"Doctor Doom, King of Latveria": {},
+"Dollmaker's Shop // Porcelain Gallery": {
+"tokens": [
+[
+"attack",
+1,
+1,
+1,
+{
+"types": "toy"
+}
+]
+]
+},
+"Doom Reigns Supreme": {
+"drain": [
+{
+"amount": 1,
+"kind": "creature",
+"when": "etb"
+}
+]
+},
+"Doom Weaver": {},
+"Door of Destinies": {
+"anthem": [
+[
+2,
+"chosen",
+false
+]
+]
+},
+"Dr. Eggman": {},
+"Dragon Tempest": {},
+"Drakuseth, Maw of Flames": {
+"attack_drain": [
+{
+"amount": 10,
+"each": false,
+"per": "once"
+}
+]
+},
+"Dread Tiller": {},
+"Duelist's Heritage": {
+"ds_one": true
+},
+"Dune Chanter": {},
+"Elenda and Azor": {
+"tokens": [
+[
+"end",
+2,
+1,
+1,
+{
+"types": "vampire"
+}
+]
+]
+},
+"Emeritus of Truce": {},
+"Emperor Mihail II": {
+"tokens": [
+[
+"cast",
+1,
+1,
+1,
+{
+"spell": "creature",
+"types": "merfolk"
+}
+]
+]
+},
+"Empyrean Eagle": {
+"anthem": [
+[
+1,
+"creature",
+true
+]
+]
+},
+"Emrakul's Messenger": {},
+"Emry, Lurker of the Loch": {},
+"Esika, God of the Tree": {},
+"Etchings of the Chosen": {
+"anthem": [
+[
+1,
+"chosen",
+false
+]
+]
+},
+"Ethereal Investigator": {},
+"Famished Worldsire": {},
+"Far Fortune, End Boss": {
+"attack_drain": [
+{
+"amount": 1,
+"each": true,
+"per": "once"
+}
+]
+},
+"Faramir, Prince of Ithilien": {},
+"Feral Ghoul": {},
+"Fevered Visions": {
+"slug": [
+{
+"amount": 1,
+"each": true
+}
+]
+},
+"Find // Finality": {},
+"Flayer of the Hatebound": {},
+"Flopsie, Bumi's Buddy": {
+"counters": [
+{
+"n": 1,
+"on": "each",
+"when": "now"
+}
+]
+},
+"Flourishing Defenses": {},
+"Forgotten Ancient": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "cast"
+},
+{
+"n": 1,
+"on": "self",
+"when": "opp_cast"
+}
+]
+},
+"Frostcliff Siege": {
+"anthem": [
+[
+1,
+"creature",
+false
+]
+],
+"team_haste": true
+},
+"Galadriel of Lothlórien": {},
+"Gearbane Orangutan": {},
+"Generous Plunderer": {},
+"Genesis Wave": {},
+"Gev, Scaled Scorch": {},
+"Ghost Vacuum": {},
+"Ghostly Dancers": {},
+"Giada, Font of Hope": {
+"counters": [
+{
+"n": 1,
+"on": "new",
+"when": "creature_etb"
+}
+]
+},
+"Gisa, the Hellraiser": {
+"anthem": [
+[
+1,
+"skeleton",
+false
+],
+[
+1,
+"zombie",
+false
+]
+]
+},
+"Gisela, Blade of Goldnight": {
+"damage_mult": 2
+},
+"Glorious Purpose": {},
+"Glowing One": {
+"mill": [
+{
+"each": false,
+"n": 4,
+"when": "hit",
+"x": null
+}
+]
+},
+"Goblin Bomb": {},
+"Goblin Traprunner": {
+"tokens": [
+[
+"attack",
+1.5,
+1,
+1,
+{
+"types": "goblin"
+}
+]
+]
+},
+"Goblin War Strike": {
+"burn": [
+0,
+"one"
+],
+"burn_x": "goblin"
+},
+"Golbez, Crystal Collector": {},
+"Golgari Germination": {},
+"Grapple with the Past": {},
+"Green Goblin, Nemesis": {},
+"Grunn, the Lonely King": {},
+"Hajar, Loyal Bodyguard": {},
+"Hakoda, Selfless Commander": {},
+"Hallowed Haunting": {
+"tokens": [
+[
+"cast",
+1,
+3,
+3,
+{
+"spell": "enchantment",
+"types": "spirit cleric"
+}
+]
+]
+},
+"Hapatra, Vizier of Poisons": {},
+"Harvest Season": {},
+"Hatchery Spider": {},
+"Haunted Library": {},
+"Haunted One": {},
+"Hearthhull, the Worldseed": {},
+"Helix Pinnacle": {},
+"Hellkite Courser": {},
+"Herald of Secret Streams": {},
+"Herald of War": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "attack"
+}
+]
+},
+"Heraldic Banner": {
+"anthem": [
+[
+1,
+"chosen",
+false
+]
+]
+},
+"Howling Moon": {
+"tokens": [
+[
+"opp_cast",
+1,
+2,
+2,
+{
+"types": "wolf"
+}
+]
+]
+},
+"Hungry Lynx": {},
+"Hydra's Growth": {},
+"Icetill Explorer": {},
+"Ill-Tempered Loner": {},
+"In the Darkness Bind Them": {
+"tokens": [
+[
+"saga",
+1,
+3,
+3,
+{
+"chapters": 3,
+"types": "wraith"
+}
+]
+]
+},
+"Incubation Druid": {},
+"Inevitable Betrayal": {},
+"Infesting Radroach": {
+"mill": [
+{
+"each": false,
+"n": 2,
+"when": "hit",
+"x": null
+}
+]
+},
+"Ingenious Artillerist": {
+"drain": [
+{
+"amount": 1,
+"kind": "artifact",
+"when": "etb"
+}
+]
+},
+"Ink-Eyes, Servant of Oni": {},
+"Insidious Roots": {},
+"Inspiring Call": {},
+"Inspiring Leader": {
+"anthem": [
+[
+2,
+"token",
+false
+]
+]
+},
+"Inti, Seneschal of the Sun": {},
+"Invasion of Ikoria": {
+"cheat": {
+"from": "library",
+"repeat": false
+}
+},
+"Iron Mastiff": {},
+"Iron Monger, Sadistic Tycoon": {},
+"It That Betrays": {},
+"Jace, Wielder of Mysteries": {},
+"Jacked Rabbit": {
+"tokens": [
+[
+"attack",
+-1,
+1,
+1,
+{
+"types": "rabbit",
+"x": "power_self"
+}
+]
+]
+},
+"Jadzi, Steward of Fate": {},
+"Jenson Carthalion, Druid Exile": {},
+"Jeskai Ascendancy": {},
+"Jiang Yanggu, Never Alone": {
+"tokens": [
+[
+"now",
+1,
+3,
+3,
+{
+"types": "dog"
+}
+]
+]
+},
+"Jinnie Fay, Jetmir's Second": {},
+"Jolrael, Mwonvuli Recluse": {
+"tokens": [
+[
+"upkeep",
+1,
+2,
+2,
+{
+"types": "cat"
+}
+]
+]
+},
+"Junji, the Midnight Sky": {},
+"Juri, Master of the Revue": {},
+"Kaito, Bane of Nightmares": {
+"anthem": [
+[
+1,
+"ninja",
+false
+]
+]
+},
+"Kambal, Consul of Allocation": {
+"slug": [
+{
+"amount": 2,
+"each": true
+}
+]
+},
+"Kambal, Profiteering Mayor": {
+"token_drain": [
+1,
+true
+]
+},
+"Kang, Temporal Tyrant": {
+"drain": [
+{
+"amount": 1,
+"when": "upkeep"
+}
+]
+},
+"Kappa Cannoneer": {},
+"Karplusan Minotaur": {},
+"Katara, Bending Prodigy": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "end"
+}
+]
+},
+"Kate Stewart": {},
+"Kazuul, Tyrant of the Cliffs": {},
+"Keleth, Sunmane Familiar": {},
+"Kellan Joins Up": {},
+"Kessig Naturalist": {},
+"Kibo, Uktabi Prince": {},
+"Kindred Summons": {},
+"Kinnan, Bonder Prodigy": {},
+"Kiora, the Rising Tide": {},
+"Knights' Charge": {
+"attack_drain": [
+{
+"amount": 1,
+"each": true,
+"per": "attacker"
+}
+]
+},
+"Kodama of the East Tree": {},
+"Kokusho, the Evening Star": {},
+"Korvold, Fae-Cursed King": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "attack"
+}
+]
+},
+"Koth, Fire of Resistance": {},
+"Kotis, Sibsig Champion": {},
+"Kozilek's Command": {},
+"Krang, the All-Powerful": {},
+"Krenko, Tin Street Kingpin": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "attack"
+}
+],
+"tokens": [
+[
+"attack",
+-1,
+1,
+1,
+{
+"types": "goblin",
+"x": "power_self"
+}
+]
+]
+},
+"Kumena, Tyrant of Orazca": {},
+"Laboratory Maniac": {},
+"Lathliss, Dragon Queen": {},
+"Leonin Lightscribe": {},
+"Leyline of Abundance": {},
+"Leyline of Hope": {},
+"Liliana's Caress": {},
+"Liliana's Contract": {},
+"Lonis, Cryptozoologist": {},
+"Loot, Exuberant Explorer": {},
+"Luck Bobblehead": {},
+"Lurking Predators": {},
+"Maddening Hex": {
+"slug": [
+{
+"amount": 3,
+"each": false
+}
+]
+},
+"Magda, the Hoardmaster": {},
+"Magebane Lizard": {
+"slug": [
+{
+"amount": 1,
+"each": true
+}
+]
+},
+"Magmakin Artillerist": {},
+"Malakir Bloodwitch": {
+"burn": [
+0,
+"each"
+],
+"burn_x": "vampire"
+},
+"Mana Clash": {},
+"Marauding Mako": {},
+"Marionette Apprentice": {
+"death_drain": [
+1,
+true
+]
+},
+"Marionette Master": {},
+"Marwyn, the Nurturer": {},
+"Massacre Wurm": {},
+"Master of Ceremonies": {},
+"Mazirek, Kraul Death Priest": {},
+"Mechanized Production": {},
+"Megrim": {},
+"Merry, Warden of Isengard": {},
+"Metallic Mimic": {
+"counters": [
+{
+"n": 1,
+"on": "new",
+"when": "creature_etb"
+}
+]
+},
+"Mikaeus, the Unhallowed": {
+"anthem": [
+[
+1,
+"creature",
+true
+]
+]
+},
+"Millikin": {},
+"Mindcrank": {
+"mill_on_loss": true
+},
+"Mirelurk Queen": {},
+"Mirkwood Bats": {
+"token_drain": [
+1,
+true
+]
+},
+"Molten Psyche": {},
+"Monument to Endurance": {},
+"Moonlight Hunt": {},
+"Moonstone Eulogist": {},
+"Moonstone Harbinger": {
+"anthem": [
+[
+1,
+"bat",
+false
+]
+]
+},
+"Moritte of the Frost": {
+"clone": true
+},
+"Morophon, the Boundless": {
+"anthem": [
+[
+1,
+"chosen",
+true
+]
+]
+},
+"Morska, Undersea Sleuth": {},
+"Mox Diamond": {},
+"Moxite Refinery": {},
+"Mr. House, President and CEO": {},
+"Nadier's Nightblade": {},
+"Nadir Kraken": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "upkeep"
+}
+],
+"tokens": [
+[
+"upkeep",
+1,
+1,
+1,
+{
+"types": "tentacle"
+}
+]
+]
+},
+"Nazgûl": {},
+"Nest of Scarabs": {},
+"Nesting Dovehawk": {},
+"Night Shift of the Living Dead": {},
+"Night of the Sweets' Revenge": {},
+"Niv-Mizzet, Parun": {
+"pinger": 2
+},
+"Norn's Decree": {},
+"Nyx Weaver": {},
+"Obelisk Spider": {},
+"Obelisk of Urd": {
+"anthem": [
+[
+2,
+"chosen",
+false
+]
+]
+},
+"Oblivion Sower": {
+"mill": [
+{
+"each": false,
+"n": 4,
+"when": "now",
+"x": null
+}
+]
+},
+"Obyra, Dreaming Duelist": {
+"drain": [
+{
+"amount": 1,
+"kind": "creature",
+"when": "etb"
+}
+]
+},
+"Odric, Lunarch Marshal": {},
+"Of Herbs and Stewed Rabbit": {},
+"Ogre Slumlord": {},
+"Olórin's Searing Light": {},
+"Ominous Seas": {},
+"One Ring to Rule Them All": {},
+"Oona's Blackguard": {
+"counters": [
+{
+"n": 1,
+"on": "new",
+"when": "creature_etb"
+}
+]
+},
+"Open the Way": {},
+"Oswald Fiddlebender": {},
+"Pain for All": {
+"burn": [
+"power",
+"one"
+]
+},
+"Painful Quandary": {},
+"Palantír of Orthanc": {},
+"Parting Gust": {},
+"Patchwork Banner": {
+"anthem": [
+[
+1,
+"chosen",
+false
+]
+]
+},
+"Patron of the Vein": {},
+"Perpetual Timepiece": {},
+"Phyrexian Tyranny": {},
+"Piper Wright, Publick Reporter": {},
+"Planar Engineering": {},
+"Planar Genesis": {},
+"Predator Ooze": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "attack"
+}
+]
+},
+"Prince Imrahil the Fair": {
+"tokens": [
+[
+"upkeep",
+1,
+1,
+1,
+{
+"types": "human soldier"
+}
+]
+]
+},
+"Profane Command": {
+"burn": [
+"x",
+"one"
+]
+},
+"Protean Hulk": {},
+"Prowess of the Fair": {},
+"Psychic Corrosion": {
+"mill": [
+{
+"each": true,
+"n": 2,
+"when": "upkeep",
+"x": null
+}
+]
+},
+"Psychic Frog": {},
+"Puppeteer Clique": {},
+"Pyre of Heroes": {},
+"Rakish Heir": {
+"counters": [
+{
+"n": 1,
+"on": "each",
+"when": "hit"
+}
+]
+},
+"Rally of Wings": {
+"pump": [
+{
+"amount": 2,
+"double strike": false,
+"each": null,
+"haste": false,
+"infect": false,
+"when": "now"
+}
+]
+},
+"Ram Through": {},
+"Rammas Echor, Ancient Shield": {},
+"Rapacious Guest": {},
+"Renewed Solidarity": {
+"anthem": [
+[
+1,
+"chosen",
+false
+]
+]
+},
+"Reshape the Earth": {},
+"Revel in Riches": {},
+"Righteous Valkyrie": {},
+"Ripples of Undeath": {},
+"Risen Reef": {},
+"Rite of Passage": {},
+"Rose Room Treasurer": {},
+"Rosie Cotton of South Lane": {},
+"Rot Shambler": {},
+"Roxanne, Starfall Savant": {
+"attack_drain": [
+{
+"amount": 2,
+"each": false,
+"per": "once"
+}
+],
+"burn": [
+2,
+"one"
+]
+},
+"Ruins Recluse": {},
+"Ruxa, Patient Professor": {},
+"Sanctum Lurker": {},
+"Sanctum Seeker": {
+"attack_drain": [
+{
+"amount": 1,
+"each": true,
+"per": "attacker"
+}
+]
+},
+"Scapeshift": {},
+"Scavenging Ooze": {},
+"Scourge of Valkas": {},
+"Scouring Swarm": {},
+"Screeching Scorchbeast": {
+"mill": [
+{
+"each": true,
+"n": 2,
+"when": "attack",
+"x": null
+}
+]
+},
+"Scrounging Skyray": {},
+"Season of Gathering": {},
+"Securitron Squadron": {},
+"Selfless Squire": {},
+"Semester's End": {},
+"Setessan Champion": {},
+"Shabraz, the Skyshark": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "upkeep"
+}
+]
+},
+"Shadow in the Warp": {
+"slug": [
+{
+"amount": 2,
+"each": true
+}
+]
+},
+"Shalai, Voice of Plenty": {},
+"Shelob, Dread Weaver": {},
+"Shigeki, Jukai Visionary": {},
+"Sidisi, Brood Tyrant": {
+"tokens": [
+[
+"attack",
+1,
+2,
+2,
+{
+"types": "zombie"
+}
+]
+]
+},
+"Silverback Elder": {},
+"Simian Simulacrum": {
+"counters": [
+{
+"n": 2,
+"on": "one",
+"when": "now"
+}
+]
+},
+"Simic Ascendancy": {},
+"Simulacrum Synthesizer": {},
+"Singularity Rupture": {
+"mill": [
+{
+"each": true,
+"n": 45,
+"when": "now",
+"x": null
+}
+]
+},
+"Six": {},
+"Skemfar Shadowsage": {
+"burn": [
+0,
+"each"
+],
+"burn_x": "creature"
+},
+"Skull Prophet": {},
+"Solphim, Mayhem Dominus": {
+"burn_mult": 2
+},
+"Songbirds' Blessing": {},
+"Soul of Windgrace": {},
+"Soul's Fire": {
+"burn": [
+"power",
+"one"
+]
+},
+"Spark Double": {
+"clone": true
+},
+"Spellshock": {
+"slug": [
+{
+"amount": 2,
+"each": true
+}
+]
+},
+"Sphere Grid": {},
+"Spiteful Sliver": {},
+"Spiteful Visions": {
+"drain": [
+{
+"amount": 1,
+"when": "opp_draw"
+}
+]
+},
+"Sporesower Thallid": {
+"tokens": [
+[
+"upkeep",
+0.34,
+1,
+1,
+{
+"types": "saproling"
+}
+]
+]
+},
+"Sporeweb Weaver": {},
+"Sporoloth Ancient": {},
+"Starfield Mystic": {},
+"Starseer Mentor": {
+"drain": [
+{
+"amount": 1,
+"when": "end"
+}
+]
+},
+"Steadfast Unicorn": {},
+"Stensia Masquerade": {},
+"Stensian Sanguinist": {},
+"Stitcher's Supplier": {},
+"Stoneforge Mystic": {},
+"Strength of Will": {},
+"Stridehangar Automaton": {
+"anthem": [
+[
+1,
+"thopter",
+false
+]
+]
+},
+"Strong, the Brutish Thespian": {},
+"Stump Stomp": {},
+"Summon: Ixion": {},
+"Summon: Knights of Round": {
+"tokens": [
+[
+"saga",
+3,
+2,
+2,
+{
+"chapters": 4,
+"types": "knight"
+}
+]
+]
+},
+"Summons of Saruman": {},
+"Sundering Eruption": {},
+"Surly Badgersaur": {},
+"Sword of Hours": {
+"counters": [
+{
+"n": 1,
+"on": "one",
+"when": "attack"
+}
+],
+"gear": {
+"equip": 2,
+"grants": [],
+"power": 0
+}
+},
+"Szarel, Genesis Shepherd": {},
+"Tablet of Discovery": {},
+"Taborax, Hope's Demise": {},
+"Tato Farmer": {},
+"Taurean Mauler": {
+"counters": [
+{
+"n": 1,
+"on": "self",
+"when": "opp_cast"
+}
+]
+},
+"Tergrid, God of Fright": {},
+"Terrasymbiosis": {},
+"Teval's Judgment": {},
+"Teval, the Balanced Scale": {
+"tokens": [
+[
+"attack",
+1,
+2,
+2,
+{
+"types": "zombie"
+}
+]
+]
+},
+"Tezzeret the Seeker": {},
+"Tezzeret, Master of the Bridge": {
+"drain": [
+{
+"amount": 0,
+"count": "artifact",
+"when": "upkeep"
+}
+]
+},
+"Thassa's Oracle": {},
+"The Council of Four": {},
+"The Deck of Many Things": {},
+"The Eldest Reborn": {},
+"The Girl in the Fireplace": {},
+"The Great Goblin": {},
+"The Great Henge": {
+"counters": [
+{
+"n": 1,
+"on": "new",
+"when": "creature_etb"
+}
+]
+},
+"The Locust God": {
+"tokens": [
+[
+"upkeep",
+1,
+1,
+1,
+{
+"haste": true,
+"types": "insect"
+}
+]
+]
+},
+"The Master of Keys": {
+"etb_counters": -1
+},
+"The Master of Lake-town": {
+"mill_on_loss": true
+},
+"The Master, Transcendent": {
+"mill": [
+{
+"each": false,
+"n": 2,
+"when": "now",
+"x": null
+}
+]
+},
+"The Mindskinner": {
+"mill_from_damage": true
+},
+"The Reaper, King No More": {},
+"The Sackville-Bagginses": {},
+"The Scarab God": {
+"drain": [
+{
+"amount": 0,
+"count": "zombie",
+"when": "upkeep"
+}
+]
+},
+"The Skullspore Nexus": {},
+"The Wise Mothman": {
+"mill": [
+{
+"each": true,
+"n": 1,
+"when": "attack",
+"x": null
+}
+]
+},
+"Theater of Horrors": {},
+"Thousand Moons Smithy": {
+"tokens": [
+[
+"now",
+1,
+4,
+4,
+{
+"types": "gnome soldier"
+}
+]
+]
+},
+"Thran Vigil": {},
+"Throne of the God-Pharaoh": {
+"drain": [
+{
+"amount": 0,
+"count": "creature",
+"when": "end"
+}
+]
+},
+"Théoden, King of Rohan": {},
+"Tireless Tracker": {},
+"Titania, Protector of Argoth": {},
+"Torgal, A Fine Hound": {},
+"Treasure Chest": {},
+"Tribute to the World Tree": {
+"counters": [
+{
+"n": 2,
+"on": "new",
+"when": "creature_etb"
+}
+]
+},
+"Triskaidekaphile": {},
+"Trouble in Pairs": {},
+"Ugin, the Ineffable": {
+"tokens": [
+[
+"upkeep",
+1,
+2,
+2,
+{
+"types": "spirit"
+}
+]
+]
+},
+"Ugin, the Spirit Dragon": {
+"pinger": 3
+},
+"Ulamog, the Defiler": {
+"mill": [
+{
+"each": false,
+"n": 45,
+"when": "now",
+"x": null
+}
+]
+},
+"Ultron, Machine Overlord": {
+"anthem": [
+[
+2,
+"robot",
+true
+],
+[
+2,
+"construct",
+true
+]
+]
+},
+"Ultron, Unlimited": {
+"tokens": [
+[
+"attack",
+1,
+2,
+2,
+{
+"types": "robot villain"
+}
+]
+]
+},
+"Ulvenwald Mysteries": {},
+"Undercellar Myconid": {
+"tokens": [
+[
+"now",
+1,
+1,
+1,
+{
+"types": "saproling"
+}
+]
+]
+},
+"Urabrask": {
+"drain": [
+{
+"amount": 0.34,
+"kind": "instant|sorcery",
+"when": "cast"
+}
+]
+},
+"Utopia Mycon": {},
+"Utvara Hellkite": {
+"tokens": [
+[
+"attack",
+1,
+6,
+6,
+{
+"types": "dragon"
+}
+]
+]
+},
+"Vadmir, New Blood": {},
+"Valakut Exploration": {
+"landfall_drain": [
+{
+"amount": 1,
+"each": true
+}
+]
+},
+"Valkyrie's Call": {},
+"Valley Floodcaller": {},
+"Valley Questcaller": {
+"anthem": [
+[
+1,
+"rabbit",
+true
+],
+[
+1,
+"bat",
+true
+],
+[
+1,
+"bird",
+true
+],
+[
+1,
+"mouse",
+true
+]
+]
+},
+"Vanquisher's Banner": {
+"anthem": [
+[
+1,
+"chosen",
+false
+]
+]
+},
+"Vault 12: The Necropolis": {},
+"Vernal Sovereign": {
+"tokens": [
+[
+"now",
+-1,
+0,
+0,
+{
+"pt_x": true,
+"types": "elemental",
+"x": "creature"
+}
+],
+[
+"attack",
+-1,
+0,
+0,
+{
+"pt_x": true,
+"types": "elemental",
+"x": "creature"
+}
+]
+]
+},
+"Vexing Puzzlebox": {},
+"Vial Smasher, Gleeful Grenadier": {
+"drain": [
+{
+"amount": 0.34,
+"kind": "creature",
+"when": "etb"
+}
+]
+},
+"Virtue of Courage": {},
+"Vodalian Wave-Knight": {
+"counters": [
+{
+"n": 1,
+"on": "each",
+"when": "upkeep"
+}
+]
+},
+"Vohar, Vodalian Desecrator": {},
+"Vraska's Fall": {
+"poison": [
+{
+"each": true,
+"n": 1,
+"when": "now"
+}
+]
+},
+"Wan Shi Tong, Librarian": {
+"etb_counters": -1
+},
+"Wandertale Mentor": {},
+"Warstorm Surge": {
+"creature_etb_power": "one"
+},
+"Waste Not": {},
+"Wave Goodbye": {},
+"Weapons Manufacturing": {},
+"Weftstalker Ardent": {
+"drain": [
+{
+"amount": 1,
+"kind": "creature|artifact",
+"when": "etb"
+}
+]
+},
+"Welcome to . . .": {
+"tokens": [
+[
+"saga",
+1,
+3,
+3,
+{
+"chapters": 1,
+"types": "dinosaur"
+}
+]
+]
+},
+"Whir of Invention": {},
+"Whiskervale Forerunner": {},
+"Wilfred Mott": {},
+"Winds of Abandon": {},
+"Witherbloom Apprentice": {
+"drain": [
+{
+"amount": 1,
+"kind": "instant|sorcery",
+"when": "cast"
+}
+]
+},
+"Wizard Class": {},
+"World Shaper": {},
+"Wound Reflection": {
+"double_loss": true
+},
+"Wrenn and Realmbreaker": {},
+"Wyll, Blade of Frontiers": {},
+"Yoshimaru, Ever Faithful": {},
+"Youthful Valkyrie": {},
+"Zegana, Utopian Speaker": {},
+"Zhur-Taa Druid": {
+"drain": [
+{
+"amount": 1,
+"when": "upkeep"
+}
+]
+},
+"Zurgo Stormrender": {}
+}
