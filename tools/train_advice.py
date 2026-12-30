@@ -225,6 +225,9 @@ def main():
             continue
         answers[tag] = {q["id"]: o for q, o in zip(prompts, outs)}
         json.dump(answers, open(os.path.join(WORK, "advice_answers.json"), "w"))
+    if SMOKE:
+        T.log(f"smoke run OK: {len(prompts)} prompts answered by {list(answers)}; sample: {next(iter(answers.values()), {}).get(prompts[0]['id'], '')[:300]!r}")
+        return
     tokn = T.hf_token()
     from huggingface_hub import HfApi
     api = HfApi(token=tokn)
