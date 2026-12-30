@@ -1,0 +1,575 @@
+"""What a card does for the beatdown, read from its text.
+
+Every EDHREC strategy ends in one of a handful of ways to take players out: combat damage (bigger,
+wider, more often, double strike), commander damage, poison, milling, burn and drains, or an
+alternate-win card. This module turns card text into effects the damage race in sim.py plays out:
+
+  tokens      creature tokens made now (cast or enters), each turn, on attack, on landfall, per spell
+  anthem      static +N/+N to creatures you control (all, tokens, a type, other creatures)
+  scale       this creature gets +1/+N for each X / its power is the number of X
+  pump        one-shot team pump before combat (Overrun; Craterhoof: +1/+1 for each creature)
+  gear        equipment and auras: +N/+N (and double strike, infect, haste) on the best attacker
+  counters    +1/+1 counters: enters with N (X), each turn / attack / landfall, on each creature
+  doublers    token doublers, counter doublers, damage doublers (Fiery Emancipation, Torbran)
+  double strike, extra combats, extra turns, haste for the team, exalted
+  poison      infect, toxic, poisonous, proliferate
+  mill        opponents mill N now / each turn / on landfall, mill doublers (Bruvac)
+  cheat       put a creature onto the battlefield from hand or graveyard (Sneak Attack, Reanimate)
+  toughness   creatures deal combat damage equal to toughness (Doran, Arcades)
+  pinger      {T}: deal N damage
+  lifegain    life gained per creature entering / lifelink, and payoffs that turn it into damage
+  death       "whenever a creature dies, each opponent loses N" and Goblin Bombardment outlets
+  storm       storm spells that deal damage, drain or mill per copy
+  slug        punishers on opponents' upkeeps (Sulfuric Vortex, curses)
+"""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+       "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "thirteen": 13, "twenty": 20, "x": -1}
+X_GUESS = 3            # what X means when it's chosen when casting and nothing else says (Secure the Wastes)
+TYPES = ("creature", "artifact", "enchantment", "land", "planeswalker", "instant", "sorcery")
+
+
+_IRREG = {"elves": "elf", "dwarves": "dwarf", "wolves": "wolf", "werewolves": "werewolf", "fungi": "fungus",
+          "mice": "mouse", "octopi": "octopus", "allies": "ally", "faeries": "faerie", "zombies": "zombie",
+          "sphinxes": "sphinx", "foxes": "fox", "oxen": "ox", "wolfs": "wolf", "elve": "elf", "dwarve": "dwarf",
+          "wolve": "wolf", "werewolve": "werewolf", "ally": "ally", "allie": "ally", "sphinxe": "sphinx", "foxe": "fox"}
+
+
+def singular(w: str) -> str:
+    """'elves' -> 'elf', 'goblins' -> 'goblin', 'merfolk' -> 'merfolk'."""
+    w = w.strip()
+    if w in _IRREG:
+        return _IRREG[w]
+    if w.endswith("ies") and len(w) > 4:
+        return w[:-3] + "y"
+    if w.endswith("s") and not w.endswith("ss") and w not in ("merfolk",):
+        w = w[:-1]
+    return _IRREG.get(w, w)
+
+
+def num(w: str | None, x: int = X_GUESS) -> int:
+    if w is None:
+        return 0
+    w = w.strip()
+    if w.isdigit():
+        return int(w)
+    n = NUM.get(w, 0)
+    return x if n == -1 else n
+
+
+def text(c) -> str:
+    """Lower-case Oracle text with reminder text dropped and the card's own name as ~."""
+    if c is None:
+        return ""
+    o = re.sub(r"\([^)]*\)", "", (c.oracle or "").lower().replace("\n", " \n "))
+    front = c.name.split(" // ")[0].lower()
+    o = o.replace(c.name.lower(), "~").replace(front, "~")
+    if "," in c.name and "legendary" in c.type_line.lower():
+        o = re.sub(r"\b" + re.escape(front.split(",")[0]) + r"\b", "~", o)
+    o = re.sub(r"\bthis (creature|artifact|enchantment|permanent|card|spell|land|equipment|aura|vehicle)\b", "~", o)
+    return o
+
+
+_PT = r"(\d+|x)/(\d+|x)"
+_COUNT = r"(a|an|one|two|three|four|five|six|seven|eight|ten|x|that many|\d+)"
+_TOK = _COUNT + r"(?: tapped)? (?:(?:legendary|snow|colorless|white|blue|black|red|green|[a-z]+ and [a-z]+|[a-z]+, [a-z]+, and [a-z]+) )*" + _PT + r"([^.]*?)creature tokens?"
+
+
+def _token_specs(seg: str, xval: int = X_GUESS) -> list[tuple[int, float, float, dict]]:
+    """'create two 1/1 white soldier creature tokens with flying' -> [(2, 1, 1, {...})]."""
+    out = []
+    theirs = r"(its controller|that player|their controller|its owner|target opponent|each opponent|they|that creature's controller|defending player|target player) creates?$"
+    for m in re.finditer(r"creates? " + _TOK + r"([^.]*)", seg):
+        if re.search(theirs, seg[max(0, m.start() - 40): m.start() + 7]) and not re.search(r"\byou\b[^.]*$", seg[max(0, m.start() - 12): m.start()]):
+            continue
+        cnt = m.group(1)
+        n = xval if cnt in ("x", "that many") else num(cnt)
+        p = xval if m.group(2) == "x" else float(m.group(2))
+        tg = xval if m.group(3) == "x" else float(m.group(3))
+        tail = m.group(4) + " " + m.group(5)
+        flags = {"haste": "haste" in tail, "infect": "infect" in tail, "double strike": "double strike" in tail,
+                 "types": m.group(4).strip()}
+        fe = re.match(r"[^.]*? for each ([a-z ]+?) (you control|on the battlefield|in your graveyard)", m.group(5))
+        if fe:
+            n, flags["x"] = -1, _kindword(fe.group(1), fe.group(2))
+        out.append((n, p, tg, flags))
+    # "create a token that's a copy of" / "create a token copy" count as one creature of unknown size
+    for m in re.finditer(r"(?<!controller )(?<!player )creates? a number of " + _PT + r"[^.]*?creature tokens? equal to the number of ([a-z ]+?(?: you control named ~)?)(?: you control| on the battlefield|$|\.)", seg):
+        out.append((-1, float(m.group(1)) if m.group(1) != "x" else xval, float(m.group(2)) if m.group(2) != "x" else xval,
+                    {"x": _kindword(m.group(3), "")}))
+    for m in re.finditer(r"creates? (a|two|x|that many) tokens? (that's a copy|that are copies) of (target |another |a |each )?(creature|~)", seg):
+        out.append((num(m.group(1)), 3.0, 3.0, {"copy": True}))
+    return out
+
+
+def _x_count(seg: str) -> str | None:
+    """'where x is the number of creatures you control' -> 'creature'."""
+    m = re.search(r"(?:x is|equal to) the number of ([a-z]+)(?: cards)? (you control|on the battlefield|in your graveyard|in your hand|opponents you have|you have)", seg)
+    if m:
+        k = singular(m.group(1))
+        if m.group(2) == "in your graveyard":
+            return "graveyard"
+        if m.group(2) == "in your hand" or k == "card" and "hand" in m.group(2):
+            return "hand"
+        if k in ("opponent",):
+            return "opponents"
+        return k
+    if re.search(r"x is the number of opponents|for each opponent", seg):
+        return "opponents"
+    return None
+
+
+def _sentences(o: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.\n])\s+", o) if s.strip()]
+
+
+def _abilities(o: str) -> list[list[str]]:
+    """Sentences grouped by ability (one per line of rules text)."""
+    return [_sentences(line) for line in o.split("\n") if line.strip()]
+
+
+TRIGGERS = [
+    ("upkeep", r"at the beginning of (your|each) upkeep"),
+    ("end", r"at the beginning of (your|each) end step|at the beginning of the end step"),
+    ("combat", r"at the beginning of (combat on your turn|each combat|your combat)"),
+    ("hit", r"deals? combat damage to (a player|an opponent|that player|one or more players|a player or battle)"),
+    ("attack", r"whenever (~|a creature you control|one or more creatures you control|you) attacks?|whenever ~ attacks"),
+    ("landfall", r"landfall|whenever a land (you control )?enters( the battlefield)?( under your control)?"),
+    ("cast", r"whenever you cast (a|an|your first) ([a-z ]+? )?spell"),
+    ("creature_etb", r"whenever (a|another) (nontoken )?creature (you control )?enters"),
+    ("death", r"whenever (a|another) (nontoken )?creature (you control )?dies|whenever (a|another) creature you control dies"),
+    ("lifegain", r"whenever you gain life"),
+    ("activated", r"\{t\}(, [^:]+)?:"),
+]
+
+
+def trigger_of(s: str) -> str | None:
+    for name, pat in TRIGGERS:
+        if re.search(pat, s):
+            return name
+    return None
+
+
+@lru_cache(maxsize=20000)
+def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) -> dict:
+    class _C:
+        pass
+    c = _C()
+    c.name, c.type_line, c.oracle = name, type_line, oracle
+    o = text(c)
+    t = type_line.lower()
+    front = t.split(" // ")[0]
+    kw = {k.lower() for k in keywords}
+    is_creature = "creature" in front
+    oneshot = "instant" in front or "sorcery" in front
+    e: dict = {}
+    sents = _sentences(o)
+
+    # ---------------------------------------------------------------- keywords on the card itself
+    m = re.search(r"\bcrew (\d+)", o)
+    if "vehicle" in front and m:
+        e["crew"] = int(m.group(1))
+    if "cascade" in kw:
+        e["cascade"] = max(1, len(re.findall(r"(?:^|\n|, )\s*cascade\b", o)))
+    m = re.search(r"\bdiscover (\d+|x)", o)
+    if m:
+        e["discover"] = X_GUESS if m.group(1) == "x" else int(m.group(1))
+    m = re.search(r"([a-z]+) spells you cast have cascade", o)
+    if m:
+        e["grant_cascade"] = singular(m.group(1))
+    if re.search(r"you become the monarch|you take the initiative", o):
+        e["monarch"] = True
+    m = re.search(r"earthbend (\d+|x)", o)
+    if m:
+        n = X_GUESS if m.group(1) == "x" else int(m.group(1))
+        e.setdefault("tokens", []).append(("now", 1, float(n), float(n), {"haste": True, "types": "land"}))
+    if is_creature:
+        for k in ("haste", "double strike", "infect", "lifelink", "trample"):
+            if k in kw:
+                e[k] = True
+        m = re.search(r"\btoxic (\d+)", o)
+        if m:
+            e["toxic"] = int(m.group(1))
+        m = re.search(r"\bpoisonous (\d+)", o)
+        if m:
+            e["toxic"] = max(e.get("toxic", 0), int(m.group(1)))
+        if "exalted" in kw:
+            e["exalted"] = 1
+        if "prowess" in kw:
+            e.setdefault("self_pump", []).append(("cast_noncreature", 1))
+        if "defender" in kw:
+            e["defender"] = True
+        if "annihilator" in kw:
+            pass
+    elif "exalted" in kw:
+        e["exalted"] = 1
+
+    prev = None
+    head = ""
+    first_of: dict[int, str | None] = {}
+    sent_line = []
+    for li, ab in enumerate(_abilities(o)):
+        for k, x in enumerate(ab):
+            sent_line.append((li, k))
+    sents = [x for ab in _abilities(o) for x in ab]
+    for si, s in enumerate(sents):
+        trig = trigger_of(s)
+        li, k = sent_line[si]
+        if k == 0:
+            first_of[li] = trig
+            head = s
+        elif trig is None and first_of.get(li) in ("hit", "attack", "landfall", "upkeep", "end", "combat", "lifegain") and \
+                re.match(r"(each opponent|that player|defending player|target opponent|you|then|if|create|put)", s):
+            trig = first_of[li]                           # the rest of a triggered ability
+        if trig is None and prev and (s.startswith("•") or s.startswith("choose")):
+            trig = prev                                   # modal bullets keep their trigger (Retreat to Kazandu)
+        prev = trig if trig else (prev if s.startswith("•") else None)
+        # ------------------------------------------------------------ token makers
+        specs = _token_specs(s)
+        if specs and re.search(r"put x \+1/\+1 counters on it, where x is two plus [^.]*named ~", o):
+            specs = [(1, 2.0, 2.0, {"named_bonus": True})]
+        if specs:
+            xk = _x_count(s)
+            if xk:
+                specs = [(n if n != X_GUESS else -1, p, tg, dict(f, x=xk)) for n, p, tg, f in specs]
+            when = trig
+            if when is None:
+                if oneshot:
+                    when = "now"
+                elif re.search(r"when (~|this) enters|^when ~ enters|enters the battlefield", s) or (
+                        not trig and re.search(r"^when ", s)):
+                    when = "now"
+                elif re.search(r"^[+−-]?\d+:|^\[[+−-]?\d+\]", s):          # planeswalker loyalty ability
+                    when = "upkeep" if re.match(r"^\+", s) or re.match(r"^\[\+", s) else "now"
+                elif re.search(r"^\{[^}]*\}(, )?[^:]*:", s):
+                    when = "activated"
+            if when == "landfall" and "enters" not in s and "landfall" not in s:
+                when = None
+            if when == "death" or when == "creature_etb" and "token" in s.split("create")[0]:
+                when = None                                   # loops are combos (Spellbook's job)
+            if when == "cast":
+                mk = re.search(r"whenever you cast (?:a|an|your first) ([a-z ]+? )?spell", s)
+                specs = [(n, p, tg, dict(f, spell=(mk.group(1) or "").strip() if mk else "")) for n, p, tg, f in specs]
+            if re.search(r"if an opponent (is the monarch|controls more|has more)|if you're not the monarch", s):
+                when = None                                   # conditions a goldfish never meets
+            if when:
+                e.setdefault("tokens", []).extend((when, n, p, tg, f) for n, p, tg, f in specs)
+        # ------------------------------------------------------------ anthems and lords
+        m = re.search(r"^(other )?([a-z ]*?)(creatures?|tokens?) you control (get|have) \+(\d+|x)/\+(\d+|x)(?! until)", s)
+        if m and "until end of turn" not in s and not re.search(r"^(whenever|when|at)", s):
+            scope = m.group(2).strip()
+            if m.group(3).startswith("token"):
+                scope = "token"
+            amt = X_GUESS if m.group(5) == "x" else int(m.group(5))
+            e.setdefault("anthem", []).append((amt, singular(scope) if scope else "creature", bool(m.group(1))))
+        m = re.search(r"^(other )?([a-z]+) creatures (you control )?get \+(\d+)/\+(\d+)", s)
+        if m and "anthem" not in e and "until end of turn" not in s and m.group(2) not in ("attacking", "blocking", "tapped", "untapped", "nontoken"):
+            e.setdefault("anthem", []).append((int(m.group(4)), singular(m.group(2)), bool(m.group(1))))
+        m = re.search(r"^other ([a-z]+) (you control )?get \+(\d+)/\+(\d+)", s)
+        if m and "anthem" not in e and "until end of turn" not in s and m.group(1) not in ("creature", "token"):
+            e.setdefault("anthem", []).append((int(m.group(3)), singular(m.group(1)), True))
+        m = re.search(r"^attacking creatures you control get \+(\d+)/\+(\d+)", s)
+        if m:
+            e.setdefault("anthem", []).append((int(m.group(1)), "creature", False))
+        # ------------------------------------------------------------ scaling creatures (*/*, +1/+1 for each)
+        if is_creature:
+            m = re.search(r"~'s power (and toughness are each|is) equal to the number of ([a-z ]+?)(?: cards)? (you control|in your graveyard|in all graveyards|on the battlefield|in your hand)", s)
+            if m:
+                e["scale"] = (1, _kindword(m.group(2), m.group(3)), 0)
+            m = re.search(r"^~ gets \+(\d+)/\+(\d+) for each (other )?([a-z ]+?)(?: cards?)? (you control|in your graveyard|on the battlefield(?: named ~)?|in all graveyards)", s)
+            if m:
+                e["scale"] = (int(m.group(1)), _kindword(m.group(4), m.group(5)), 1 if m.group(3) else 0)
+            m = re.search(r"^~ gets \+(\d+)/\+0 for each other ([a-z]+) you control", s)
+            if m:
+                e["scale"] = (int(m.group(1)), singular(m.group(2)), 1)
+        # ------------------------------------------------------------ team pump until end of turn
+        m = re.search(r"creatures you control ((?:gain [a-z ,]+? and )?get) \+(\d+|x)/\+(\d+|x)([^.]*)", s)
+        if m and "until end of turn" in s and (oneshot or trig in ("attack", "combat") or re.search(r"when ~ enters", s) or "activated" == trig):
+            amt = int(m.group(2)) if m.group(2).isdigit() else 0
+            xk = re.search(r"\+1/\+1 for each ([a-z]+) you control", s) or re.search(r"where x is the number of ([a-z]+) you control", s)
+            m = re.match(r"(.*)", m.group(1) + m.group(4))
+            m = type("M", (), {"group": lambda self, i, _t=m.group(1): _t})()
+            e.setdefault("pump", []).append({
+                "when": "now" if (oneshot or re.search(r"when ~ enters", s)) else trig,
+                "amount": amt or (0 if xk else X_GUESS), "each": singular(xk.group(1)) if xk else None,
+                "double strike": "double strike" in m.group(4), "infect": "infect" in m.group(4),
+                "haste": "haste" in m.group(4)})
+        m = re.search(r"creatures you control get \+1/\+1 for each ([a-z]+) you control[^.]*until end of turn", s)
+        if m and "pump" not in e:
+            e.setdefault("pump", []).append({"when": "now", "amount": 0, "each": singular(m.group(1)),
+                                             "double strike": False, "infect": False, "haste": False})
+        m = re.search(r"target creature( you control)? gets \+(\d+|x)/\+(\d+|x)([^.]*)until end of turn", s)
+        if m and oneshot:
+            e["single_pump"] = {"amount": X_GUESS if m.group(2) == "x" else int(m.group(2)),
+                                "grants": {k for k in ("double strike", "infect", "trample") if k in s}}
+        m = re.search(r"target creature( you control)? gains? (double strike|infect)[^.]*until end of turn", s)
+        if m and oneshot:
+            e.setdefault("single_pump", {"amount": 0, "grants": set()})["grants"].add(m.group(2))
+        m = re.search(r"~ gets \+(\d+)/\+(\d+) until end of turn", s)
+        if m and is_creature and trig in ("landfall", "attack", "cast", "creature_etb"):
+            if trig == "cast":
+                mk = re.search(r"whenever you cast (?:a|an) ([a-z ]+? )?spell", s)
+                trig = "cast_" + ((mk.group(1) or "").strip().replace(" ", "_") if mk else "")
+            e.setdefault("self_pump", []).append((trig, int(m.group(1))))
+        # ------------------------------------------------------------ equipment and auras
+        if re.search(r"^(equipped|enchanted) creature (gets|has|gains)", s):
+            m = re.search(r"gets \+(\d+|x)/\+(\d+|x)", s)
+            gear = e.setdefault("gear", {"power": 0, "grants": set()})
+            if m:
+                gear["power"] += X_GUESS if m.group(1) == "x" else int(m.group(1))
+            m2 = re.search(r"gets \+1/\+1 for each ([a-z ]+?) (you control|in your graveyard|attached)", s)
+            if m2:
+                gear["each"] = _kindword(m2.group(1), m2.group(2))
+            for k in ("double strike", "infect", "haste", "lifelink", "trample", "toxic"):
+                if re.search(r"\b" + k + r"\b", s):
+                    gear["grants"].add(k)
+        if "equipment" in front or "aura" in front:
+            m = re.search(r"\bequip \{(\d+)\}", o)
+            if m and "gear" in e:
+                e["gear"]["equip"] = int(m.group(1))
+            elif "gear" in e and "equipment" in front:
+                e["gear"]["equip"] = 2 if "equip" in o else 0
+            if "reconfigure" in o and "gear" in e:
+                e["gear"]["equip"] = 2
+        # ------------------------------------------------------------ +1/+1 counters
+        m = re.search(r"~ enters (the battlefield )?with (\w+|x) \+1/\+1 counters?", s)
+        if m and is_creature:
+            e["etb_counters"] = -1 if m.group(2) == "x" else num(m.group(2))
+        m = re.search(r"put (\w+|x) \+1/\+1 counters? on (each|target|another target|up to one target|~)( other)?(?: (?:[a-z]+ )?(creatures? you control|creature))?", s)
+        if m and not re.search(r"when ~ enters|\bdies\b", s.split("put")[0]) or (m and oneshot):
+            what = "each" if m.group(2) == "each" else ("self" if m.group(2) == "~" else "one")
+            n = X_GUESS if m.group(1) == "x" else num(m.group(1))
+            when = trig or ("now" if oneshot else None)
+            if trig == "activated" and not is_creature:
+                when = "upkeep"
+            if when:
+                e.setdefault("counters", []).append({"when": when, "n": n, "on": what})
+        m = re.search(r"if one or more \+1/\+1 counters would be put on [^,]*, (twice that many|that many plus (one|two))", s)
+        if m:
+            e["counter_mult"] = (2, 0) if m.group(1) == "twice that many" else (1, num(m.group(2)))
+        if re.search(r"if an effect would (put|place) one or more counters on a permanent you control, it (puts|places) twice that many", s):
+            e["counter_mult"] = (2, 0)
+        if re.search(r"if a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time", s):
+            e["death_mult"] = 2
+        if re.search(r"if one or more tokens would be created under your control, twice that many|if an effect would create one or more tokens under your control, it creates twice that many", s):
+            e["token_mult"] = 2
+        # ------------------------------------------------------------ damage doublers
+        if re.search(r"(source you control|a source you control|creature you control) would deal damage to (a permanent or player|an opponent|a player|any target)[^.]*(deals|it deals) (double|triple) that damage", s) or \
+                re.search(r"would deal damage to a permanent or player, it deals double that damage", s):
+            e["damage_mult"] = 3 if "triple" in s else 2
+        m = re.search(r"red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+)", s)
+        if m:
+            e["damage_plus"] = int(m.group(1))
+        # ------------------------------------------------------------ double strike, haste, combats, turns
+        if re.search(r"creatures you control (have|gain) [^.]*double strike", s) or re.search(r"attacking creatures you control have double strike", s):
+            e["team_double_strike"] = "until end of turn" not in s or oneshot
+        if re.search(r"creatures you control (have|gain) [^.]*haste", s) and "until end of turn" not in s:
+            e["team_haste"] = True
+        if re.search(r"additional combat phase", s):
+            if oneshot or re.search(r"when ~ enters", s):
+                e["extra_combat"] = ("now", 2 if "two additional" in s else 1)
+            elif trig in ("attack", "combat", "landfall") or "first time each turn" in s:
+                e["extra_combat"] = ("each", 1)
+            else:
+                e["extra_combat"] = ("each", 1)
+        m = re.search(r"takes? (an|two) extra turns? after this one", s)
+        if m:
+            e["extra_turn"] = 2 if m.group(1) == "two" else 1
+            if not oneshot and trig in ("upkeep", "end", "attack", "combat"):
+                e["extra_turn_each"] = True
+        # ------------------------------------------------------------ poison
+        if re.search(r"creatures you control (have|gain) [^.]*\binfect\b", s) and "until end of turn" not in s:
+            e["team_infect"] = True
+        m = re.search(r"(each opponent|target (player|opponent)|that player|defending player) gets (\w+) poison counters?", s)
+        if m:
+            when = trig or ("now" if oneshot or re.search(r"when ~ enters", s) else None)
+            if re.search(r"deals combat damage to a player", s):
+                when = "hit"
+            if when:
+                e.setdefault("poison", []).append({"when": when, "n": num(m.group(3)), "each": m.group(1) == "each opponent"})
+        if re.search(r"\bproliferate\b", s) and "proliferate" not in e:
+            e["proliferate"] = trig or ("now" if oneshot or re.search(r"when ~ enters", s) else
+                                       ("upkeep" if re.search(r"\{[^}]*\}[^:]*:", s) else "now"))
+        # ------------------------------------------------------------ mill
+        m = re.search(r"(each opponent|target player|target opponent|each player|that player|each other player|defending player) mills? (\w+|x|half)(?: cards)?", s) or \
+            re.search(r"(target player|each opponent|target opponent) puts the top (\w+) cards of (their|his or her) library into (their|his or her) graveyard", s)
+        if m and "you mill" not in s[:m.start()]:
+            w = m.group(2)
+            n = 20 if w == "half" else (X_GUESS * 2 if w == "x" else num(w))
+            xk = _x_count(s)
+            when = trig or ("now" if oneshot or re.search(r"when ~ enters", s) else None)
+            if when is None and re.search(r"\{[^}]*\}[^:]*:", s):
+                when = "activated"
+            if re.search(r"deals combat damage to a player|whenever a creature you control deals combat damage", s):
+                when = "hit"
+            if when:
+                e.setdefault("mill", []).append({"when": when, "n": n, "each": m.group(1) in ("each opponent", "each player", "each other player"),
+                                                 "x": xk})
+        if re.search(r"creatures you control have \"\{t\}: target player mills x cards, where x is (this creature's|its) toughness", s):
+            e["team_mill_tap"] = True
+        if re.search(r"if an opponent would mill one or more cards, they mill twice that many", s):
+            e["mill_mult"] = 2
+        if re.search(r"(mill|mills) cards equal to the number of cards (put|milled)", s) or re.search(r"put into that player's graveyard this turn", s):
+            e["mill_mult"] = 2
+        m = re.search(r"search your library for (a|an|up to (one|two|three)|two) ([a-z ]*?)(land|forest|plains|island|swamp|mountain)s?( cards?)?[^.]*?put (it|them|that card|those cards|one of them|one) onto the battlefield", s)
+        if m and "land" not in front:
+            e["land_ramp"] = 2 if (m.group(2) in ("two", "three") or m.group(1) == "two") and "one of them" not in s else 1
+        if "land" in front and re.search(r"sacrifice ~[^:]*: search your library for [^.]*(land|forest|plains|island|swamp|mountain)", s):
+            e["fetch"] = True
+        if re.search(r"put (a|up to (one|two)) land cards? from your hand onto the battlefield", s):
+            e["land_ramp"] = 1
+        # ------------------------------------------------------------ cheating creatures in
+        if re.search(r"put (a|an|up to one|any number of)( [a-z]+)? (creature|permanent) cards? (with mana value[^.]*? )?from your hand onto the battlefield", s):
+            e["cheat"] = {"from": "hand", "repeat": not oneshot and "sacrifice ~" not in s}
+        if re.search(r"(return|put) (target|enchanted|a|up to one target|all) creature cards? (from (a|your|all) graveyards? )?(to|onto) the battlefield|return enchanted creature card to the battlefield", s) and \
+                re.search(r"graveyard", o):
+            e["cheat"] = {"from": "graveyard", "repeat": False}
+        if re.search(r"search your library for (a|an) ([a-z ]+)?creature card[^.]*put (it|that card) onto the battlefield", s) and \
+                not re.search(r"mana value (less than|equal to|\d)|sacrifice (six|\w+) creatures named", s):
+            e["cheat"] = {"from": "library", "repeat": False}
+        if re.search(r"may put an? (artifact, )?creature[^.]*card from (their|your) hand onto the battlefield", s):
+            e["cheat"] = {"from": "hand", "repeat": False}
+        if re.search(r"search your library for an? (aura|equipment) card[^.]*put (it|that card) onto the battlefield( attached to [^.]*)?", s):
+            e["gear_tutor"] = "aura" if "aura card" in s else "equipment"
+        if re.search(r"whenever an opponent casts a spell[^.]*(you may )?draw a card", s):
+            e["opp_cast_draw"] = True
+        # ------------------------------------------------------------ blink: enter-the-battlefield effects again
+        if re.search(r"exile (up to one |another |any number of )?(other )?target (?:non-?[a-z]+ )?(creature|nonland permanent|permanent|artifact or creature|creature or artifact|nontoken creature)s?( cards?)? you (control|own)[^.]*?(then return|return (it|that card|those cards|them) to the battlefield)", s) or \
+                re.search(r"exile [^.]*you control[^.]*\. (at the beginning of the next end step, )?return (it|that card|those cards|them|the exiled card) to the battlefield", o[o.find(s):o.find(s) + len(s) + 120]):
+            when = trig or ("now" if oneshot or re.search(r"when ~ enters", s) else ("upkeep" if re.search(r"\{[^}]*\}[^:]*:", s) else "now"))
+            e["blink"] = {"when": when, "all": bool(re.search(r"any number of|each", s))}
+        # ------------------------------------------------------------ toughness instead of power
+        if re.search(r"each creature( you control)?( with defender)? assigns? combat damage equal to its toughness", s):
+            e["toughness_damage"] = "defender" if "defender" in s else "all"
+        # ------------------------------------------------------------ pingers (repeatable damage)
+        m = re.search(r"^\{t\}(, [^:]*)?: ~ deals (\w+) damage to (any target|target player|target opponent|each opponent|target player or planeswalker)", s)
+        if m and not re.search(r"sacrifice", m.group(1) or ""):
+            e["pinger"] = num(m.group(2)) * (3 if m.group(3) == "each opponent" else 1)
+        # ------------------------------------------------------------ attack drains (Hellrider, Purphoros-style on attack)
+        m = re.search(r"whenever (a creature you control|~|one or more creatures you control) attacks?[^.]*?(deals (\w+) damage to (the player or planeswalker it's attacking|defending player|each opponent|that player)|(each opponent|defending player) loses (\w+) life)", s)
+        if m:
+            amt = num(m.group(3) or m.group(6))
+            per = "attacker" if m.group(1) == "a creature you control" else "once"
+            each = (m.group(4) == "each opponent") or (m.group(5) == "each opponent")
+            e.setdefault("attack_drain", []).append({"amount": amt, "per": per, "each": each})
+        # combat damage -> drain (Yuriko: mana value of the revealed card; Edric-style excluded)
+        if trig == "hit":
+            m = re.search(r"(each opponent|that player|defending player|target opponent) loses life equal to (that card's|its|the revealed card's) mana value", s)
+            if m:
+                e.setdefault("hit_drain", []).append({"amount": "mv", "each": m.group(1) == "each opponent",
+                                                      "who": "ninja" if "ninja" in head else ("self" if head.startswith("whenever ~") else "any")})
+            m = re.search(r"(each opponent|that player|defending player|target opponent|target player) loses (\w+) life|~ deals (\w+) damage to (each opponent|that player|any target)", s)
+            if m and not re.search(r"equal to", s):
+                e.setdefault("hit_drain", []).append({"amount": num(m.group(2) or m.group(3)), "each": "each opponent" in m.group(0),
+                                                      "who": "self" if head.startswith("whenever ~") else "any"})
+        # ------------------------------------------------------------ lifegain
+        m = re.search(r"whenever (a|another) (nontoken )?creature (you control )?enters[^.]*you gain (\w+) life", s)
+        if m:
+            e["gain_per_creature"] = num(m.group(4))
+        if trig == "lifegain":
+            if re.search(r"(target opponent|each opponent|target player) loses (that much|\w+) life|deals (that much|\w+) damage to (each opponent|any target|target)", s):
+                mm = re.search(r"loses (that much|\w+) life|deals (that much|\w+) damage", s)
+                w = mm.group(1) or mm.group(2)
+                e["lifegain_payoff"] = {"each": "each opponent" in s, "amount": "same" if w == "that much" else num(w)}
+            elif re.search(r"put (a|an|one|two) \+1/\+1 counters? on (~|target creature|each creature)", s):
+                e["lifegain_counter"] = "each" if "each creature" in s else "one"
+        if re.search(r"creatures you control have [^.]*\blifelink\b", s) and "until end of turn" not in s:
+            e["team_lifelink"] = True
+        if re.search(r"you gain life equal to (the life lost|the damage dealt|that much|the total)", s) and oneshot:
+            e["gain_burn"] = True
+        m = re.search(r"you gain (\w+|that much|x) life", s)
+        if m and trig != "lifegain" and "gain_per_creature" not in e:
+            w = m.group(1)
+            amt = "same" if w == "that much" else (X_GUESS if w == "x" else num(w))
+            when = trig or ("now" if oneshot or re.search(r"when ~ enters|^when ", s) else None)
+            if when == "death" or re.search(r"\bdies\b", s):
+                when = "death"
+            if when and amt:
+                e.setdefault("gain", []).append({"when": when, "amount": amt})
+        # ------------------------------------------------------------ death triggers (aristocrats)
+        m = re.search(r"whenever (?:~ or )?(a|an|another|a nontoken|another nontoken)(?: attacking)? (creature|permanent|creature or planeswalker|[a-z]+)( you control)? dies[^.]*?((target player|target opponent|each opponent|each player) loses (\w+) life|deals (\w+) damage to (each opponent|any target|target))", s)
+        if m:
+            n = num(m.group(6) or m.group(7))
+            e["death_drain"] = (n, m.group(5) in ("each opponent", "each player") or m.group(8) == "each opponent")
+        m = re.search(r"whenever (?:you|a player) sacrifices? (a|another) (creature|permanent)[^.]*deals (\w+) damage to (any target|each opponent)", s)
+        if m:
+            e["death_drain"] = (num(m.group(3)), m.group(4) == "each opponent")
+        m = re.search(r"sacrifice (a|another) (creature|permanent|artifact|creature or artifact): ~ deals (\w+) damage to (any target|each opponent|target)", s)
+        if m:
+            e["fling_outlet"] = num(m.group(3)) * (3 if m.group(4) == "each opponent" else 1)
+        # ------------------------------------------------------------ storm finishers
+        if "storm" in kw and oneshot:
+            m = re.search(r"deals (\w+) damage to any target|target player loses (\w+) life|target player mills (\w+)|creates? (\w+) 1/1", s)
+            if m:
+                if m.group(1):
+                    e["storm"] = ("damage", num(m.group(1)))
+                elif m.group(2):
+                    e["storm"] = ("drain", num(m.group(2)))
+                elif m.group(3):
+                    e["storm"] = ("mill", num(m.group(3)))
+                else:
+                    e["storm"] = ("tokens", num(m.group(4)))
+        # ------------------------------------------------------------ group slug on opponents' upkeeps
+        m = re.search(r"at the beginning of (each player's|each opponent's|enchanted player's) upkeep, [^.]*?(deals (\w+) damage to (that player|him or her|them)|(that player|enchanted player) loses (\w+) life)", s)
+        if m:
+            e.setdefault("slug", []).append({"amount": num(m.group(3) or m.group(6)) or 1,
+                                             "each": m.group(1) != "enchanted player's"})
+        if re.search(r"at the beginning of each player's upkeep, that player loses half their life", s):
+            e.setdefault("slug", []).append({"amount": "half", "each": True})
+        if re.search(r"creatures you control have riot", s):
+            e["team_haste"] = True
+        if trig == "landfall":
+            m = re.search(r"(target player|each opponent|target opponent) loses? (\w+) life|deals (\w+) damage to (each opponent|any target|target player|target opponent)", s)
+            if m:
+                e.setdefault("landfall_drain", []).append({"amount": num(m.group(2) or m.group(3)),
+                                                           "each": "each opponent" in (m.group(1) or m.group(4) or "")})
+        if re.search(r"whenever a permanent becomes untapped, that permanent's controller mills", s):
+            e.setdefault("mill", []).append({"when": "opp_untap", "n": 1, "each": True, "x": None})
+        if re.search(r"enchanted player mills x cards, where x is the number of cards put into their graveyard", s):
+            e["mill_mult"] = 1.5
+        m = re.search(r"tap (\w+) untapped ([a-z]+?)s? you control: (each opponent|target player|target opponent) loses (\w+) life", s)
+        if m:
+            e["tapgroup_drain"] = {"group": num(m.group(1)), "kind": singular(m.group(2)), "n": num(m.group(4)),
+                                   "each": m.group(3) == "each opponent"}
+        m = re.search(r"^tap (\w+) untapped ([a-z]+)s? you control: target player mills (\w+) cards", s)
+        if m:
+            e.setdefault("mill", []).append({"when": "tapgroup", "n": num(m.group(3)), "each": False, "x": None,
+                                             "group": num(m.group(1))})
+        # ------------------------------------------------------------ one-shot burn and drains ("x" scales with mana)
+        if oneshot:
+            m = re.search(r"(deals (x|\w+) damage to each opponent|each opponent loses (x|\w+) life)", s)
+            if m:
+                w = m.group(2) or m.group(3)
+                e["burn"] = ("x" if w == "x" else num(w), "each")
+            else:
+                m = re.search(r"deals (x|\w+) damage (to any target|to target player|to target opponent|divided as you choose among any number of targets|divided evenly)", s)
+                if m:
+                    w = m.group(1)
+                    e["burn"] = ("x" if w == "x" else num(w), "one")
+    return e
+
+
+def _kindword(w: str, where: str) -> str:
+    w = w.strip()
+    if "named ~" in w or "named ~" in where:
+        return "named"
+    if "graveyard" in where:
+        return "graveyard"
+    if "hand" in where:
+        return "hand"
+    for k in TYPES:
+        if k in w:
+            return k
+    return singular(w.split()[-1]) if w else "creature"
+
+
+def read(c) -> dict:
+    if c is None:
+        return {}
+    return _read(c.name, c.type_line or "", c.oracle or "", c.power, c.toughness, tuple(c.keywords or ()),
+                 c.mana_cost or "", c.mv)

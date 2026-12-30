@@ -622,8 +622,10 @@ def read_drains(c, is_commander: bool = False) -> list[dict]:
         m = re.search(hit, m0.group(0))
         n, _ = amount(m, "")
         kinds = [_KINDS.get(w, w) for w in m0.group(2).split(" or ")]
+        mvm = re.search(r"with mana value (\w+) or greater", m0.group(0))
         if n:
-            out.append({"card": c.name, "commander": is_commander, "when": "cast", "amount": n, "kind": "|".join(kinds)})
+            out.append({"card": c.name, "commander": is_commander, "when": "cast", "amount": n, "kind": "|".join(kinds),
+                        **({"min_mv": _NUM.get(mvm.group(1)) or int(mvm.group(1)) if mvm.group(1).isdigit() else (_NUM.get(mvm.group(1)) or 0)} if mvm else {})})
     # punishes opponents' draws (Nekusar, Underworld Dreams, Sheoldred, Bowmasters): per card they draw,
     # in their draw steps (always) and from wheels and "each player draws" cards you cast
     for m0 in re.finditer(r"whenever an opponent draws a card( except the first one they draw in each of their draw steps)?"

@@ -108,7 +108,18 @@ Every list is checked first: alternate names (Universes Beyond/Within and other 
 Profiles are optional. Every simulation also reads these off the list:
 
 - **Commander Spellbook combos** are counted by default (`--no-auto-wincons` turns them off), in every format: Spellbook's combos aren't Commander-only. Infinite-mana combos use mana sinks in the deck (Walking Ballista, Fireball) as their payoff.
-- **A damage race** runs for every deck (`--no-damage-race` turns it off): combat, recurring drains, and enter-the-battlefield drains like Gray Merchant (devotion counted from everything on the battlefield, tokens included). Clones re-trigger the best one.
+- **A race to lethal** runs for every deck (`--no-damage-race` turns it off). It reads every card's text and plays out each way EDHREC strategies win (see [docs/STRATEGIES.md](docs/STRATEGIES.md) for all 427 of them, with a benchmark deck each):
+  - **Bigger and wider boards:** tokens from any trigger, token and counter doublers, anthems and lords, +1/+1 counters, team pumps (Craterhoof), */* creatures, Doran-style toughness damage.
+  - **Voltron:** equipment and auras with equip costs, double strike, exalted; commander damage counts at 21.
+  - **More combat:** extra combats and turns, haste, attack triggers, vehicles with crew.
+  - **Poison and mill:** infect, toxic and proliferate (10 poison kills); mill to empty libraries, with Bruvac-style doublers.
+  - **Burn and drains:** burn and X spells, damage doublers, pingers, drains on every kind of trigger (Gray Merchant devotion, Nekusar, Sulfuric Vortex, Yuriko), aristocrats with sac outlets.
+  - **Lifegain and landfall:** lifegain payoffs (Sanguine Bond, Vito); landfall from land drops, ramp spells and fetch lands.
+  - **Cheats and spells:** reanimation and Sneak Attack; storm, cast triggers (Talrand, Vivi), prowess, cascade and discover.
+  - **Card flow:** cantrips and draw engines add cards, blink re-triggers enter effects (Brago), clones copy the best creature.
+  - **Alternate wins** that need no combo (Felidar Sovereign, Epic Struggle, Mayael's Aria).
+
+  A game counts as won when the opponents' worth of damage, commander damage, poison and mill adds up to all of them, and the win is credited to whichever did the most.
 - **Copy engines:** "whenever a [type] creature you control dies, create token copies of it" (Uugguu). Type enablers (Maskwood Nexus, Arcane Adaptation, Leyline of Transformation, Unnatural Selection, Artificial Evolution) and changelings are detected. With a free sac outlet, drain creatures are sacrificed for copies that drain again, so Gray Merchant + a clone with Uugguu is found as lethal.
 - **Tutor bursts:** a copy engine plus a creature that tutors when it enters or exploits (Spellseeker, Rune-Scarred Demon, Sidisi, Formidable Speaker) tutors 1 + N times. Any combo the deck has whose pieces those tutors can find becomes a line, including graveyard routes (Entomb + Shallow Grave for Scholar of the Ages) and loops that fetch their own payoff. With no profile, Uugguu finds Spellseeker into Scholar this way.
 
@@ -249,10 +260,10 @@ Both commands accept `--max-price`, `--no-game-changers` and `--gc-limit`.
 * `--commander-damage`: commander damage; 21 kills one opponent.
 
 The first two default to lethal, which is life × opponents: set them with `--life` and
-`--opponents`, or in `[win_states]`. The model is a plain beatdown: each turn it casts the
-creatures with the most power per mana, then attacks with everything that isn't summoning sick,
-with no blockers. Cards listed in `[damage_cards]` (e.g. Gray Merchant = 4) deal that much to each
-opponent when cast. In a profile:
+`--opponents`, or in `[win_states]`. Each turn the race casts what adds the most damage per mana
+(creatures, tokens, pumps, equipment, drains, burn: everything in the list above), then attacks with
+everything that can, with no blockers. Cards listed in `[damage_cards]` (e.g. Gray Merchant = 4)
+deal that much to each opponent when cast. In a profile:
 
 ```toml
 [[threshold]]
@@ -371,7 +382,9 @@ decks, so read their averages loosely.
 * A line counts as "set up" when its pieces are in hand (or tutorable, up to two tutors deep) and the
   mana works out: setup pieces fit in earlier turns, everything else on the combo turn.
 * Nobody interacts, and lines are assumed to work once assembled. Counterspells and removal show up as
-  dead cards. Use the sim to compare versions of your deck, not as a prediction of real games.
+  dead cards unless something rewards casting them (Talrand, prowess), in which case opponents are assumed
+  to give them targets. Things a goldfish can't have aren't played out: goad, stealing, voting, dungeons,
+  coin flips and die rolls (the deck's other wins still count). Use the sim to compare versions of your deck, not as a prediction of real games.
 * Typical speed: about 1,200 games/second per core for a profile with ~30 lines. The command line
   uses all cores but one (`--workers`). The web page runs one Python worker per core, up to 4.
 

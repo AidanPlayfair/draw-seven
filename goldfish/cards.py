@@ -145,14 +145,31 @@ class CardDB:
         self.path = os.path.join(cache_dir, "scryfall_cards.json")
         self._cards: dict[str, Card] = {}
         if os.path.exists(self.path):
-            with open(self.path) as f:
-                for k, v in json.load(f).items():
+            try:
+                with open(self.path) as f:
+                    data = json.load(f)
+            except (ValueError, OSError):
+                data = {}                      # a damaged cache is refetched, not fatal
+            for k, v in data.items():
+                try:
                     self._cards[k] = Card(**v)
+                except TypeError:
+                    pass
 
     def save(self):
+        """Write the cache atomically, merged with what other runs saved meanwhile."""
         os.makedirs(self.cache_dir, exist_ok=True)
-        with open(self.path, "w") as f:
-            json.dump({k: v.to_dict() for k, v in self._cards.items()}, f)
+        merged = {}
+        try:
+            with open(self.path) as f:
+                merged = json.load(f)
+        except (ValueError, OSError):
+            pass
+        merged.update({k: v.to_dict() for k, v in self._cards.items()})
+        tmp = f"{self.path}.{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(merged, f)
+        os.replace(tmp, self.path)
 
     def add(self, card: Card):
         self._cards[norm(card.name)] = card

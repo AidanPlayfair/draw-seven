@@ -580,3 +580,111 @@ class TestOpponentDraws(unittest.TestCase):
         dmg = sim.damage_by_turn(order, 7, 7)
         # Nekusar out on turn 5; turn 6: wheel (3 opponents x 7) + their draw steps (2 cards each) ...
         self.assertGreaterEqual(dmg["dealt"][-1], 3 * 7 + 3 * 2)
+
+
+def _race(cmd, cards, order, T=6, opp=3, life=40, hsz=7):
+    """Damage race for a hand-built deck: returns the race output."""
+    db = _db()
+    for c in [cmd] + [c for c in cards if isinstance(c, Card)]:
+        db.add(c)
+    db.add(Card("Tri", 0, "Land", produced="WUBRG"))
+    names = [c.name if isinstance(c, Card) else c for c in cards]
+    sim = Simulator(["Tri"] * 40 + names + ["Filler"] * (59 - len(names)), cmd, db, Profile(opponents=opp, life=life))
+    sim.check_colors = False
+    return sim, sim.damage_by_turn(order + ["Filler"] * 99, hsz, T)
+
+
+class TestStrategies(unittest.TestCase):
+    """Every way EDHREC strategies win: the readers in battle.py and the race in sim.py."""
+
+    def test_readers(self):
+        from goldfish import battle
+        C = lambda name, t, o, p=None, tg=None, kw=(): Card(name, 3, t, "", "", "", oracle=o, power=p, toughness=tg, keywords=list(kw))
+        cases = [
+            (C("Mob", "Creature — Goblin", "{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.", 3, 3),
+             lambda e: e["tokens"][0][0] == "activated" and e["tokens"][0][4]["x"] == "goblin"),
+            (C("Lord", "Creature — Elf", "Other Elves you control get +1/+1.", 2, 2), lambda e: e["anthem"] == [(1, "elf", True)]),
+            (C("Hoof", "Creature — Beast", "Haste\nWhen this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control.", 5, 5, ["Haste"]),
+             lambda e: e["pump"][0]["each"] == "creature"),
+            (C("Sword", "Artifact — Equipment", "Equipped creature gets +2/+2 and has double strike.\nEquip {3}"),
+             lambda e: e["gear"]["power"] == 2 and "double strike" in e["gear"]["grants"] and e["gear"]["equip"] == 3),
+            (C("Elfy", "Creature — Phyrexian Elf", "Infect", 1, 1, ["Infect"]), lambda e: e["infect"]),
+            (C("Crab", "Creature — Crab", "Landfall — Whenever a land you control enters, each opponent mills three cards.", 0, 3),
+             lambda e: e["mill"][0] == {"when": "landfall", "n": 3, "each": True, "x": None}),
+            (C("Raise", "Sorcery", "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value."),
+             lambda e: e["cheat"]["from"] == "graveyard"),
+            (C("Wall Lord", "Legendary Creature — Human", "Each creature you control with defender assigns combat damage equal to its toughness rather than its power."),
+             lambda e: e["toughness_damage"] == "defender"),
+            (C("Artist", "Creature — Vampire", "Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.", 0, 1),
+             lambda e: e["death_drain"] == (1, False)),
+            (C("Shot", "Sorcery", "Grapeshot deals 1 damage to any target.\nStorm", kw=["Storm"]), lambda e: e["storm"] == ("damage", 1)),
+            (C("Ape Bolt", "Instant", "Destroy target creature. Its controller creates a 3/3 green Ape creature token."), lambda e: "tokens" not in e),
+            (C("Cycler", "Creature — Elf", "Cascade", 3, 3, ["Cascade"]), lambda e: e["cascade"] == 1),
+            (C("Copter", "Artifact — Vehicle", "Flying\nCrew 1", 3, 3), lambda e: e["crew"] == 1),
+            (C("Closet", "Artifact", "At the beginning of your end step, you may exile target creature you control, then return that card to the battlefield under your control."),
+             lambda e: e["blink"]["when"] == "end"),
+            (C("Ninja Boss", "Legendary Creature — Human Ninja", "Whenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card into your hand. Each opponent loses life equal to that card's mana value.", 1, 3),
+             lambda e: e["hit_drain"][0]["who"] == "ninja"),
+            (C("Hasty", "Enchantment", "Creatures you control have haste."), lambda e: e["team_haste"]),
+            (C("Pacer", "Sorcery", "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase."),
+             lambda e: e["extra_combat"] == ("now", 1)),
+            (C("Warp", "Sorcery", "Target player takes an extra turn after this one."), lambda e: e["extra_turn"] == 1),
+        ]
+        for c, ok in cases:
+            e = battle.read(c)
+            self.assertTrue(ok(e), f"{c.name}: {e}")
+
+    def test_poison(self):
+        cmd = Card("Poisoner", 2, "Legendary Creature — Phyrexian", "{1}{G}", "G", "G", power=2.0, toughness=2.0, oracle="Infect", keywords=["Infect"])
+        pump = Card("Giant Growth-ish", 1, "Instant", "{G}", "G", "G", oracle="Target creature gets +3/+3 until end of turn.")
+        sim, d = _race(cmd, [pump] * 8, ["Tri"] * 7 + [pump.name] * 4, T=7)
+        self.assertGreater(d["poison"][-1], 10)
+        self.assertEqual(d["why"][-1], "poison")
+
+    def test_mill(self):
+        cmd = Card("Miller", 3, "Legendary Creature — Human", "{2}{U}", "U", "U", power=1.0, toughness=1.0,
+                   oracle="At the beginning of your upkeep, each opponent mills ten cards.")
+        sim, d = _race(cmd, [], ["Tri"] * 7, T=8)
+        self.assertGreaterEqual(d["milled"][-1], 3 * 40)
+        self.assertEqual(d["why"][-1], "mill")
+
+    def test_tokens_anthem_and_extra_combat(self):
+        cmd = Card("Plain Commander", 6, "Legendary Creature — Human", "{5}{W}", "W", "W", power=1.0, toughness=1.0)
+        maker = Card("Token Engine", 2, "Enchantment", "{1}{W}", "W", "W", oracle="At the beginning of your upkeep, create two 1/1 white Soldier creature tokens.")
+        anthem = Card("Anthem", 2, "Enchantment", "{1}{W}", "W", "W", oracle="Creatures you control get +1/+1.")
+        relent = Card("Again", 4, "Sorcery", "{2}{R}{R}", "R", "R", oracle="Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.")
+        order = ["Tri", maker.name, "Tri", anthem.name, "Tri", "Tri", "Tri", "Tri", relent.name]
+        _, base = _race(cmd, [maker, anthem], ["Tri", maker.name, "Tri", "Tri", "Tri", "Tri", "Tri", "Tri"], T=6)
+        _, more = _race(cmd, [maker, anthem, relent], order, T=6)
+        self.assertGreaterEqual(base["dealt"][-1], 12)             # 2 + 4 + 6 tokens attack on turns 4-6
+        self.assertGreater(more["dealt"][-1], 1.5 * base["dealt"][-1])   # anthem and a second combat
+
+    def test_voltron_commander_damage(self):
+        cmd = Card("Knight Commander", 2, "Legendary Creature — Human Knight", "{1}{W}", "W", "W", power=2.0, toughness=2.0)
+        sword = Card("Big Sword", 2, "Artifact — Equipment", "{2}", "", "", oracle="Equipped creature gets +4/+0 and has double strike.\nEquip {2}")
+        _, d = _race(cmd, [sword], ["Tri"] * 3 + [sword.name] + ["Tri"] * 4, T=7)
+        self.assertGreaterEqual(d["cmd"][-1], 21 * 2)
+        self.assertEqual(d["why"][-1], "commander damage")
+
+    def test_reanimate_after_entomb(self):
+        cmd = Card("Necro", 3, "Legendary Creature — Zombie", "{2}{B}", "B", "B", power=1.0, toughness=1.0)
+        fatty = Card("Fatty", 9, "Creature — Eldrazi", "{9}", "", "", power=12.0, toughness=12.0)
+        ent = Card("Entombish", 1, "Instant", "{B}", "B", "B", oracle="Search your library for a card, put that card into your graveyard, then shuffle.")
+        rean = Card("Reanimatish", 1, "Sorcery", "{B}", "B", "B", oracle="Put target creature card from a graveyard onto the battlefield under your control.")
+        db = _db()
+        for c in (cmd, fatty, ent, rean):
+            db.add(c)
+        db.add(Card("Tri", 0, "Land", produced="WUBRG"))
+        prof = Profile(opponents=3, life=40, tutors=[Tutor("Entombish", 1, "any", "graveyard")])
+        sim = Simulator(["Tri"] * 40 + ["Fatty", "Entombish", "Reanimatish"] + ["Filler"] * 56, cmd, db, prof)
+        sim.check_colors = False
+        d = sim.damage_by_turn(["Tri", "Entombish", "Reanimatish", "Tri", "Tri", "Tri", "Tri"] + ["Filler"] * 99, 7, 4)
+        self.assertGreaterEqual(d["power"][-1], 12)                # the 12/12 attacks on turn 3
+
+    def test_vehicle_and_cascade(self):
+        cmd = Card("Pilot", 2, "Legendary Creature — Human", "{1}{R}", "R", "R", power=1.0, toughness=1.0)
+        copter = Card("Copter", 2, "Artifact — Vehicle", "{2}", "", "", power=5.0, toughness=5.0, oracle="Crew 1")
+        casc = Card("Cascader", 4, "Creature — Elf", "{3}{G}", "G", "G", power=3.0, toughness=3.0, oracle="Cascade", keywords=["Cascade"])
+        bear = Card("Bear", 2, "Creature — Bear", "{1}{G}", "G", "G", power=2.0, toughness=2.0)
+        sim, d = _race(cmd, [copter, casc, bear], ["Tri", "Tri", copter.name, "Tri", casc.name, "Tri", "Tri", "Tri"] + ["Bear"] * 3, T=6, hsz=8)
+        self.assertGreaterEqual(d["power"][-1], 5 + 3 + 2)           # crewed copter, cascader, a free bear

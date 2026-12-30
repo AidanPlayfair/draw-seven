@@ -173,7 +173,7 @@
       </div>
       <label for="alts">Alternate-win cards <span class="hint">— one per line as <code>Card=needs</code>, where needs is mana, life, creatures, death, draw, treasures, artifacts, storm or etb. Known ones (Helix Pinnacle, Felidar Sovereign, Laboratory Maniac…) are used automatically when they're in the deck.</span></label>
       <textarea id="alts" rows="2" spellcheck="false" placeholder="Helix Pinnacle=mana"></textarea>
-      <p class="hint">Damage is a simple beatdown: cast the creatures with the most power per mana, attack with everything that isn't summoning sick, no blockers.</p>
+      <p class="hint">Every deck also races to lethal: combat (tokens, counters, equipment, extra combats, commander damage), poison, mill, burn and drains, read from the cards. No blockers. <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/STRATEGIES.md" target="_blank" rel="noopener">How each EDHREC strategy is played</a>.</p>
     </details>
 
     <label for="wins">Winning board states <span class="hint">— one per line, e.g. <code>Gravecrawler + Phyrexian Altar + Blood Artist|Zulaport Cutthroat</code>. Include your commander's name to require it.</span></label>
@@ -290,7 +290,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
