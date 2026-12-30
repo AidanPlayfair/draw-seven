@@ -149,18 +149,12 @@
     </select>
     <div class="row tight">
       <button class="ghost" id="genprof" type="button">Generate profile from deck</button>
-      <button class="ghost" id="aiprof" type="button">Add lines with AI</button>
+      <button class="ghost" id="aiprof" type="button">Add lines with on-device AI</button>
       <select id="aimodel" aria-label="AI model" style="flex:1 1 150px">
-        <option value="claude-sonnet-5-5">Claude Sonnet (your API key, best)</option>
-        <option value="claude-opus-5-5">Claude Opus (your API key, deepest)</option>
-        <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">On-device small model (~1 GB)</option>
-        <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">On-device better model (~2 GB)</option>
+        <option value="auto">Auto: biggest model that fits this device</option>
       </select>
     </div>
-    <div id="keyrow" class="row tight">
-      <input id="apikey" type="password" autocomplete="off" placeholder="Anthropic API key (sk-ant-…), stays in this browser" aria-label="Anthropic API key">
-    </div>
-    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile. It also happens automatically on Run when no profile is picked. The AI button then has Claude (with your own Anthropic API key, sent only to Anthropic) or a small model running on your device add deck-specific lines, following <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/PROFILE_GUIDE.md" target="_blank" rel="noopener">the profile guide</a>; every line it writes is checked against your deck before it's kept.</p>
+    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile. It also happens automatically on Run when no profile is picked. The AI button then has the biggest open-source model your device can run (in the browser, nothing leaves it) add deck-specific lines, following <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/PROFILE_GUIDE.md" target="_blank" rel="noopener">the profile guide</a>; every line it writes is checked against your deck before it's kept.</p>
     <details>
       <summary>Edit profile</summary>
       <textarea id="profile" rows="14" spellcheck="false" autocomplete="off"></textarea>
@@ -386,63 +380,78 @@ async function generateProfile() {
 }
 $("genprof").onclick = () => { LOG = []; generateProfile(); };
 let llm = null, llmModel = "";
-const showKey = () => { $("keyrow").style.display = $("aimodel").value.startsWith("claude") ? "" : "none"; };
-$("aimodel").addEventListener("change", () => { store("aimodel", $("aimodel").value); showKey(); });
-if (store("aimodel")) $("aimodel").value = store("aimodel");
-try { $("apikey").value = localStorage.getItem("gf:apikey") || ""; } catch {}
-$("apikey").addEventListener("input", () => { try { localStorage.setItem("gf:apikey", $("apikey").value.trim()); } catch {} });
-showKey();
-async function askClaude(model, system, user) {
-  const key = $("apikey").value.trim();
-  if (!key) throw new Error("paste your Anthropic API key first (console.anthropic.com → API keys)");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: {
-      "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json",
-      "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model, max_tokens: 8000, system, messages: [{ role: "user", content: user }] }) });
-  const d = await r.json();
-  if (!r.ok) throw new Error((d.error && d.error.message) || ("HTTP " + r.status));
-  return d.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+// ---------- on-device AI: the biggest open model that fits ----------
+const WEBLLM = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm";
+let webllmMod = null;
+async function webllm() { if (!webllmMod) webllmMod = await import(WEBLLM); return webllmMod; }
+function memoryBudgetMB() {
+  // Safari doesn't report memory: assume phones/tablets ~3 GB of GPU memory, computers ~6 GB
+  const mobile = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  const dm = navigator.deviceMemory;              // GB, capped at 8 by the browser
+  if (mobile) return 3200;
+  return dm ? Math.max(3000, Math.min(12000, dm * 1000 * 0.75)) : 6500;
+}
+async function modelChoices() {
+  const w = await webllm();
+  const list = (w.prebuiltAppConfig.model_list || []).filter((m) =>
+    /instruct|qwen3/i.test(m.model_id) && !/-1k|vision|coder|math|embed|f32/i.test(m.model_id) && m.vram_required_MB);
+  // biggest first; among similar sizes, the stronger families
+  const fam = (id) => /qwen3\.5/i.test(id) ? 900 : /qwen3/i.test(id) ? 600 : /llama-3\.[123]/i.test(id) ? 300 : /qwen2\.5/i.test(id) ? 200 : 0;
+  list.sort((a, b) => (b.vram_required_MB + fam(b.model_id)) - (a.vram_required_MB + fam(a.model_id)));
+  return list;
+}
+(async () => {                                      // fill the model list (biggest first)
+  try {
+    const list = await modelChoices();
+    for (const m of list) {
+      const o = document.createElement("option");
+      o.value = m.model_id; o.textContent = `${m.model_id.replace(/-MLC$/, "")} (~${(m.vram_required_MB / 1024).toFixed(1)} GB)`;
+      $("aimodel").appendChild(o);
+    }
+    if (store("aimodel") && [...$("aimodel").options].some((o) => o.value === store("aimodel"))) $("aimodel").value = store("aimodel");
+  } catch {}
+})();
+$("aimodel").addEventListener("change", () => store("aimodel", $("aimodel").value));
+async function loadModel(pick) {
+  const w = await webllm();
+  const list = await modelChoices();
+  const budget = memoryBudgetMB();
+  const order = pick === "auto" ? list.filter((m) => m.vram_required_MB <= budget) : list.filter((m) => m.model_id === pick);
+  if (!order.length) order.push(list[list.length - 1]);
+  let last = null;
+  for (const m of order.slice(0, 4)) {              // biggest that fits; step down if it won't load
+    try {
+      pstat(`Loading ${m.model_id.replace(/-MLC$/, "")} (downloaded once, then cached)…`);
+      const big = m.vram_required_MB >= 4500;
+      const eng = await w.CreateMLCEngine(m.model_id, { initProgressCallback: (p) => pstat(p.text || "Loading…") },
+        { context_window_size: big ? 16384 : 8192 });
+      return { eng, id: m.model_id, big };
+    } catch (e) { last = e; pstat(`${m.model_id} didn't load (${String(e.message || e).slice(0, 80)}); trying a smaller model…`); }
+  }
+  throw last || new Error("no model could be loaded");
 }
 $("aiprof").onclick = async () => {
   LOG = [];
-  const model = $("aimodel").value, claude = model.startsWith("claude");
-  if (!claude && !navigator.gpu) { pstat("On-device AI needs WebGPU: Chrome or Edge on a computer, or Safari 26 or later on iPhone, iPad and Mac. Or pick Claude."); return; }
+  if (!navigator.gpu) { pstat("On-device AI needs WebGPU: Chrome or Edge on a computer, or Safari 26 or later on iPhone, iPad and Mac."); return; }
   if ($("profileSel").value !== "generated" || !$("profile").value.trim()) { if (!(await generateProfile())) return; }
   $("aiprof").disabled = true;
   try {
-    if (claude) {
-      const pr = parseOut(await call(0, { req: { command: "llm_prompt", deck: $("deck").value, profile: $("profile").value, full: true } }));
-      if (!pr) throw new Error(lastErr());
-      pstat(`${model.includes("opus") ? "Claude Opus" : "Claude Sonnet"} is working through the deck (about a minute)…`);
-      const answer = await askClaude(model, pr.system, pr.user);
-      pstat("Checking Claude's lines against your deck…");
-      const m = parseOut(await call(0, { req: { command: "llm_merge", deck: $("deck").value, profile: $("profile").value, answer } }));
-      if (!m) throw new Error(lastErr());
-      $("profile").value = m.toml; profileLoaded = m.toml; store("genprofile", m.toml);
-      pstat((m.added ? `Added ${m.added} line${m.added > 1 ? "s" : ""} (named "AI: …"). ` : "No new lines passed the checks. ") + m.notes.join("; "));
-      return;
-    }
-    if (!llm || llmModel !== model) {
-      pstat("Loading the AI library…");
-      const webllm = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm");
-      pstat("Downloading the model (only the first time; it's cached afterwards)…");
-      llm = await webllm.CreateMLCEngine(model, { initProgressCallback: (p) => pstat(p.text || "Loading the model…") },
-        { context_window_size: 8192 });
-      llmModel = model;
-    }
-    const pr = parseOut(await call(0, { req: { command: "llm_prompt", deck: $("deck").value, profile: $("profile").value } }));
+    const pick = $("aimodel").value;
+    if (!llm || llmModel !== pick) { llm = await loadModel(pick); llmModel = pick; }
+    const pr = parseOut(await call(0, { req: { command: "llm_prompt", deck: $("deck").value, profile: $("profile").value, full: llm.big } }));
     if (!pr) throw new Error(lastErr());
-    pstat("The model is reading your deck and writing lines…");
-    const reply = await llm.chat.completions.create({ temperature: 0.2, max_tokens: 1400,
-      messages: [{ role: "system", content: pr.system }, { role: "user", content: pr.user }] });
-    const answer = reply.choices[0].message.content || "";
+    pstat(`${llm.id.replace(/-MLC$/, "")} is reading your deck and writing lines (this can take a few minutes)…`);
+    const user = pr.user + (/qwen3/i.test(llm.id) ? " /no_think" : "");
+    const reply = await llm.eng.chat.completions.create({ temperature: 0.2, max_tokens: 2500,
+      messages: [{ role: "system", content: pr.system }, { role: "user", content: user }] });
+    const answer = (reply.choices[0].message.content || "").replace(/<think>[\s\S]*?<\/think>/g, "");
     pstat("Checking the model's lines against your deck…");
     const m = parseOut(await call(0, { req: { command: "llm_merge", deck: $("deck").value, profile: $("profile").value, answer } }));
     if (!m) throw new Error(lastErr());
     $("profile").value = m.toml; profileLoaded = m.toml; store("genprofile", m.toml);
     pstat((m.added ? `Added ${m.added} line${m.added > 1 ? "s" : ""} (named "AI: …"). ` : "No new lines passed the checks. ") + m.notes.join("; "));
   } catch (e) {
-    pstat("AI failed: " + (e.message || e));
+    pstat("On-device AI failed: " + (e.message || e));
   } finally { $("aiprof").disabled = false; }
 };
 $("poolexample").onclick = async () => { $("deck").value = (await call(0, { file: "examples/sealed-pool-fdn.txt" })).text; store("deck", $("deck").value); };

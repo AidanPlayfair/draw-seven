@@ -725,8 +725,7 @@ def build_parser():
     common(p, sim=False)
     p.add_argument("--write", metavar="FILE.toml")
     p.add_argument("--prompt", action="store_true", help="print the LLM prompt (guide + deck + draft) instead")
-    p.add_argument("--llm", metavar="KIND:MODEL", help="ask a model for extra win lines: ollama:qwen2.5:3b (local) or "
-                                                        "anthropic:claude-sonnet-5-5 (needs ANTHROPIC_API_KEY)")
+    p.add_argument("--llm", metavar="ollama:MODEL", help="ask a local open model (Ollama) for extra win lines, e.g. ollama:qwen2.5:14b")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=lambda a: __import__("goldfish.autoprofile", fromlist=["x"]).cmd_profile(a))
 

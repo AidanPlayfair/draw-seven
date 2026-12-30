@@ -2,7 +2,7 @@
 
     python -m goldfish profile my-deck.txt --write my.toml          # everything detected, editable
     python -m goldfish profile my-deck.txt --prompt > prompt.txt    # guide + deck + draft for any LLM
-    python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:3b  # ask a local model for more lines
+    python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:14b # ask a local open model for more lines
 
 The LLM's answer is never trusted as is: each [[kit]] it writes is parsed, card names are matched to
 the deck (close misspellings are fixed, anything else drops the kit), costs are checked, and only
@@ -248,21 +248,6 @@ def merge_llm(base: Profile, deck, db, text: str) -> tuple[list[Kit], list[str]]
     return kits, notes
 
 
-def ask_anthropic(model: str, system: str, user: str) -> str:
-    """Claude through the Anthropic API (key in ANTHROPIC_API_KEY)."""
-    import urllib.request
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    if not key:
-        raise SystemExit("Set ANTHROPIC_API_KEY to use --llm anthropic:MODEL")
-    body = json.dumps({"model": model, "max_tokens": 8000, "system": system,
-                       "messages": [{"role": "user", "content": user}]}).encode()
-    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
-        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        d = json.loads(r.read())
-    return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
-
-
 def ask_ollama(model: str, system: str, user: str, url: str = "http://localhost:11434") -> str:
     from .net import fetch_json
     d = fetch_json(url + "/api/chat", payload={"model": model, "stream": False, "options": {"temperature": 0.2},
@@ -283,10 +268,10 @@ def cmd_profile(args):
         return
     if args.llm:
         kind, _, model = args.llm.partition(":")
-        if kind not in ("ollama", "anthropic") or not model:
-            raise SystemExit("--llm takes ollama:MODEL (e.g. ollama:qwen2.5:3b) or anthropic:MODEL (e.g. anthropic:claude-sonnet-5-5)")
-        system, user = prompt(deck, db, toml, full=(kind == "anthropic"))
-        answer = ask_anthropic(model, system, user) if kind == "anthropic" else ask_ollama(model, system, user)
+        if kind != "ollama" or not model:
+            raise SystemExit("--llm takes ollama:MODEL, e.g. ollama:qwen2.5:14b (any open model Ollama can run)")
+        system, user = prompt(deck, db, toml, full=True)
+        answer = ask_ollama(model, system, user)
         kits, notes = merge_llm(prof, deck, db, answer)
         for n in notes:
             print("  " + n, file=__import__("sys").stderr)

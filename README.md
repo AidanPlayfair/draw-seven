@@ -128,10 +128,10 @@ Not modelled, because they need an opponent to do something: Rhystic Study, Myst
 ```bash
 python -m goldfish profile my-deck.txt --write my.toml           # everything the engine detects, editable
 python -m goldfish profile my-deck.txt --prompt                  # prompt for any LLM: guide + deck + draft
-python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:3b   # ask a local model (Ollama) for extra lines
+python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:14b  # ask a local open model (Ollama) for extra lines
 ```
 
-On the web page, the profile is **written automatically on Run** when none is picked (shown as "Generated from this deck"), or with **Generate profile from deck**. **Add lines with AI** can use **Claude** with your own Anthropic API key (stored only in your browser and sent only to Anthropic; `--llm anthropic:claude-sonnet-5-5` on the command line with `ANTHROPIC_API_KEY`), which reads every card's full text and writes deck-specific lines the way a person would. It can also run a small model in your browser (WebLLM, Qwen 2.5 1.5B or 3B, downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
+On the web page, the profile is **written automatically on Run** when none is picked (shown as "Generated from this deck"), or with **Generate profile from deck**. **Add lines with on-device AI** runs the biggest open-source model your device can handle, in your browser (WebLLM: Auto picks the largest instruct model that fits, about 8B on a computer and 3B on a phone, and steps down if it won't load; downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
 
 ## EDH Top 16 (cEDH tournament lists)
 
