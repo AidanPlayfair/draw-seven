@@ -34,7 +34,7 @@ def main():
     T.sh("pip install -q uv")
     T.sh(f"uv venv -q -p 3.11 {env}")
     T.sh(f"uv pip install -q -p {env}/bin/python --prerelease allow -f https://mlc.ai/wheels "
-         "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors numpy torch psutil requests tqdm "
+         "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors 'numpy<2' ml_dtypes torch psutil requests tqdm "
          "transformers sentencepiece tiktoken fastapi uvicorn shortuuid prompt_toolkit "
          "--index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu")
     T.sh(f"{env}/bin/python -m mlc_llm convert_weight {merged} --quantization q4f16_1 --device cpu -o {out}")
