@@ -1,0 +1,2885 @@
+{
+ "cards": {
+  "stock": {
+   "n": 110,
+   "same_play": 0.536,
+   "invented_any": 0.209,
+   "invented_on_blank_cards": 0.237,
+   "blank_cards": 76,
+   "parsed": 0.227
+  },
+  "tuned": {
+   "n": 110,
+   "same_play": 0.591,
+   "invented_any": 0.236,
+   "invented_on_blank_cards": 0.289,
+   "blank_cards": 76,
+   "parsed": 1.0
+  },
+  "rules": {
+   "n": 110,
+   "same_play": 0.973,
+   "invented_any": 0.0,
+   "invented_on_blank_cards": 0.0,
+   "blank_cards": 76,
+   "parsed": 1.0
+  },
+  "rules+stock": {
+   "n": 110,
+   "same_play": 0.864,
+   "invented_any": 0.109,
+   "invented_on_blank_cards": 0.158,
+   "blank_cards": 76,
+   "parsed": 1.0
+  },
+  "rules+tuned": {
+   "n": 110,
+   "same_play": 0.864,
+   "invented_any": 0.127,
+   "invented_on_blank_cards": 0.184,
+   "blank_cards": 76,
+   "parsed": 1.0
+  }
+ },
+ "sim": {
+  "decks": 77,
+  "all": {
+   "decks": 77,
+   "rules": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.001
+   },
+   "stock": {
+    "turn8_points_off": 0.51,
+    "mean_turn_off": 0.064
+   },
+   "tuned": {
+    "turn8_points_off": 0.2,
+    "mean_turn_off": 0.011
+   },
+   "rules+stock": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.001
+   },
+   "rules+tuned": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.0
+   }
+  },
+  "card_matters": {
+   "decks": 0,
+   "rules": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.0
+   },
+   "stock": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.0
+   },
+   "tuned": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.0
+   },
+   "rules+stock": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.0
+   },
+   "rules+tuned": {
+    "turn8_points_off": 0.0,
+    "mean_turn_off": 0.0
+   }
+  },
+  "rows": [
+   {
+    "deck": "impulse-draw.txt",
+    "held": [
+     "Weftstalker Ardent"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 9.625,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 9.625,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 9.625,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.875000000000002,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 9.625,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.625,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "plus-1-plus-1-counters.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.035,
+     "mean_turn": 9.425925925925926,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.035,
+     "mean_turn": 9.425925925925926,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.035,
+     "mean_turn": 9.425925925925926,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.035,
+     "mean_turn": 9.425925925925926,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.035,
+     "mean_turn": 9.425925925925926,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.035,
+     "mean_turn": 9.425925925925926,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "rat-colony.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.52,
+     "mean_turn": 8.393013100436681,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.52,
+     "mean_turn": 8.393013100436681,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.52,
+     "mean_turn": 8.393013100436681,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.52,
+     "mean_turn": 8.393013100436681,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.52,
+     "mean_turn": 8.393013100436681,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.52,
+     "mean_turn": 8.393013100436681,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "surveil.txt",
+    "held": [
+     "Spark Double"
+    ],
+    "answer": {
+     "t8": 0.01,
+     "mean_turn": 9.455782312925168,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.01,
+     "mean_turn": 9.455782312925168,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.01,
+     "mean_turn": 9.455782312925168,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.01,
+     "mean_turn": 9.455782312925168,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.01,
+     "mean_turn": 9.455782312925168,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.01,
+     "mean_turn": 9.455782312925168,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "gnomes.txt",
+    "held": [
+     "Weftstalker Ardent"
+    ],
+    "answer": {
+     "t8": 0.684,
+     "mean_turn": 7.802935010482179,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.684,
+     "mean_turn": 7.802935010482179,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.684,
+     "mean_turn": 7.802935010482179,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.683,
+     "mean_turn": 7.799580272822665,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.684,
+     "mean_turn": 7.802935010482179,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.684,
+     "mean_turn": 7.802935010482179,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "obosh-companion.txt",
+    "held": [
+     "Gisela, Blade of Goldnight"
+    ],
+    "answer": {
+     "t8": 0.099,
+     "mean_turn": 9.080882352941176,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.099,
+     "mean_turn": 9.080882352941176,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.099,
+     "mean_turn": 9.080882352941176,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.099,
+     "mean_turn": 9.080882352941176,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.099,
+     "mean_turn": 9.080882352941176,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.099,
+     "mean_turn": 9.080882352941176,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "rogues.txt",
+    "held": [
+     "Oona's Blackguard"
+    ],
+    "answer": {
+     "t8": 0.072,
+     "mean_turn": 9.279792746113989,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.072,
+     "mean_turn": 9.279792746113989,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.072,
+     "mean_turn": 9.279792746113989,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.072,
+     "mean_turn": 9.279792746113989,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.072,
+     "mean_turn": 9.279792746113989,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.072,
+     "mean_turn": 9.279792746113989,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "cybermen.txt",
+    "held": [
+     "Wound Reflection"
+    ],
+    "answer": {
+     "t8": 0.073,
+     "mean_turn": 8.950570342205323,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.073,
+     "mean_turn": 8.950570342205323,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.073,
+     "mean_turn": 8.950570342205323,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.073,
+     "mean_turn": 8.950570342205323,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.073,
+     "mean_turn": 8.950570342205323,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.073,
+     "mean_turn": 8.950570342205323,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "pingers.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 9.913793103448276,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 9.913793103448276,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 9.913793103448276,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.881578947368421,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 9.913793103448276,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.913793103448276,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "second-draw.txt",
+    "held": [
+     "Prince Imrahil the Fair"
+    ],
+    "answer": {
+     "t8": 0.008,
+     "mean_turn": 9.625,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.008,
+     "mean_turn": 9.602564102564102,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.008,
+     "mean_turn": 9.602564102564102,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.008,
+     "mean_turn": 9.625,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.008,
+     "mean_turn": 9.602564102564102,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.008,
+     "mean_turn": 9.625,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "commander-matters.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.015,
+     "mean_turn": 9.571428571428571,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.015,
+     "mean_turn": 9.571428571428571,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.069,
+     "mean_turn": 9.004184100418412,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.016,
+     "mean_turn": 9.567708333333332,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.015,
+     "mean_turn": 9.571428571428571,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.015,
+     "mean_turn": 9.571428571428571,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "dragons-approach.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.494,
+     "mean_turn": 8.296211251435132,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.494,
+     "mean_turn": 8.296211251435132,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.494,
+     "mean_turn": 8.296211251435132,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.634,
+     "mean_turn": 8.049723756906078,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.494,
+     "mean_turn": 8.296211251435132,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.494,
+     "mean_turn": 8.296211251435132,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "rad-counters.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.022,
+     "mean_turn": 9.467796610169492,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.022,
+     "mean_turn": 9.467796610169492,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.022,
+     "mean_turn": 9.467796610169492,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.022,
+     "mean_turn": 9.467796610169492,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.022,
+     "mean_turn": 9.467796610169492,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.022,
+     "mean_turn": 9.467796610169492,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mill.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.039,
+     "mean_turn": 9.312499999999998,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.039,
+     "mean_turn": 9.312499999999998,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.039,
+     "mean_turn": 9.312499999999998,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.039,
+     "mean_turn": 9.312499999999998,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.039,
+     "mean_turn": 9.312499999999998,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.039,
+     "mean_turn": 9.312499999999998,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "vampires.txt",
+    "held": [
+     "Rakish Heir",
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.265,
+     "mean_turn": 8.413075780089153,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.265,
+     "mean_turn": 8.413075780089153,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.265,
+     "mean_turn": 8.413075780089153,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.265,
+     "mean_turn": 8.413075780089153,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.265,
+     "mean_turn": 8.413075780089153,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.265,
+     "mean_turn": 8.413075780089153,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "control.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.005,
+     "mean_turn": 9.622807017543858,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.005,
+     "mean_turn": 9.622807017543858,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.074,
+     "mean_turn": 9.07011070110701,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.008,
+     "mean_turn": 9.59825327510917,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.005,
+     "mean_turn": 9.622807017543858,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.622807017543858,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "shadowborn-apostles.txt",
+    "held": [
+     "Archfiend of Despair"
+    ],
+    "answer": {
+     "t8": 0.079,
+     "mean_turn": 8.970297029702971,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.079,
+     "mean_turn": 8.970297029702971,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.086,
+     "mean_turn": 8.945701357466064,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.079,
+     "mean_turn": 8.970297029702971,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.079,
+     "mean_turn": 8.970297029702971,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.079,
+     "mean_turn": 8.970297029702971,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "bears.txt",
+    "held": [
+     "Metallic Mimic",
+     "Tribute to the World Tree",
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.093,
+     "mean_turn": 9.191011235955056,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.093,
+     "mean_turn": 9.191011235955056,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.093,
+     "mean_turn": 9.191011235955056,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.093,
+     "mean_turn": 9.191011235955056,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.093,
+     "mean_turn": 9.191011235955056,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.093,
+     "mean_turn": 9.191011235955056,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "attractions.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.001,
+     "mean_turn": 9.754098360655737,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.001,
+     "mean_turn": 9.754098360655737,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.001,
+     "mean_turn": 9.754098360655737,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.004,
+     "mean_turn": 9.710526315789474,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.001,
+     "mean_turn": 9.754098360655737,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.754098360655737,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mana-rocks.txt",
+    "held": [
+     "Roxanne, Starfall Savant",
+     "Weftstalker Ardent"
+    ],
+    "answer": {
+     "t8": 0.193,
+     "mean_turn": 8.616600790513832,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.192,
+     "mean_turn": 8.590631364562118,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.192,
+     "mean_turn": 8.590631364562118,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.19,
+     "mean_turn": 8.59958932238193,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.192,
+     "mean_turn": 8.590631364562118,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.192,
+     "mean_turn": 8.590631364562118,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mutants.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.016,
+     "mean_turn": 9.47653429602888,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.016,
+     "mean_turn": 9.47653429602888,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.016,
+     "mean_turn": 9.47653429602888,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.016,
+     "mean_turn": 9.47653429602888,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.016,
+     "mean_turn": 9.47653429602888,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.016,
+     "mean_turn": 9.47653429602888,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "phoenixes.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 9.951923076923077,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 9.951923076923077,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 9.951923076923077,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.951923076923077,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 9.951923076923077,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.951923076923077,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "anthems.txt",
+    "held": [
+     "Rakish Heir",
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.214,
+     "mean_turn": 8.651828298887123,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.214,
+     "mean_turn": 8.651828298887123,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.214,
+     "mean_turn": 8.651828298887123,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.214,
+     "mean_turn": 8.651828298887123,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.214,
+     "mean_turn": 8.651828298887123,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.214,
+     "mean_turn": 8.651828298887123,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "lifedrain.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.005,
+     "mean_turn": 9.655601659751037,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.005,
+     "mean_turn": 9.655601659751037,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.077,
+     "mean_turn": 9.082733812949641,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.644628099173552,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.005,
+     "mean_turn": 9.655601659751037,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.655601659751037,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "unnatural.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.006,
+     "mean_turn": 9.655172413793105,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.006,
+     "mean_turn": 9.655172413793105,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.006,
+     "mean_turn": 9.655172413793105,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.006,
+     "mean_turn": 9.655172413793105,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.006,
+     "mean_turn": 9.655172413793105,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.006,
+     "mean_turn": 9.655172413793105,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "relentless-rats.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.16,
+     "mean_turn": 9.121983914209116,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.16,
+     "mean_turn": 9.121983914209116,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.16,
+     "mean_turn": 9.121983914209116,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.16,
+     "mean_turn": 9.121983914209116,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.16,
+     "mean_turn": 9.121983914209116,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.16,
+     "mean_turn": 9.121983914209116,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "beasts.txt",
+    "held": [
+     "Tribute to the World Tree"
+    ],
+    "answer": {
+     "t8": 0.213,
+     "mean_turn": 8.9502196193265,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.213,
+     "mean_turn": 8.9502196193265,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.213,
+     "mean_turn": 8.9502196193265,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.213,
+     "mean_turn": 8.9502196193265,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.213,
+     "mean_turn": 8.9502196193265,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.213,
+     "mean_turn": 8.9502196193265,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "shades.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.001,
+     "mean_turn": 9.869565217391305,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.001,
+     "mean_turn": 9.869565217391305,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.001,
+     "mean_turn": 9.869565217391305,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.869565217391305,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.001,
+     "mean_turn": 9.869565217391305,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.869565217391305,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "myr.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.933,
+     "mean_turn": 6.8546391752577325,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.933,
+     "mean_turn": 6.8546391752577325,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.933,
+     "mean_turn": 6.8546391752577325,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.933,
+     "mean_turn": 6.8546391752577325,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.933,
+     "mean_turn": 6.8546391752577325,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.933,
+     "mean_turn": 6.8546391752577325,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "yshtola-nights-blessed__cedh.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.38,
+     "mean_turn": 6.079754601226994,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.38,
+     "mean_turn": 6.079754601226994,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.405,
+     "mean_turn": 6.276635514018692,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.38,
+     "mean_turn": 6.079754601226994,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.38,
+     "mean_turn": 6.079754601226994,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.38,
+     "mean_turn": 6.079754601226994,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "choco-seeker-of-paradise__optimized.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.05,
+     "mean_turn": 9.442622950819674,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.05,
+     "mean_turn": 9.442622950819674,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.05,
+     "mean_turn": 9.442622950819674,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.05,
+     "mean_turn": 9.442622950819674,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.05,
+     "mean_turn": 9.442622950819674,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.05,
+     "mean_turn": 9.442622950819674,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "the-wise-mothman__cedh.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.523,
+     "mean_turn": 5.8269794721407635,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.523,
+     "mean_turn": 5.8269794721407635,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.523,
+     "mean_turn": 5.8269794721407635,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.523,
+     "mean_turn": 5.8269794721407635,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.523,
+     "mean_turn": 5.8269794721407635,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.523,
+     "mean_turn": 5.8269794721407635,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ayula-queen-among-bears__exhibition.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.083,
+     "mean_turn": 9.24373576309795,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.083,
+     "mean_turn": 9.24373576309795,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.083,
+     "mean_turn": 9.24373576309795,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.083,
+     "mean_turn": 9.24373576309795,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.083,
+     "mean_turn": 9.24373576309795,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.083,
+     "mean_turn": 9.24373576309795,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ziatora-the-incinerator__cedh.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.188,
+     "mean_turn": 8.704697986577182,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.188,
+     "mean_turn": 8.704697986577182,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.188,
+     "mean_turn": 8.704697986577182,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.188,
+     "mean_turn": 8.704697986577182,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.188,
+     "mean_turn": 8.704697986577182,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.188,
+     "mean_turn": 8.704697986577182,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "urtet-remnant-of-memnarch__core.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.942,
+     "mean_turn": 6.771134020618557,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.942,
+     "mean_turn": 6.771134020618557,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.942,
+     "mean_turn": 6.771134020618557,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.942,
+     "mean_turn": 6.771134020618557,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.942,
+     "mean_turn": 6.771134020618557,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.942,
+     "mean_turn": 6.771134020618557,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ghyrson-starn-kelermorph__core.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.002,
+     "mean_turn": 9.833333333333334,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.002,
+     "mean_turn": 9.833333333333334,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.002,
+     "mean_turn": 9.833333333333334,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.003,
+     "mean_turn": 9.77,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.002,
+     "mean_turn": 9.833333333333334,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.002,
+     "mean_turn": 9.833333333333334,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "choco-seeker-of-paradise__cedh.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.027,
+     "mean_turn": 9.416666666666668,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.027,
+     "mean_turn": 9.416666666666668,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.027,
+     "mean_turn": 9.416666666666668,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.027,
+     "mean_turn": 9.416666666666668,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.027,
+     "mean_turn": 9.416666666666668,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.027,
+     "mean_turn": 9.416666666666668,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "edgar-markov__core.txt",
+    "held": [
+     "Rakish Heir"
+    ],
+    "answer": {
+     "t8": 0.149,
+     "mean_turn": 9.051495016611296,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.149,
+     "mean_turn": 9.051495016611296,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.149,
+     "mean_turn": 9.051495016611296,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.149,
+     "mean_turn": 9.051495016611296,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.149,
+     "mean_turn": 9.051495016611296,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.149,
+     "mean_turn": 9.051495016611296,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ayula-queen-among-bears__cedh.txt",
+    "held": [
+     "Metallic Mimic"
+    ],
+    "answer": {
+     "t8": 0.111,
+     "mean_turn": 8.896755162241886,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.111,
+     "mean_turn": 8.896755162241886,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.111,
+     "mean_turn": 8.896755162241886,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.111,
+     "mean_turn": 8.896755162241886,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.111,
+     "mean_turn": 8.896755162241886,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.111,
+     "mean_turn": 8.896755162241886,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mirko-obsessive-theorist__core.txt",
+    "held": [
+     "Spark Double"
+    ],
+    "answer": {
+     "t8": 0.005,
+     "mean_turn": 9.416666666666666,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.005,
+     "mean_turn": 9.416666666666666,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.005,
+     "mean_turn": 9.416666666666666,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.416666666666666,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.005,
+     "mean_turn": 9.416666666666666,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.416666666666666,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "the-wise-mothman__upgraded.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.031,
+     "mean_turn": 9.347517730496454,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.031,
+     "mean_turn": 9.347517730496454,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.031,
+     "mean_turn": 9.347517730496454,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.031,
+     "mean_turn": 9.347517730496454,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.031,
+     "mean_turn": 9.347517730496454,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.031,
+     "mean_turn": 9.347517730496454,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "anowon-the-ruin-thief__exhibition.txt",
+    "held": [
+     "Oona's Blackguard"
+    ],
+    "answer": {
+     "t8": 0.051,
+     "mean_turn": 9.278443113772456,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.051,
+     "mean_turn": 9.278443113772456,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.051,
+     "mean_turn": 9.278443113772456,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.051,
+     "mean_turn": 9.278443113772456,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.051,
+     "mean_turn": 9.278443113772456,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.051,
+     "mean_turn": 9.278443113772456,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ayula-queen-among-bears__optimized.txt",
+    "held": [
+     "Metallic Mimic",
+     "Tribute to the World Tree"
+    ],
+    "answer": {
+     "t8": 0.155,
+     "mean_turn": 9.021897810218977,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.155,
+     "mean_turn": 9.021897810218977,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.155,
+     "mean_turn": 9.021897810218977,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.155,
+     "mean_turn": 9.021897810218977,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.155,
+     "mean_turn": 9.021897810218977,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.155,
+     "mean_turn": 9.021897810218977,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mirko-obsessive-theorist__exhibition.txt",
+    "held": [
+     "Spark Double"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 9.846153846153847,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 9.846153846153847,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 9.846153846153847,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.846153846153847,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 9.846153846153847,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.846153846153847,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "anowon-the-ruin-thief__optimized.txt",
+    "held": [
+     "Oona's Blackguard"
+    ],
+    "answer": {
+     "t8": 0.104,
+     "mean_turn": 8.975786924939467,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.104,
+     "mean_turn": 8.975786924939467,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.104,
+     "mean_turn": 8.975786924939467,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.104,
+     "mean_turn": 8.975786924939467,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.104,
+     "mean_turn": 8.975786924939467,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.104,
+     "mean_turn": 8.975786924939467,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "prosper-tome-bound__exhibition.txt",
+    "held": [
+     "Weftstalker Ardent"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 11.0,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 11.0,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 11.0,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 11.0,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 11.0,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 11.0,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "choco-seeker-of-paradise__upgraded.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.069,
+     "mean_turn": 9.375690607734809,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.069,
+     "mean_turn": 9.375690607734809,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.069,
+     "mean_turn": 9.375690607734809,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.069,
+     "mean_turn": 9.375690607734809,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.069,
+     "mean_turn": 9.375690607734809,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.069,
+     "mean_turn": 9.375690607734809,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "prosper-tome-bound__upgraded.txt",
+    "held": [
+     "Weftstalker Ardent"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 10.0,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 10.0,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 10.0,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 10.0,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 10.0,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 10.0,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ayula-queen-among-bears__core.txt",
+    "held": [
+     "Metallic Mimic",
+     "Tribute to the World Tree",
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.092,
+     "mean_turn": 9.189655172413794,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.092,
+     "mean_turn": 9.189655172413794,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.092,
+     "mean_turn": 9.189655172413794,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.092,
+     "mean_turn": 9.189655172413794,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.092,
+     "mean_turn": 9.189655172413794,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.092,
+     "mean_turn": 9.189655172413794,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "myrel-shield-of-argive__core.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.734,
+     "mean_turn": 7.545146726862303,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.734,
+     "mean_turn": 7.545146726862303,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.734,
+     "mean_turn": 7.545146726862303,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.734,
+     "mean_turn": 7.545146726862303,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.734,
+     "mean_turn": 7.545146726862303,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.734,
+     "mean_turn": 7.545146726862303,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ghyrson-starn-kelermorph__exhibition.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.003,
+     "mean_turn": 9.818181818181818,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.003,
+     "mean_turn": 9.818181818181818,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.003,
+     "mean_turn": 9.818181818181818,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.003,
+     "mean_turn": 9.805970149253731,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.003,
+     "mean_turn": 9.818181818181818,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.003,
+     "mean_turn": 9.818181818181818,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ghyrson-starn-kelermorph__upgraded.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.001,
+     "mean_turn": 9.890625000000002,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.001,
+     "mean_turn": 9.890625000000002,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.001,
+     "mean_turn": 9.890625000000002,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.823529411764707,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.001,
+     "mean_turn": 9.890625000000002,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.890625000000002,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "bello-bard-of-the-brambles__core.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.014,
+     "mean_turn": 9.47107438016529,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.014,
+     "mean_turn": 9.47107438016529,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.014,
+     "mean_turn": 9.47107438016529,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.014,
+     "mean_turn": 9.47107438016529,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.014,
+     "mean_turn": 9.47107438016529,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.014,
+     "mean_turn": 9.47107438016529,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "yshtola-nights-blessed__exhibition.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 9.90909090909091,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 9.90909090909091,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.058,
+     "mean_turn": 8.340425531914892,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.926829268292684,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 9.90909090909091,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.90909090909091,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "anowon-the-ruin-thief__core.txt",
+    "held": [
+     "Oona's Blackguard"
+    ],
+    "answer": {
+     "t8": 0.025,
+     "mean_turn": 9.487654320987653,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.025,
+     "mean_turn": 9.487654320987653,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.025,
+     "mean_turn": 9.487654320987653,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.025,
+     "mean_turn": 9.487654320987653,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.025,
+     "mean_turn": 9.487654320987653,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.025,
+     "mean_turn": 9.487654320987653,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mirko-obsessive-theorist__optimized.txt",
+    "held": [
+     "Spark Double"
+    ],
+    "answer": {
+     "t8": 0.007,
+     "mean_turn": 9.527777777777777,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.007,
+     "mean_turn": 9.527777777777777,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.007,
+     "mean_turn": 9.527777777777777,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.007,
+     "mean_turn": 9.527777777777777,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.007,
+     "mean_turn": 9.527777777777777,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.007,
+     "mean_turn": 9.527777777777777,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "anowon-the-ruin-thief__upgraded.txt",
+    "held": [
+     "Oona's Blackguard"
+    ],
+    "answer": {
+     "t8": 0.035,
+     "mean_turn": 9.437853107344633,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.035,
+     "mean_turn": 9.437853107344633,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.035,
+     "mean_turn": 9.437853107344633,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.035,
+     "mean_turn": 9.437853107344633,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.035,
+     "mean_turn": 9.437853107344633,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.035,
+     "mean_turn": 9.437853107344633,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "anowon-the-ruin-thief__cedh.txt",
+    "held": [
+     "Oona's Blackguard"
+    ],
+    "answer": {
+     "t8": 0.294,
+     "mean_turn": 7.617449664429531,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.294,
+     "mean_turn": 7.617449664429531,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.294,
+     "mean_turn": 7.617449664429531,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.294,
+     "mean_turn": 7.617449664429531,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.294,
+     "mean_turn": 7.617449664429531,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.294,
+     "mean_turn": 7.617449664429531,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "obeka-brute-chronologist__cedh.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.499,
+     "mean_turn": 5.575657894736842,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.499,
+     "mean_turn": 5.575657894736842,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.499,
+     "mean_turn": 5.575657894736842,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.499,
+     "mean_turn": 5.575657894736842,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.499,
+     "mean_turn": 5.575657894736842,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.499,
+     "mean_turn": 5.575657894736842,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "yshtola-nights-blessed__upgraded.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.001,
+     "mean_turn": 9.841584158415841,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.001,
+     "mean_turn": 9.841584158415841,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.054,
+     "mean_turn": 9.01840490797546,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.838095238095237,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.001,
+     "mean_turn": 9.841584158415841,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.841584158415841,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "tidus-yunas-guardian__cedh.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.367,
+     "mean_turn": 7.683001531393568,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.367,
+     "mean_turn": 7.683001531393568,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.367,
+     "mean_turn": 7.683001531393568,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.367,
+     "mean_turn": 7.683001531393568,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.367,
+     "mean_turn": 7.683001531393568,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.367,
+     "mean_turn": 7.683001531393568,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mirko-obsessive-theorist__upgraded.txt",
+    "held": [
+     "Spark Double"
+    ],
+    "answer": {
+     "t8": 0.014,
+     "mean_turn": 9.335937499999998,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.014,
+     "mean_turn": 9.335937499999998,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.014,
+     "mean_turn": 9.335937499999998,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.014,
+     "mean_turn": 9.335937499999998,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.014,
+     "mean_turn": 9.335937499999998,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.014,
+     "mean_turn": 9.335937499999998,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "the-wise-mothman__exhibition.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.022,
+     "mean_turn": 9.50344827586207,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.022,
+     "mean_turn": 9.50344827586207,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.022,
+     "mean_turn": 9.50344827586207,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.022,
+     "mean_turn": 9.50344827586207,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.022,
+     "mean_turn": 9.50344827586207,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.022,
+     "mean_turn": 9.50344827586207,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "urtet-remnant-of-memnarch__upgraded.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.922,
+     "mean_turn": 6.865226337448558,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.922,
+     "mean_turn": 6.865226337448558,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.922,
+     "mean_turn": 6.865226337448558,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.922,
+     "mean_turn": 6.865226337448558,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.922,
+     "mean_turn": 6.865226337448558,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.922,
+     "mean_turn": 6.865226337448558,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ghyrson-starn-kelermorph__optimized.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.001,
+     "mean_turn": 9.75,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.001,
+     "mean_turn": 9.75,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.001,
+     "mean_turn": 9.75,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.718446601941746,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.001,
+     "mean_turn": 9.75,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.001,
+     "mean_turn": 9.75,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ulalek-fused-atrocity__cedh.txt",
+    "held": [
+     "Wan Shi Tong, Librarian"
+    ],
+    "answer": {
+     "t8": 0.322,
+     "mean_turn": 7.317171717171718,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.322,
+     "mean_turn": 7.317171717171718,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.322,
+     "mean_turn": 7.317171717171718,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.322,
+     "mean_turn": 7.317171717171718,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.322,
+     "mean_turn": 7.317171717171718,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.322,
+     "mean_turn": 7.317171717171718,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ghyrson-starn-kelermorph__cedh.txt",
+    "held": [
+     "Niv-Mizzet, Parun"
+    ],
+    "answer": {
+     "t8": 0.0,
+     "mean_turn": 9.851063829787234,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.0,
+     "mean_turn": 9.851063829787234,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.0,
+     "mean_turn": 9.851063829787234,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.851851851851853,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.0,
+     "mean_turn": 9.851063829787234,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.0,
+     "mean_turn": 9.851063829787234,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ziatora-the-incinerator__core.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.029,
+     "mean_turn": 9.501440922190202,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.029,
+     "mean_turn": 9.501440922190202,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.029,
+     "mean_turn": 9.501440922190202,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.029,
+     "mean_turn": 9.501440922190202,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.029,
+     "mean_turn": 9.501440922190202,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.029,
+     "mean_turn": 9.501440922190202,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "bello-bard-of-the-brambles__upgraded.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.006,
+     "mean_turn": 9.568627450980392,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.006,
+     "mean_turn": 9.568627450980392,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.006,
+     "mean_turn": 9.568627450980392,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.006,
+     "mean_turn": 9.568627450980392,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.006,
+     "mean_turn": 9.568627450980392,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.006,
+     "mean_turn": 9.568627450980392,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "the-wise-mothman__optimized.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.116,
+     "mean_turn": 8.635294117647058,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.116,
+     "mean_turn": 8.635294117647058,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.116,
+     "mean_turn": 8.635294117647058,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.116,
+     "mean_turn": 8.635294117647058,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.116,
+     "mean_turn": 8.635294117647058,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.116,
+     "mean_turn": 8.635294117647058,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "mirko-obsessive-theorist__cedh.txt",
+    "held": [
+     "Spark Double"
+    ],
+    "answer": {
+     "t8": 0.356,
+     "mean_turn": 6.083511777301928,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.356,
+     "mean_turn": 6.083511777301928,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.356,
+     "mean_turn": 6.083511777301928,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.356,
+     "mean_turn": 6.083511777301928,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.356,
+     "mean_turn": 6.083511777301928,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.356,
+     "mean_turn": 6.083511777301928,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "the-wise-mothman__core.txt",
+    "held": [
+     "Glowing One",
+     "Infesting Radroach"
+    ],
+    "answer": {
+     "t8": 0.021,
+     "mean_turn": 9.48581560283688,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.021,
+     "mean_turn": 9.48581560283688,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.021,
+     "mean_turn": 9.48581560283688,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.021,
+     "mean_turn": 9.48581560283688,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.021,
+     "mean_turn": 9.48581560283688,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.021,
+     "mean_turn": 9.48581560283688,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "bello-bard-of-the-brambles__exhibition.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.013,
+     "mean_turn": 9.569696969696968,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.013,
+     "mean_turn": 9.569696969696968,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.013,
+     "mean_turn": 9.569696969696968,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.013,
+     "mean_turn": 9.569696969696968,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.013,
+     "mean_turn": 9.569696969696968,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.013,
+     "mean_turn": 9.569696969696968,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "edgar-markov__upgraded.txt",
+    "held": [
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.268,
+     "mean_turn": 8.403426791277258,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.268,
+     "mean_turn": 8.403426791277258,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.268,
+     "mean_turn": 8.403426791277258,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.268,
+     "mean_turn": 8.403426791277258,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.268,
+     "mean_turn": 8.403426791277258,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.268,
+     "mean_turn": 8.403426791277258,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "bello-bard-of-the-brambles__optimized.txt",
+    "held": [
+     "Warstorm Surge"
+    ],
+    "answer": {
+     "t8": 0.022,
+     "mean_turn": 9.357954545454545,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.022,
+     "mean_turn": 9.357954545454545,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.022,
+     "mean_turn": 9.357954545454545,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.022,
+     "mean_turn": 9.357954545454545,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.022,
+     "mean_turn": 9.357954545454545,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.022,
+     "mean_turn": 9.357954545454545,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "ayula-queen-among-bears__upgraded.txt",
+    "held": [
+     "Metallic Mimic",
+     "Tribute to the World Tree",
+     "Vanquisher's Banner"
+    ],
+    "answer": {
+     "t8": 0.118,
+     "mean_turn": 9.193840579710146,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.118,
+     "mean_turn": 9.193840579710146,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.118,
+     "mean_turn": 9.193840579710146,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.118,
+     "mean_turn": 9.193840579710146,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.118,
+     "mean_turn": 9.193840579710146,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.118,
+     "mean_turn": 9.193840579710146,
+     "games": 1000
+    }
+   },
+   {
+    "deck": "yshtola-nights-blessed__optimized.txt",
+    "held": [
+     "Kambal, Consul of Allocation"
+    ],
+    "answer": {
+     "t8": 0.005,
+     "mean_turn": 9.630872483221475,
+     "games": 1000
+    },
+    "rules": {
+     "t8": 0.005,
+     "mean_turn": 9.630872483221475,
+     "games": 1000
+    },
+    "stock": {
+     "t8": 0.06,
+     "mean_turn": 9.067307692307692,
+     "games": 1000
+    },
+    "tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.621621621621621,
+     "games": 1000
+    },
+    "rules+stock": {
+     "t8": 0.005,
+     "mean_turn": 9.630872483221475,
+     "games": 1000
+    },
+    "rules+tuned": {
+     "t8": 0.005,
+     "mean_turn": 9.630872483221475,
+     "games": 1000
+    }
+   }
+  ]
+ }
+}
