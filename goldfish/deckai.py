@@ -626,7 +626,7 @@ def faithful(text: str, v: DeckView, lines: list[dict]) -> dict:
     low = (text or "").lower()
     named = [n for n in names if len(n) > 3 and n.split(" // ")[0].lower() in low]
     line_sets = [set(l.get("cards", [])) for l in lines]
-    sentences = re.split(r"(?<=[.!?])\s+", text or "")
+    sentences = [x for x in re.split(r"(?<=[.!?;])\s+|;\s*", text or "") if x.strip()]
     bad_pairs = 0
     for s in sentences:
         in_s = [n for n in named if n.split(" // ")[0].lower() in s.lower()]
@@ -646,10 +646,12 @@ def template_explain(v: DeckView, lines: list[dict], speed: dict | None = None) 
     if not lines:
         return "The simulator found no reliable winning line."
     parts = []
-    for l in lines[:3]:
-        parts.append(f"{' and '.join(l.get('cards', [])[:3]) or 'combat'} ({round(100 * l.get('share', 0))}% of wins)")
+    for i, l in enumerate(lines[:3]):
+        cards = " and ".join(l.get("cards", [])[:3]) or "combat damage"
+        lead = "Most wins come from" if i == 0 else "Next is"
+        parts.append(f"{lead} {cards} ({round(100 * l.get('share', 0))}% of wins).")
     sp = f" It usually wins around turn {speed['median']}." if speed and speed.get("median") else ""
-    return "This deck mostly wins through " + "; then ".join(parts) + "." + sp
+    return " ".join(parts) + sp
 
 
 # --------------------------------------------------------------------------- finding candidates live (web page)
