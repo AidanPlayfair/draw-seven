@@ -32,6 +32,7 @@ class Deck:
     side: Counter = field(default_factory=Counter)
     name: str = ""
     source: str = ""
+    aliases: list = field(default_factory=list)   # [(as written, card's real name, kind)] from check_names
 
     @property
     def size(self) -> int:
@@ -140,3 +141,60 @@ def parse_dek(xml_text: str, commander: list[str] | None = None) -> Deck:
         deck.commanders = list(deck.side)
         deck.side = Counter()
     return deck
+
+
+def check_names(deck: Deck, db, singleton: bool | None = None) -> list[tuple[str, str, str]]:
+    """Put every card under its real (Oracle) name and say what changed.
+
+    kinds: "alternate name" (a Universes Beyond/Within or flavour name, e.g. Starfleet HQ, Under Assault
+    is Phyrexian Tower), "spelling" (a close misspelling or a front-face-only name), "duplicate" (the
+    same card listed twice under different names in a singleton deck), "unknown" (Scryfall has no card
+    by that name). The deck is changed in place; the list is also kept on deck.aliases."""
+    import difflib
+    from .cards import norm
+    names = set(deck.main) | set(deck.side) | set(deck.commanders)
+    unknown = set(db.ensure(names))
+    notes = []
+
+    def real(n):
+        c = db.get(n)
+        if c is None:
+            return n
+        if norm(c.name) == norm(n) or norm(c.name.split(" // ")[0]) == norm(n):
+            return c.name if norm(c.name) == norm(n) else n      # keep the front face as written
+        ratio = difflib.SequenceMatcher(None, norm(n), norm(c.name)).ratio()
+        notes.append((n, c.name, "spelling" if ratio >= 0.8 else "alternate name"))
+        return c.name
+    for zone in ("main", "side"):
+        old = getattr(deck, zone)
+        new = Counter()
+        for n, q in old.items():
+            r = real(n)
+            if r in new and singleton is not False and zone == "main" and (singleton or deck.commanders):
+                notes.append((n, r, "duplicate"))
+            new[r] += q
+        setattr(deck, zone, new)
+    deck.commanders = [real(n) for n in deck.commanders]
+    for n in sorted(unknown):
+        notes.append((n, n, "unknown"))
+    seen, out = set(), []
+    for x in notes:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    deck.aliases = out
+    return out
+
+
+def describe_names(notes) -> list[str]:
+    out = []
+    for written, real, kind in notes:
+        if kind == "unknown":
+            out.append(f"\"{written}\" isn't a card Scryfall knows: it's counted as a blank")
+        elif kind == "duplicate":
+            out.append(f"\"{written}\" is {real}, which is already in the list (two copies in a singleton deck)")
+        elif kind == "alternate name":
+            out.append(f"\"{written}\" is an alternate name for {real}: counted as {real}")
+        else:
+            out.append(f"\"{written}\" read as {real}")
+    return out

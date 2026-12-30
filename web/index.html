@@ -626,6 +626,12 @@ function drawSim(d) {
   const r = d.result, T = r.max_turn;
   const fmt = d.format ? " · " + esc(d.format) + (!/multiplayer|Commander \(|cEDH|Oathbreaker|Pauper Commander|PreDH/.test(d.format) ? (d.on_play ? ", on the play" : ", on the draw") : "") : "";
   let h = `<div class="big">${pct(r.by_turn[T - 1])} <small>of ${r.games.toLocaleString()} games set up to win by turn ${T}${fmt}</small></div>`;
+  if (d.names && d.names.length) {
+    const say = ([w, real, kind]) => kind === "unknown" ? `<b>${esc(w)}</b> isn't a known card (counted as a blank)`
+      : kind === "duplicate" ? `<b>${esc(w)}</b> is ${esc(real)}, which is already in the list`
+      : kind === "alternate name" ? `<b>${esc(w)}</b> is ${chip(real)} (alternate name)` : `<b>${esc(w)}</b> read as ${chip(real)}`;
+    h += `<div class="combo"><h3>Card names</h3>${d.names.map((x) => `<p class="hint${x[2] === "unknown" || x[2] === "duplicate" ? " warn" : ""}">${say(x)}</p>`).join("")}</div>`;
+  }
   h += barChart([r.by_turn], ["win set up"], ["var(--accent)"]);
   const kits = Object.entries(r.by_kit).sort((a, b) => b[1] - a[1]);
   h += `<h3>Where the first win came from</h3>` + hbars(kits.slice(0, 12).map(([k, v]) => ({ label: esc(k), value: v / r.games, text: pct(v / r.games) })));

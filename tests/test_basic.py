@@ -538,3 +538,25 @@ slots = [{ "Black Lotus" = 0 }, { "Viscera Seer" = 1 }]
             f.write(to_toml(p))
         from goldfish.profile import load_profile
         self.assertEqual(load_profile(path).kits[0].slots, kits[0].slots)   # round-trips
+
+
+class TestCardNames(unittest.TestCase):
+    def test_alternate_names_duplicates_unknown(self):
+        from collections import Counter
+        from goldfish.cards import norm
+        from goldfish.decklist import Deck, check_names
+        from goldfish.profile import canonical_names
+        db = _db()
+        tower = Card("Phyrexian Tower", 0, "Legendary Land", oracle="{T}, Sacrifice a creature: Add {B}{B}.")
+        db.add(tower)
+        db._cards[norm("Starfleet HQ, Under Assault")] = tower          # how the fuzzy lookup stores a flavour name
+        deck = Deck(commanders=["Uugguu, the Omniplasm"],
+                    main=Counter({"Starfleet HQ, Under Assault": 1, "Phyrexian Tower": 1, "Swamp": 5}))
+        notes = check_names(deck, db)
+        kinds = {(w, k) for w, _, k in notes}
+        self.assertIn(("Starfleet HQ, Under Assault", "alternate name"), kinds)
+        self.assertTrue(any(k == "duplicate" for _, _, k in notes))
+        self.assertEqual(deck.main["Phyrexian Tower"], 2)
+        p = Profile(kits=[Kit("x", [{"Starfleet HQ, Under Assault": 0}, {"Swamp": 0}])])
+        self.assertEqual(canonical_names(p, db), 1)
+        self.assertEqual(p.kits[0].slots[0], {"Phyrexian Tower": 0})

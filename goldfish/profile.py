@@ -629,3 +629,36 @@ def read_drains(c, is_commander: bool = False) -> list[dict]:
         n = _NUM.get(m0.group(2) or m0.group(3)) or 1
         out.append({"card": c.name, "commander": is_commander, "when": "upkeep", "amount": n, "count": None})
     return out
+
+
+def canonical_names(p: Profile, db) -> int:
+    """Rename cards in a profile to their real (Oracle) names, so a profile written with an alternate
+    name (Starfleet HQ, Under Assault) matches a list that uses the real one (Phyrexian Tower).
+    Returns how many names changed."""
+    names = set(p.known_cards()) | {base_name(n) for k in p.kits for s in k.slots for n in s} | set(p.keep_if_any)
+    names |= {n for k in p.kits for n in k.setup | k.earlier}
+    db.ensure(names)
+    ren = {}
+    for n in names:
+        c = db.get(n)
+        if c is not None and c.name != n and c.name.split(" // ")[0] != n:
+            ren[n] = c.name
+    if not ren:
+        return 0
+
+    def r(n):
+        b = base_name(n)
+        return ren.get(b, b) + n[len(b):] if b in ren else n
+    for attr in ("rocks", "oneshot", "commander_mox", "land_mox", "draw", "reducers", "land_drops", "untappers",
+                 "doublers", "enablers", "damage_cards"):
+        d = getattr(p, attr)
+        setattr(p, attr, {r(k): v for k, v in d.items()})
+    p.free_enablers = {r(n) for n in p.free_enablers}
+    p.keep_if_any = {r(n) for n in p.keep_if_any}
+    for t in p.tutors:
+        t.name = r(t.name)
+    for k in p.kits:
+        k.slots = [{r(n): c for n, c in s.items()} for s in k.slots]
+        k.setup = {r(n) for n in k.setup}
+        k.earlier = {r(n) for n in k.earlier}
+    return len(ren)

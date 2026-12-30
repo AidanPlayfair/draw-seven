@@ -99,6 +99,10 @@ Cards your profile doesn't mention get a role from their rules text, so any deck
 - **Extra land drops:** Exploration, Azusa (+2), Dryad of the Ilysian Grove, Oracle of Mul Daya, Burgeoning: more lands a turn while you have them in hand. Explore-style spells count as one extra land.
 - **Untap keys:** Voltaic Key and Manifold Key untap your best artifact rock each turn (Sol Ring + Key = one more mana a turn).
 
+### Card names
+
+Every list is checked first: alternate names (Universes Beyond/Within and other flavour names, e.g. *Starfleet HQ, Under Assault* is **Phyrexian Tower**) and close misspellings are read as the real card, so combos, EDHREC, EDH Top 16 and profiles all match; the same card listed twice under two names in a singleton deck, and names Scryfall doesn't know, are flagged. Profiles are renamed the same way. The notes appear at the top of the Simulate tab.
+
 ### Engines found automatically (any deck, any format)
 
 Profiles are optional. Every simulation also reads these off the list:

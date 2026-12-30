@@ -34,6 +34,15 @@ def _load(args):
         deck = load_deck(_read_source(args.deck), args.commander)
     except ImportFailed as e:
         sys.exit(f"Import failed: {e}")
+    # card names: alternate (Universes Beyond) names, misspellings, duplicates, unknown cards
+    try:
+        from .decklist import check_names, describe_names
+        fmt = getattr(args, "format", None)
+        single = FORMATS[fmt].commander if fmt in FORMATS else None
+        for line in describe_names(check_names(deck, CardDB(offline=getattr(args, "offline", False)), single)):
+            print(f"  ! {line}", file=sys.stderr)
+    except Exception as e:                     # never block a run on the name check
+        print(f"  (name check skipped: {e})", file=sys.stderr)
     return deck
 
 
@@ -44,7 +53,13 @@ def _profile(args, deck) -> Profile:
             cand = os.path.join(HERE, "profiles", path if path.endswith(".toml") else path + ".toml")
             if os.path.exists(cand):
                 path = cand
-        return load_profile(path)
+        prof = load_profile(path)
+        try:
+            from .profile import canonical_names
+            canonical_names(prof, CardDB(offline=getattr(args, "offline", False)))
+        except Exception:
+            pass
+        return prof
     return Profile(name="(no profile)")
 
 
@@ -413,6 +428,7 @@ def cmd_sim(args):
         _csv_sim(args.csv, res, sim)
     if args.json:
         print(json.dumps({"kind": "sim", "result": res.to_dict(), "deck_roles": dict(sim.deck_roles()),
+                          "names": [list(x) for x in deck.aliases],
                           "deck_size": len(sim.cards), "format": sim.fmt.name, "on_play": sim.on_play}))
         return
     _print_result(f"{deck.name or 'deck'} — {sim.fmt.name}" + ((", on the play" if sim.on_play else ", on the draw")
