@@ -118,7 +118,7 @@ def to_mlc():
     sh("pip install -q uv")
     sh(f"uv venv -q -p 3.11 {env}")
     sh(f"uv pip install -q -p {env}/bin/python --prerelease allow -f https://mlc.ai/wheels "
-       "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors numpy torch --index-strategy unsafe-best-match "
+       "mlc-llm-nightly-cpu mlc-ai-nightly-cpu safetensors numpy torch psutil requests tqdm transformers sentencepiece tiktoken fastapi uvicorn shortuuid prompt_toolkit --index-strategy unsafe-best-match "
        "--extra-index-url https://download.pytorch.org/whl/cpu")
     sh(f"{env}/bin/python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cpu -o {out}")
     if not any(f.startswith("params_shard") for f in os.listdir(out)):
