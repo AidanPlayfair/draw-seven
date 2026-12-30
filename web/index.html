@@ -394,22 +394,37 @@ function memoryBudgetMB() {
   return dm ? Math.max(3000, Math.min(12000, dm * 1000 * 0.75)) : 6500;
 }
 // Qwen3-4B fine-tuned on Magic cards and decks (see tools/train_model.py); runs on the stock Qwen3-4B library
-const TUNED_ID = "draw-seven-qwen3-4b-MLC";
-const TUNED_URL = "https://huggingface.co/Skelletunes/draw-seven-qwen3-4b-MLC";
-function tunedEntry(w) {
-  const base = (w.prebuiltAppConfig.model_list || []).find((m) => /^Qwen3-4B-q4f16_1-MLC$/i.test(m.model_id));
-  return base ? { ...base, model: TUNED_URL, model_id: TUNED_ID } : null;
+// Magic fine-tunes (newest first); each reuses the stock WebLLM library of its base model
+const HF = "https://huggingface.co/Skelletunes/";
+const TUNED = [
+  { id: "draw-seven-qwen3-8b-MLC", base: /^Qwen3-8B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 8B (advice)" },
+  { id: "draw-seven-qwen3-4b-v2-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B (advice)" },
+  { id: "draw-seven-qwen3-4b-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B" },
+];
+const TUNED_ID = "draw-seven-qwen3-4b-MLC";        // card readings were trained into every tuned build
+const isTuned = (id) => TUNED.some((t) => t.id === id);
+let tunedLive = null;
+async function liveTuned() {                       // only builds that are actually on Hugging Face
+  if (!tunedLive) tunedLive = Promise.all(TUNED.map(async (t) => {
+    try { const r = await fetch(HF + t.id + "/resolve/main/mlc-chat-config.json", { method: "HEAD" }); return r.ok ? t : null; } catch { return null; }
+  })).then((xs) => xs.filter(Boolean));
+  return tunedLive;
 }
 async function appConfig() {
   const w = await webllm();
-  const t = tunedEntry(w);
-  return { ...w.prebuiltAppConfig, model_list: [...(t ? [t] : []), ...(w.prebuiltAppConfig.model_list || [])] };
+  const stock = w.prebuiltAppConfig.model_list || [];
+  const mine = [];
+  for (const t of await liveTuned()) {
+    const base = stock.find((m) => t.base.test(m.model_id));
+    if (base) mine.push({ ...base, model: HF + t.id, model_id: t.id });
+  }
+  return { ...w.prebuiltAppConfig, model_list: [...mine, ...stock] };
 }
 async function modelChoices() {
   const list = (await appConfig()).model_list.filter((m) =>
     /instruct|qwen3/i.test(m.model_id) && !/-1k|vision|coder|math|embed|f32/i.test(m.model_id) && m.vram_required_MB);
   // the Magic fine-tune first when it fits; then biggest first, and among similar sizes the stronger families
-  const fam = (id) => id === TUNED_ID ? 100000 : /qwen3\.5/i.test(id) ? 900 : /qwen3/i.test(id) ? 600 : /llama-3\.[123]/i.test(id) ? 300 : /qwen2\.5/i.test(id) ? 200 : 0;
+  const fam = (id) => isTuned(id) ? 100000 - 10 * TUNED.findIndex((t) => t.id === id) : /qwen3\.5/i.test(id) ? 900 : /qwen3/i.test(id) ? 600 : /llama-3\.[123]/i.test(id) ? 300 : /qwen2\.5/i.test(id) ? 200 : 0;
   list.sort((a, b) => (b.vram_required_MB + fam(b.model_id)) - (a.vram_required_MB + fam(a.model_id)));
   return list;
 }
@@ -418,7 +433,7 @@ async function modelChoices() {
     const list = await modelChoices();
     for (const m of list) {
       const o = document.createElement("option");
-      o.value = m.model_id; o.textContent = `${m.model_id === TUNED_ID ? "Magic-tuned Qwen3 4B" : m.model_id.replace(/-MLC$/, "")} (~${(m.vram_required_MB / 1024).toFixed(1)} GB)`;
+      o.value = m.model_id; o.textContent = `${isTuned(m.model_id) ? TUNED.find((t) => t.id === m.model_id).label : m.model_id.replace(/-MLC$/, "")} (~${(m.vram_required_MB / 1024).toFixed(1)} GB)`;
       $("aimodel").appendChild(o);
     }
     if (store("aimodel") && [...$("aimodel").options].some((o) => o.value === store("aimodel"))) $("aimodel").value = store("aimodel");
@@ -447,7 +462,7 @@ async function loadModel(pick) {
 // one (the card prompt it was trained on), keep the answers that pass the schema check, and send them
 // with every later request so the simulator plays those cards.
 async function readGapCards() {
-  if (llm.id !== TUNED_ID) return 0;               // only the Magic-tuned model was trained to read cards
+  if (!isTuned(llm.id)) return 0;                  // only the Magic-tuned models were trained to read cards
   const have = aiExtra();
   const g = parseOut(await call(0, { req: { command: "ai_gaps", deck: $("deck").value, known: Object.keys(have) } }));
   if (!g || !g.cards.length) return 0;
