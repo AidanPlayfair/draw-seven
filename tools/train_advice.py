@@ -33,11 +33,14 @@ SIZE = os.environ.get("MODEL", "4b").lower()
 HF_USER = "Skelletunes"
 if SIZE == "8b":
     BASE, NAME, WEB_BASE, STOCK = "unsloth/Qwen3-8B", "draw-seven-qwen3-8b", "mlc-ai/Qwen3-8B-q4f16_1-MLC", "unsloth/Qwen3-8B"
-    REPLAY_CARDS, REPLAY_DECKS = 6000, 950
+    REPLAY_CARDS, REPLAY_DECKS = 2000, 500
 else:
     BASE, NAME, WEB_BASE, STOCK = f"{HF_USER}/draw-seven-qwen3-4b", "draw-seven-qwen3-4b-v2", "mlc-ai/Qwen3-4B-q4f16_1-MLC", "unsloth/Qwen3-4B"
     REPLAY_CARDS, REPLAY_DECKS = 1200, 300
-MAX_ADVICE = int(os.environ.get("MAX_ADVICE", "5000" if SIZE == "8b" else "7000"))
+MAX_ADVICE = int(os.environ.get("MAX_ADVICE", "3000" if SIZE == "8b" else "5000"))
+import time as _time
+START = _time.time()
+BUDGET_H = float(os.environ.get("TIME_BUDGET_H", "11"))     # Kaggle stops a session at 12 hours
 BENCH_LIMIT = int(os.environ.get("BENCH_LIMIT", "1400"))
 SEQ = 4096
 SMOKE = bool(os.environ.get("SMOKE"))
@@ -216,7 +219,10 @@ def main():
     models = [(NAME.replace("-smoke", ""), os.path.join(WORK, "merged")), ("stock-" + SIZE, STOCK)]
     if SIZE == "4b" and not SMOKE:
         models.append(("draw-seven-qwen3-4b-v1", f"{HF_USER}/draw-seven-qwen3-4b"))
-    for tag, p in models:
+    for i, (tag, p) in enumerate(models):
+        if i > 0 and (_time.time() - START) / 3600 > BUDGET_H - 2.5:
+            T.log(f"skipping {tag}: not enough of the session left to answer and still upload")
+            continue
         T.log(f"answering with {tag}")
         try:
             outs = generate(p, prompts)
