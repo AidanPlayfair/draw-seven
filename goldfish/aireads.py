@@ -26,7 +26,7 @@ STRONG = re.compile(
 KEYS = {
     "tokens", "anthem", "pump", "counters", "etb_counters", "scale", "gear", "double strike", "haste", "infect",
     "lifelink", "toxic", "team_double_strike", "team_haste", "team_infect", "team_lifelink", "ds_one",
-    "extra_combat", "extra_turn", "burn", "burn_x", "drain", "attack_drain", "hit_drain", "landfall_drain", "slug",
+    "extra_combat", "extra_turn", "hit_tokens", "burn", "burn_x", "drain", "attack_drain", "hit_drain", "landfall_drain", "slug",
     "death_drain", "fling_outlet", "token_drain", "creature_etb_power", "etb_drain", "pinger", "damage_mult",
     "burn_mult", "damage_plus", "double_loss", "poison", "proliferate", "mill", "mill_mult", "mill_on_loss",
     "mill_from_damage", "cheat", "clone", "storm", "single_pump", "win", "alt_win",
