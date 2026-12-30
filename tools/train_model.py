@@ -111,10 +111,10 @@ def train():
 def to_mlc():
     """Weights for WebLLM: the stock Qwen3-4B q4f16_1 config and tokenizer, with our weights."""
     from huggingface_hub import snapshot_download
-    sh("pip install -q --pre -f https://mlc.ai/wheels mlc-llm-nightly-cpu mlc-ai-nightly-cpu")   # weight conversion needs no GPU
+    sh("pip install -q --pre -f https://mlc.ai/wheels mlc-llm-nightly-cu130 mlc-ai-nightly-cu130")   # the CPU build segfaults while quantizing
     stock = snapshot_download(WEB_BASE, allow_patterns=["*.json", "*.txt", "tokenizer*", "merges*", "vocab*"])
     out = os.path.join(WORK, "mlc")
-    sh(f"python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cpu -o {out}")
+    sh(f"python -m mlc_llm convert_weight {WORK}/merged --quantization q4f16_1 --device cuda:1 -o {out}")   # second T4 is free
     for f in os.listdir(stock):
         if not f.startswith("params_shard") and f != "ndarray-cache.json" and not os.path.exists(os.path.join(out, f)):
             sh(f"cp '{stock}/{f}' '{out}/'")
