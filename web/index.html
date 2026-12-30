@@ -290,7 +290,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -329,7 +329,9 @@ const blobURL = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascri
 const workers = [];
 const pending = new Map();
 let nextId = 1, readyCount = 0;
+function aiExtra() { try { return JSON.parse(store("aiextra") || "{}"); } catch { return {}; } }
 function call(w, msg) {
+  if (msg.req) msg = { ...msg, req: { ...msg.req, extra: aiExtra() } };   // on-device AI card readings ride along
   return new Promise((resolve) => { const id = nextId++; pending.set(id, resolve); workers[w].postMessage({ ...msg, id }); });
 }
 for (let i = 0; i < NW; i++) {
@@ -391,12 +393,23 @@ function memoryBudgetMB() {
   if (mobile) return 3200;
   return dm ? Math.max(3000, Math.min(12000, dm * 1000 * 0.75)) : 6500;
 }
-async function modelChoices() {
+// Qwen3-4B fine-tuned on Magic cards and decks (see tools/train_model.py); runs on the stock Qwen3-4B library
+const TUNED_ID = "draw-seven-qwen3-4b-MLC";
+const TUNED_URL = "https://huggingface.co/Skelletunes/draw-seven-qwen3-4b-MLC";
+function tunedEntry(w) {
+  const base = (w.prebuiltAppConfig.model_list || []).find((m) => /^Qwen3-4B-q4f16_1-MLC$/i.test(m.model_id));
+  return base ? { ...base, model: TUNED_URL, model_id: TUNED_ID } : null;
+}
+async function appConfig() {
   const w = await webllm();
-  const list = (w.prebuiltAppConfig.model_list || []).filter((m) =>
+  const t = tunedEntry(w);
+  return { ...w.prebuiltAppConfig, model_list: [...(t ? [t] : []), ...(w.prebuiltAppConfig.model_list || [])] };
+}
+async function modelChoices() {
+  const list = (await appConfig()).model_list.filter((m) =>
     /instruct|qwen3/i.test(m.model_id) && !/-1k|vision|coder|math|embed|f32/i.test(m.model_id) && m.vram_required_MB);
-  // biggest first; among similar sizes, the stronger families
-  const fam = (id) => /qwen3\.5/i.test(id) ? 900 : /qwen3/i.test(id) ? 600 : /llama-3\.[123]/i.test(id) ? 300 : /qwen2\.5/i.test(id) ? 200 : 0;
+  // the Magic fine-tune first when it fits; then biggest first, and among similar sizes the stronger families
+  const fam = (id) => id === TUNED_ID ? 100000 : /qwen3\.5/i.test(id) ? 900 : /qwen3/i.test(id) ? 600 : /llama-3\.[123]/i.test(id) ? 300 : /qwen2\.5/i.test(id) ? 200 : 0;
   list.sort((a, b) => (b.vram_required_MB + fam(b.model_id)) - (a.vram_required_MB + fam(a.model_id)));
   return list;
 }
@@ -405,7 +418,7 @@ async function modelChoices() {
     const list = await modelChoices();
     for (const m of list) {
       const o = document.createElement("option");
-      o.value = m.model_id; o.textContent = `${m.model_id.replace(/-MLC$/, "")} (~${(m.vram_required_MB / 1024).toFixed(1)} GB)`;
+      o.value = m.model_id; o.textContent = `${m.model_id === TUNED_ID ? "Magic-tuned Qwen3 4B" : m.model_id.replace(/-MLC$/, "")} (~${(m.vram_required_MB / 1024).toFixed(1)} GB)`;
       $("aimodel").appendChild(o);
     }
     if (store("aimodel") && [...$("aimodel").options].some((o) => o.value === store("aimodel"))) $("aimodel").value = store("aimodel");
@@ -423,12 +436,40 @@ async function loadModel(pick) {
     try {
       pstat(`Loading ${m.model_id.replace(/-MLC$/, "")} (downloaded once, then cached)…`);
       const big = m.vram_required_MB >= 4500;
-      const eng = await w.CreateMLCEngine(m.model_id, { initProgressCallback: (p) => pstat(p.text || "Loading…") },
+      const eng = await w.CreateMLCEngine(m.model_id, { appConfig: await appConfig(), initProgressCallback: (p) => pstat(p.text || "Loading…") },
         { context_window_size: big ? 16384 : 8192 });
       return { eng, id: m.model_id, big };
     } catch (e) { last = e; pstat(`${m.model_id} didn't load (${String(e.message || e).slice(0, 80)}); trying a smaller model…`); }
   }
   throw last || new Error("no model could be loaded");
+}
+// Cards whose text looks like it helps win but that the readers see as nothing: ask the model for each
+// one (the card prompt it was trained on), keep the answers that pass the schema check, and send them
+// with every later request so the simulator plays those cards.
+async function readGapCards() {
+  if (llm.id !== TUNED_ID) return 0;               // only the Magic-tuned model was trained to read cards
+  const have = aiExtra();
+  const g = parseOut(await call(0, { req: { command: "ai_gaps", deck: $("deck").value, known: Object.keys(have) } }));
+  if (!g || !g.cards.length) return 0;
+  const answers = {};
+  let i = 0;
+  for (const c of g.cards) {
+    pstat(`Reading cards the simulator doesn't understand yet (${++i} of ${g.cards.length}): ${c.name}…`);
+    const user = c.user + (/qwen3/i.test(llm.id) ? " /no_think" : "");
+    try {
+      const r = await llm.eng.chat.completions.create({ temperature: 0, max_tokens: 400,
+        messages: [{ role: "system", content: c.system }, { role: "user", content: user }] });
+      answers[c.name] = r.choices[0].message.content || "";
+    } catch {}
+  }
+  const k = parseOut(await call(0, { req: { command: "ai_check", answers } }));
+  if (!k) return 0;
+  const keep = { ...have };
+  for (const n of Object.keys(answers)) keep[n] = k.readings[n] || {};   // {} = read, nothing found (don't ask again)
+  store("aiextra", JSON.stringify(keep));
+  const n = Object.keys(k.readings).length;
+  pstat(`The AI read ${Object.keys(answers).length} card${Object.keys(answers).length === 1 ? "" : "s"}; ${n} now count in the simulation.`);
+  return n;
 }
 $("aiprof").onclick = async () => {
   LOG = [];
@@ -438,6 +479,7 @@ $("aiprof").onclick = async () => {
   try {
     const pick = $("aimodel").value;
     if (!llm || llmModel !== pick) { llm = await loadModel(pick); llmModel = pick; }
+    await readGapCards();
     const pr = parseOut(await call(0, { req: { command: "llm_prompt", deck: $("deck").value, profile: $("profile").value, full: llm.big } }));
     if (!pr) throw new Error(lastErr());
     pstat(`${llm.id.replace(/-MLC$/, "")} is reading your deck and writing lines (this can take a few minutes)…`);

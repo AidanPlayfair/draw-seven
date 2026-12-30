@@ -32,14 +32,17 @@ def handle(req: dict) -> str:
     if (req.get("profile") or "").strip():
         with open("/tmp/profile.toml", "w") as f:
             f.write(req["profile"])
+    from . import aireads
+    aireads.apply(req.get("extra"))                   # on-device AI readings for cards the readers miss
     if req["command"] == "analysis":
         return _analysis(req)
-    if req["command"] in ("llm_prompt", "llm_merge"):
+    if req["command"] in ("llm_prompt", "llm_merge", "ai_gaps", "ai_check"):
         from . import autoprofile
         out, log = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
             try:
-                fn = autoprofile.web_prompt if req["command"] == "llm_prompt" else autoprofile.web_merge
+                fn = {"llm_prompt": autoprofile.web_prompt, "llm_merge": autoprofile.web_merge,
+                      "ai_gaps": aireads.gaps, "ai_check": aireads.check}[req["command"]]
                 print(json.dumps(fn(req)), file=out)
             except Exception as e:
                 print(f"Error: {type(e).__name__}: {e}", file=log)
