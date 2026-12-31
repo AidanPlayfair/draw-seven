@@ -155,3 +155,15 @@ class TestDeepSpaceRead(unittest.TestCase):
     def test_ds9(self):
         e = battle._read("Deep Space 9", "Legendary Artifact — Spacecraft", "When Deep Space 9 enters and at the beginning of your upkeep, exile the top four cards of your library. Put all permanent cards exiled this way onto the battlefield.", None, None, (), "{9}", 9)
         self.assertEqual(e["top_to_battlefield"], {"n": 4, "upkeep": True})
+
+
+class TestJewelDraw(unittest.TestCase):
+    def test_auto_fill_reads_jewel_draw(self):
+        from goldfish.profile import Profile, auto_fill
+        from goldfish.cards import Card
+        class DB:
+            def get(self, n):
+                return Card("Coveted Jewel", 6, "Artifact", oracle="When this artifact enters, draw three cards.\\n{T}: Add three mana of any one color.\\nWhenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact. Untap it.")
+        p = Profile()
+        auto_fill(p, ["Coveted Jewel"], DB(), "R")
+        self.assertEqual(p.draw.get("Coveted Jewel", {}).get("cards"), 3)

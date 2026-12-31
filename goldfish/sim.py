@@ -1559,8 +1559,10 @@ class Simulator:
                         # a noncreature artifact is only worth warping for what it does the turn it's out (cascade,
                         # Deep Space 9, Chimil, Darksteel Monolith, enter triggers); rocks stay in the mana model
                         ee = B.get(n, {})
-                        if not c.is_type("artifact") or n in self.p.rocks or n in self.p.oneshot or n in self.p.reducers:
+                        if not c.is_type("artifact") or n in self.p.oneshot or n in self.p.reducers:
                             return None
+                        if n in self.p.rocks and n not in self.p.draw:
+                            return None                         # a plain rock: the mana model casts it
                         if not (any(ee.get(k) for k in ("free_cast", "top_to_battlefield", "cascade", "discover", "end_discover",
                                                          "cast_copies", "burn")) or self._etb.get(n) or n in self.p.draw):
                             return None
@@ -1827,6 +1829,8 @@ class Simulator:
                     wc = warp_cost(n, c)
                     if wc is not None and wc < c.mv:
                         warp_pending[n] = wc
+                        if n in self.p.rocks and int(self.p.rocks[n].get("gain", 1)) >= wc:
+                            val += 10                           # warped Coveted Jewel pays for itself: free cards, do it first
                     dc = e.get("dash")
                     if dc is not None and dc < (wc if wc is not None else c.mv):
                         wc = dc
@@ -1898,6 +1902,8 @@ class Simulator:
                             pending_temp = ("exile", n, len(creatures))
                         else:
                             warp_perm.append(n)
+                            if n in self.p.rocks:               # Coveted Jewel: taps the turn it's warped in
+                                mana += int(self.p.rocks[n].get("gain", 1))
                         warp_used.add(n)
                         if self._trace is not None:
                             self._trace.append(f"T{t}: warp {n} ({mv})")

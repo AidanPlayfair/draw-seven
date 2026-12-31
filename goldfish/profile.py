@@ -467,6 +467,9 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
             role = "extra land this turn"
         if role:
             added.append(f"{n} ({role})")
+            m = re.search(r"when ~ enters[^.]*draw (two|three) cards", o) if perm else None
+            if m and n in p.rocks:                   # a rock that also draws (Coveted Jewel)
+                p.draw[n] = {"cost": mv, "cards": _NUM[m.group(1)]}
             continue
         # ---- tutors (instants, sorceries, and permanents that tutor when they enter)
         act = re.search(r"((?:\{[^}]+\}(?:, )?)+)(?:, [^:.]*)?: search your library", o) if perm else None
@@ -503,7 +506,7 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
             draw = {"cost": mv, "cards": 1, "per_turn": True}
         elif not perm and mv <= 4 and re.search(r"reveal the top (five|four) cards[^.]*\. an opponent separates", o):
             draw = {"cost": mv, "cards": 2}
-        elif perm and (m := re.search(r"when ~ enters[^.]*draw (two|three) cards", o)) and mv <= 4:
+        elif perm and (m := re.search(r"when ~ enters[^.]*draw (two|three) cards", o)) and (mv <= 4 or (m.group(1) == "three" and mv <= 6)):
             draw = {"cost": mv, "cards": _NUM[m.group(1)]}
         elif not perm and mv <= 3 and (m := re.search(r"draw (two|three|four) cards", o)):
             k = _NUM[m.group(1)]
