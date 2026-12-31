@@ -175,16 +175,16 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
 
 
 def values(ctx: Ctx, names: list[str], games: int, seed: int) -> dict:
-    base = ctx.base(games, seed)
-    out = []
+    variants = []
     for n in names:
         if n not in ctx.sim.cards:
             continue
         v = list(ctx.sim.cards)
         v[v.index(n)] = EMPTY
-        r = ctx.run(v, games, seed)
-        out.append({"card": n, "delta": opt._delta(base, r)})
-    return {"kind": "values", "base": base.cumulative(), "games": games, "values": out}
+        variants.append((n, v))
+    res = opt.screened(lambda c, g: ctx.run(c, g, seed), lambda g: ctx.base(g, seed), variants, games, seed)
+    out = [{"card": n, "delta": d, "games": games if full else r.games} for n, r, d, full in res]
+    return {"kind": "values", "base": ctx.base(games, seed).cumulative(), "games": games, "values": out}
 
 
 def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int) -> dict:
@@ -196,12 +196,13 @@ def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int)
         slot = cards.index(EMPTY)
     else:
         return {"kind": "adds", "adds": [], "error": "no free slot to test candidates in"}
-    out = []
+    variants = []
     for n in names:
         v = list(cards)
         v[slot] = n
-        r = ctx.run(v, games, seed)
-        out.append({"card": n, "delta": opt._delta(base, r)})
+        variants.append((n, v))
+    res = opt.screened(lambda c, g: ctx.run(c, g, seed), lambda g: ctx.base(g, seed), variants, games, seed)
+    out = [{"card": n, "delta": d} for n, r, d, full in res]
     return {"kind": "adds", "base": base.cumulative(), "adds": out, "replace": replace}
 
 

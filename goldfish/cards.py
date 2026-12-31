@@ -52,7 +52,11 @@ class Card:
         return self.type_line.split(" // ")[0]
 
     def is_type(self, t: str) -> bool:
-        return t.lower() in self.front_type.lower()
+        ft = self.__dict__.get("_ft")
+        if ft is None or ft[0] is not self.type_line:     # cached lower-case front type (type_line can change)
+            ft = (self.type_line, self.type_line.split(" // ")[0].lower())
+            self.__dict__["_ft"] = ft
+        return t.lower() in ft[1]
 
     @property
     def is_land(self) -> bool:
@@ -133,7 +137,7 @@ class Card:
         )
 
     def to_dict(self) -> dict:
-        return self.__dict__.copy()
+        return {k: v for k, v in self.__dict__.items() if not k.startswith("_")}
 
 
 class CardDB:

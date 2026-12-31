@@ -147,6 +147,9 @@ ALT_UPKEEP = {
 }
 
 
+_STATIC_KEYS = frozenset(['anthem', 'attack_drain', 'blink', 'burn_mult', 'counter_mult', 'creature_etb_power', 'damage_mult', 'damage_plus', 'death_drain', 'death_mult', 'double_loss', 'ds_one', 'end_turn', 'etb_power_burn', 'exalted', 'exile_cascade', 'extra_combat', 'flash_all', 'fling_outlet', 'free_cast', 'gain_per_creature', 'gear_tutor', 'grant_cascade', 'grant_myriad', 'grant_warp', 'landfall_drain', 'lifegain_counter', 'lifegain_payoff', 'mill_from_damage', 'mill_mult', 'mill_on_loss', 'post_combat_mana', 'proliferate', 'self_pump', 'slug', 'tapgroup_drain', 'team_double_strike', 'team_double_strike_attack', 'team_haste', 'team_infect', 'team_lifelink', 'team_mill_tap', 'token_drain', 'token_mult', 'toughness_damage', 'treasure_value'])   # every effect key _statics reads (keep in step with it)
+
+
 class Simulator:
     def __init__(self, cards: list[str], commander: Card | None, db: CardDB, profile: Profile, mulligans: int = 3,
                  fmt=None):
@@ -718,7 +721,10 @@ class Simulator:
             if needs_cmd and kit.cmd_earlier and (cmd_any is None or cmd_any > T - 1):
                 continue                                     # the commander has to tap: out since last turn
             pen = 2 if (needs_cmd and (cmd_free is None or cmd_free > T) and cmd_any < T) else 0
+            base = (self.cmd_mv if needs_cmd else 0)
+            floor = kit.extra + pen + base + extra_cc       # lower bound on the line's cost so far
             slot_opts = []
+            slot_min = []
             ok = True
             for slot in kit.slots:
                 opts = {}
@@ -755,11 +761,19 @@ class Simulator:
                     ok = False
                     break
                 if len(opts) == 1:
-                    slot_opts.append(list(opts))
+                    o = next(iter(opts))
+                    m = o[1] + (sum(map(abs, o[2])) if o[2] else 0)
+                    slot_opts.append([o])
                 else:
                     keyed = [(o[1] + (sum(map(abs, o[2])) if o[2] else 0), len(o[0]), i, o) for i, o in enumerate(opts)]
                     keyed.sort()
+                    m = keyed[0][0]
                     slot_opts.append([k[3] for k in keyed[:14]])
+                slot_min.append(m)
+                floor += m
+                if floor > upper:                            # already too expensive: skip the remaining slots
+                    ok = False
+                    break
             if not ok:
                 continue
             enab = [((), ())]
@@ -770,13 +784,13 @@ class Simulator:
                         enab.append((used, sc + (int(cost),)))
                 if not enab:
                     continue
-            slot_opts.sort(key=len)
+            order = sorted(range(len(slot_opts)), key=lambda i: len(slot_opts[i]))     # stable, as before
+            slot_opts = [slot_opts[i] for i in order]
             # cheapest possible cost of the remaining slots, for pruning
-            mins = [min(c + (sum(map(abs, sc)) if sc else 0) for _, c, sc, _, _ in opts) for opts in slot_opts]
+            mins = [slot_min[i] for i in order]
             suffix = [0] * (len(mins) + 1)
             for i in range(len(mins) - 1, -1, -1):
                 suffix[i] = suffix[i + 1] + mins[i]
-            base = (self.cmd_mv if needs_cmd else 0)
             if kit.extra + pen + base + extra_cc + suffix[0] > upper:
                 continue
             self._supply = self._combo_supply(hand, T, needs_cmd) if self.check_colors else None
@@ -997,6 +1011,7 @@ class Simulator:
             return bcmd if n == "__cmd__" else B.get(n, {})
 
         st_cache = {}
+        static_rel = {}       # card -> has an effect _statics reads
         entered_pow = {}       # turn -> greatest power among creatures that entered (Alena, Kessig Trapper)
         nonlocal_burn = [0.0]  # damage from creature-enters triggers (Terror of the Peaks), folded into dealt each step
 
@@ -1018,12 +1033,16 @@ class Simulator:
                   "gear_tutor": set(), "mill_tap": False, "tapgroup": [], "grant_cascade": [], "blink": [],
                   "etb_power": [], "token_drain": [], "ds_one": False, "mill_on_loss": False, "dmg_to_mill": False,
                   "burn_mult": 1, "double_loss": False, "warp": [], "free": [], "myriad": [], "tval": 1,
-                  "etb_power_burn": 0, "exile_cascade": False, "flash_all": False, "post_mana": False, "end_turn": []}
+                  "etb_power_burn": 0, "exile_cascade": False, "flash_all": False, "post_mana": False, "end_turn": [],
+                  "lifelink": False}
             srcs = [(x.name, x) for x in perms] + ([("__cmd__", cmd)] if cast["__cmd__"] else [])
             for n, _c in srcs:
-                e = fx(n)
-                if not e:
+                rel = static_rel.get(n)
+                if rel is None:                         # does this card have any effect read below?
+                    rel = static_rel[n] = not _STATIC_KEYS.isdisjoint(fx(n))
+                if not rel:
                     continue
+                e = fx(n)
                 for a in e.get("anthem", ()):
                     st["anthem"].append((a[0], a[1], a[2], n))
                 st["token_mult"] *= e.get("token_mult", 1)

@@ -10,6 +10,8 @@ Every variant plays the same shuffles as the baseline, so small differences are 
 
 from __future__ import annotations
 
+import math
+
 import itertools
 from dataclasses import dataclass
 
@@ -50,23 +52,73 @@ def _delta(a: Result, b: Result) -> list[float]:
     return [y - x for x, y in zip(a.cumulative(), b.cumulative())]
 
 
+SCREEN_SE = 0.5  # variants whose short-run change is under this many standard errors keep the short result
+SCREEN = True    # test every variant on a sixth of the games first; only the ones that move get the full count
+
+
+def screened(run, base, variants, games, seed):
+    """[(name, Result, delta, full)] for variants [(name, cards)]. run(cards, games) plays a variant and
+    base(games) the unchanged deck, both on the same shuffles for a given seed. Most cards change a
+    goldfish's results by nothing or almost nothing; a short first pass finds those, and only variants
+    whose short-run change is bigger than about one standard error get the full number of games."""
+    g0 = min(games, max(150, games // 6))
+    if not SCREEN or g0 * 2 > games:
+        b = base(games)
+        return [(n, r, _delta(b, r), True) for n, r in ((n, run(c, games)) for n, c in variants)]
+    b0 = base(g0)
+    cum = b0.cumulative()
+    T = len(cum)
+    p = cum[T - 1] if T else 0.0
+    se = math.sqrt(max(p * (1 - p), 0.02) * 2 / g0)
+    out, full = [], []
+    for n, c in variants:
+        r0 = run(c, g0)
+        d0 = _delta(b0, r0)
+        moved = abs(d0[T - 1]) + 0.25 * abs(d0[max(0, T - 2)]) if T else 0.0
+        if moved < SCREEN_SE * se:
+            out.append((n, r0, d0, False))
+        else:
+            full.append((n, c))
+            out.append(None)
+    if full:
+        b = base(games)
+        res = {n: run(c, games) for n, c in full}
+        it = iter(full)
+        for i, x in enumerate(out):
+            if x is None:
+                n, _ = next(it)
+                out[i] = (n, res[n], _delta(b, res[n]), True)
+    return out
+
+
 def card_values(cards, commander, db: CardDB, profile: Profile, games=2000, seed=1, workers=1,
                 include_lands=False, colors=True, progress=None) -> tuple[Result, list[Variant]]:
     """Leave-one-out value of each distinct card (negative delta = the deck is worse without it)."""
-    base = _run(cards, commander, db, profile, games, seed, workers, colors=colors)
-    out = []
+    bases = {}
+
+    def base_run(g):
+        if g not in bases:
+            bases[g] = _run(cards, commander, db, profile, g, seed, workers, colors=colors)
+        return bases[g]
     names = sorted({c for c in cards if c != EMPTY})
-    for i, name in enumerate(names):
+    variants = []
+    for name in names:
         cd = db.get(name)
         if not include_lands and cd and cd.is_land:
             continue
         variant = list(cards)
         variant[variant.index(name)] = EMPTY
-        r = _run(variant, commander, db, profile, games, seed, workers, colors=colors)
-        out.append(Variant(name, r, _delta(base, r)))
-        if progress:
-            progress(i + 1, len(names), name)
-    return base, out
+        variants.append((name, variant))
+    done = [0]
+
+    def run(c, g):
+        r = _run(c, commander, db, profile, g, seed, workers, colors=colors)
+        if progress and g == games:
+            done[0] += 1
+            progress(done[0], len(variants), "")
+        return r
+    out = [Variant(n, r, d) for n, r, d, _ in screened(run, base_run, variants, games, seed)]
+    return base_run(games), out
 
 
 def best_adds(cards, commander, db: CardDB, profile: Profile, candidates: list[str], games=2000, seed=1,
@@ -82,14 +134,19 @@ def best_adds(cards, commander, db: CardDB, profile: Profile, candidates: list[s
         if not replace or replace not in cards:
             raise ValueError("The deck is full: say which card the candidates replace (--replace).")
         slot, replaced = cards.index(replace), replace
-    out = []
-    for i, cand in enumerate(candidates):
+    variants = []
+    for cand in candidates:
         variant = list(cards)
         variant[slot] = cand
-        r = _run(variant, commander, db, profile, games, seed, workers, colors=colors)
-        out.append(Variant(cand, r, _delta(base, r)))
-        if progress:
-            progress(i + 1, len(candidates), cand)
+        variants.append((cand, variant))
+    bases = {games: base}
+
+    def base_run(g):
+        if g not in bases:
+            bases[g] = _run(cards, commander, db, profile, g, seed, workers, colors=colors)
+        return bases[g]
+    out = [Variant(n, r, d) for n, r, d, _ in screened(
+        lambda c, g: _run(c, commander, db, profile, g, seed, workers, colors=colors), base_run, variants, games, seed)]
     return base, out, replaced
 
 
