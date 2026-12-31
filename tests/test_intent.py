@@ -95,3 +95,26 @@ class TestWarpAndCheat(unittest.TestCase):
         self.assertEqual(deckai.theme_hits(big).get("cheat"), "payoff")
         sa = self._c("Sneak Attack", "{R}: You may put a creature card from your hand onto the battlefield.", "Enchantment", 4)
         self.assertEqual(deckai.theme_hits(sa).get("cheat"), "enabler")
+
+
+class TestCheatsAndBlinks(unittest.TestCase):
+    def r(self, name, tl, oracle, mv=3):
+        return battle._read(name, tl, oracle, None, None, (), "", mv)
+
+    def test_reads(self):
+        self.assertEqual(self.r("Ragavan", "Legendary Creature — Monkey", "Whenever ~ deals combat damage to a player, create a Treasure token.\nDash {1}{R} (You may cast this spell for its dash cost.)", 1)["dash"], 2)
+        wg = self.r("Worldgorger Dragon", "Creature — Nightmare Dragon", "Flying, trample\nWhen this creature enters, exile all other permanents you control.\nWhen this creature leaves the battlefield, return the exiled cards to the battlefield under their owners' control.", 6)
+        self.assertTrue(wg["mass_blink"])
+        kj = self.r("Kiki-Jiki, Mirror Breaker", "Legendary Creature — Goblin Shaman", "Haste\n{T}: Create a token that's a copy of target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.", 5)
+        self.assertEqual(kj["hasty_copy"]["cost"], 0)
+        self.assertTrue(kj["hasty_copy"]["nonlegendary"])
+        il = self.r("Ilharg, the Raze-Boar", "Legendary Creature — Boar God", "Trample\nWhenever Ilharg attacks, you may put a creature card from your hand onto the battlefield tapped and attacking. Return that creature to your hand at the beginning of the next end step.", 5)
+        self.assertEqual(il["cheat"]["leaves"], "hand")
+        cy = self.r("Cybermen Squadron", "Artifact Creature — Cyberman", "Nonlegendary artifact creatures you control have myriad.", 6)
+        self.assertEqual(cy["grant_myriad"], {"nonlegendary": True, "kind": "artifact"})
+        gf = self.r("Ghostly Flicker", "Instant", "Exile two target artifacts, creatures, and/or lands you control, then return those cards to the battlefield under your control.", 3)
+        self.assertEqual(gf["blink"]["n"], 2)
+
+    def test_alias(self):
+        from goldfish import decklist
+        self.assertEqual(decklist.KNOWN_ALIASES["the transporter"], "Conjurer's Closet")

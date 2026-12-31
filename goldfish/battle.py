@@ -442,8 +442,48 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
             e["free_cast"] = {"kind": m.group(3), "per_turn": 1 if m.group(1) else 99}
         elif re.search(r"you may cast spells from your hand without paying their mana costs", s):
             e["free_cast"] = {"kind": "any", "per_turn": 99}
+        # ------------------------------------------------------------ dash: cheaper, haste, back to hand at end step
+        m = re.search(r"(?:^|\n)\s*dash ((\{[^}]+\})+)", o)
+        if m:
+            e["dash"] = _cost_mv(m.group(1))
+        # ------------------------------------------------------------ what happens to a cheated creature at end step
+        if e.get("cheat") and e["cheat"]["from"] == "hand":
+            if re.search(r"return (that|the) creature to (your|its owner's) hand at the beginning of the next end step", s):
+                e["cheat"]["leaves"] = "hand"                      # Ilharg
+            elif re.search(r"sacrifice (it|that creature|the creature) at the beginning of the next end step", s):
+                e["cheat"]["leaves"] = "sac"                       # Sneak Attack, Through the Breach
+        # ------------------------------------------------------------ hasty token copies (Kiki-Jiki, Orthion, Flameshadow Conjuring)
+        m = re.search(r"((\{[^}]+\})*),? ?\{t\}: create (a token|five tokens|two tokens) that'?s? (a )?cop(y|ies) of (another )?target (nonlegendary )?creature you control", s)
+        if m:
+            e["hasty_copy"] = {"when": "activated", "cost": _cost_mv(m.group(1) or ""), "n": {"a token": 1, "two tokens": 2, "five tokens": 5}[m.group(3)],
+                               "nonlegendary": bool(m.group(7))}
+        m = re.search(r"whenever a nontoken creature you control enters, you may pay ((\{[^}]+\})+)\. if you do, create a token that'?s a copy of that creature", o)
+        if m:
+            e["hasty_copy"] = {"when": "etb", "cost": _cost_mv(m.group(1)), "n": 1, "nonlegendary": False}
+        # ------------------------------------------------------------ myriad (copies attack every other opponent)
+        m = re.search(r"(nonlegendary )?([a-z ]*?)creatures you control have myriad", s)
+        if m:
+            e["grant_myriad"] = {"nonlegendary": bool(m.group(1)), "kind": (m.group(2) or "").strip()}
+        if re.search(r"(^|\n)\s*myriad\b", o):
+            e["myriad"] = True
+        # ------------------------------------------------------------ mass blink: everything comes back when it leaves (Worldgorger)
+        if re.search(r"when ~ enters, exile all other (nonland )?permanents you control", o) and \
+                re.search(r"when ~ leaves the battlefield, return the exiled cards to the battlefield", o):
+            e["mass_blink"] = True
+        if "blink" not in e:
+            m = re.search(r"exile (two|up to two|any number of) target [a-z ,/]*?(creatures?|permanents?)[a-z ,/]* you control, then return (those cards|them)", s)
+            if m:
+                e["blink"] = {"when": trig or "now", "all": m.group(1) == "any number of", "n": 2}
+        # ------------------------------------------------------------ free spells off the top (Etali, Sunbird's Invocation, Deep Space 9)
+        if re.search(r"whenever ~ attacks, exile the top card of each player's library, then you may cast any number of spells from among (those cards|those|them) without paying", s):
+            e["attack_free_cast"] = 1
+        if re.search(r"whenever you cast a spell from your hand, reveal the top x cards of your library[^.]*\. you may cast a spell with mana value x or less from among cards revealed this way without paying", o):
+            e["grant_cascade"] = "*"
+        m = re.search(r"exile the top (two|three|four|five|\d+) cards of your library\. put all (permanent|creature) cards exiled this way onto the battlefield", o)
+        if m:
+            e["top_to_battlefield"] = {"n": num(m.group(1)), "upkeep": "beginning of your upkeep" in o}
         # ------------------------------------------------------------ warp (cast for less, exiled at end step)
-        m = re.search(r"^warp ((\{[^}]+\})+)", o.lower(), re.M)
+        m = re.search(r"(?:^|\n)\s*warp ((\{[^}]+\})+)", o)
         if m:
             e["warp"] = _cost_mv(m.group(1))
         m = re.search(r"([a-z ,]+?) cards?(?: and ([a-z ]+?) cards?)? in your hand have warp ((\{[^}]+\})+)", s)

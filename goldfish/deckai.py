@@ -49,7 +49,8 @@ THEMES = {
               r"^when ~ enters|whenever (a|another) [^.]*creature (you control )?enters, [^.]*?(if it|that creature's)? ?(enters|abilities)? ?trigger"),
     "cheat": (r"(put|puts) (a|an|any number of|up to (one|two))( [a-z]+)? (creature|artifact|permanent|dragon) cards? [^.]*from your hand onto the battlefield|"
               r"\bwarp\b|cast (it|that card|them|those cards|a creature spell|[a-z ]*creature[a-z ]* cards?) without paying|pay \{0\} rather than pay|"
-              r"creature spells you cast cost \{\d\} less|\bdash\b|\bdiscover\b",
+              r"creature spells you cast cost \{\d\} less|\bdash\b|\bdiscover\b|"
+              r"exile (up to one )?(another )?target creature you control, then return|create a token that'?s a copy of[^.]*haste",
               r"^$"),
     "voltron": (r"\bequip\b|^enchant creature|equipped creature gets|enchanted creature gets|\breconfigure\b",
                 r"whenever ~ (attacks|deals combat damage)|for each (aura|equipment) attached|equipped creatures? you control|whenever an equipment|equipment you control"),

@@ -1009,7 +1009,7 @@ class Simulator:
                   "landfall_drain": [], "slug": [], "prolif": [], "self_pump": [], "death_mult": 1,
                   "gear_tutor": set(), "mill_tap": False, "tapgroup": [], "grant_cascade": [], "blink": [],
                   "etb_power": [], "token_drain": [], "ds_one": False, "mill_on_loss": False, "dmg_to_mill": False,
-                  "burn_mult": 1, "double_loss": False, "warp": [], "free": []}
+                  "burn_mult": 1, "double_loss": False, "warp": [], "free": [], "myriad": []}
             srcs = [(x.name, x) for x in perms] + ([("__cmd__", cmd)] if cast["__cmd__"] else [])
             for n, _c in srcs:
                 e = fx(n)
@@ -1029,6 +1029,8 @@ class Simulator:
                     st["warp"].append(e["grant_warp"])
                 if e.get("free_cast"):
                     st["free"].append(e["free_cast"])
+                if e.get("grant_myriad"):
+                    st["myriad"].append(e["grant_myriad"])
                 st["infect"] |= bool(e.get("team_infect"))
                 st["tough"] = st["tough"] or e.get("toughness_damage")
                 st["exalted"] += e.get("exalted", 0)
@@ -1142,7 +1144,7 @@ class Simulator:
                  "ctr": 0.0, "types": types, "gear": 0.0, "pump": 0.0, "scale": e.get("scale"),
                  "infect": bool(e.get("infect")) or bool(flags.get("infect")), "toxic": e.get("toxic", 0),
                  "ds": bool(e.get("double strike")) or bool(flags.get("double strike")),
-                 "lifelink": bool(e.get("lifelink")), "sneak": False,
+                 "lifelink": bool(e.get("lifelink")), "sneak": False, "myriad": bool(e.get("myriad")),
                  "defender": bool(e.get("defender")) or (c is not None and "Defender" in (c.keywords or ()))}
             if not types and c is not None:
                 x["types"] = c.type_line.lower()
@@ -1249,6 +1251,33 @@ class Simulator:
                     if spec[0] == "now":
                         make_tokens(spec, x.name, st2)
                 gain("now", only=x.name)
+
+        def free_top(ok, n=1, put=False):
+            """Cast (or put onto the battlefield) the next nonland card(s) off the top for free."""
+            nonlocal dealt, drawn
+            lib = order[hsz + t_now + int(drawn):]
+            got = 0
+            for n3 in lib:
+                if got >= n:
+                    break
+                c3 = self.card.get(n3)
+                if n3 in revealed or c3 is None or n3 == EMPTY:
+                    continue
+                revealed.add(n3)
+                got += 1
+                if c3.is_land or not ok(c3):
+                    continue
+                cast[n3] += 1
+                dealt += etb_value(c3) + self.p.damage_cards.get(n3, 0) * opp
+                b3 = B.get(n3, {})
+                if "burn" in b3 and isinstance(b3["burn"][0], (int, float)):
+                    dealt += b3["burn"][0] * (opp if b3["burn"][1] == "each" else 1)
+                if not (c3.is_type("instant") or c3.is_type("sorcery")):
+                    perms.append(c3)
+                if c3.is_type("creature"):
+                    new_creature(n3, c3, c3.power, c3.toughness, t_now)
+                if self._trace is not None:
+                    self._trace.append(f"T{t_now}: free {n3}")
 
         def venture():
             """The Undercity (the initiative). The path the race takes, best for damage:
@@ -1373,6 +1402,10 @@ class Simulator:
             dealt_at_start = dealt
             if t > 1:
                 drawn += draw_rate
+                for x in list(perms):                           # Deep Space 9: permanents off the top every upkeep
+                    tb = fx(x.name).get("top_to_battlefield")
+                    if tb and tb["upkeep"]:
+                        free_top(lambda c3: not (c3.is_type("instant") or c3.is_type("sorcery")), n=int(tb["n"]))
             hand = order[: hsz + t + int(drawn)]
             pool = self.mana_by_turn(hand, t)
             mana = pool[-1]
@@ -1497,6 +1530,7 @@ class Simulator:
                     costs = [x for x in costs if x is not None and x < c.mv]
                     return min(costs) if costs else None
                 warp_pending, warped_now = {}, set()
+                dash_pending, dashed_now = {}, set()
 
                 def free_ok(fc, c):
                     k = fc["kind"]
@@ -1658,7 +1692,7 @@ class Simulator:
                         v += 3
                     if e.get("crew") is not None and c.power and creatures:
                         v += c.power * swings
-                    if e.get("cascade") or e.get("discover") or [x for x in st["grant_cascade"] if x in (c.type_line or "").lower()]:
+                    if e.get("cascade") or e.get("discover") or [x for x in st["grant_cascade"] if x == "*" or x in (c.type_line or "").lower()]:
                         v += 4 * (e.get("cascade", 0) or 1)
                     if e.get("grant_cascade"):
                         v += 3 * max(0, left - 1)
@@ -1693,7 +1727,7 @@ class Simulator:
                     if e.get("free_cast"):                      # Darksteel Monolith: the big colorless cards in hand
                         val += sum((self.card[h].power or 0) for h in set(hand) if self.card.get(h) is not None
                                    and self.card[h].is_type("creature") and free_ok(e["free_cast"], self.card[h]))
-                    if n in self._clones:                       # copies the best enter-the-battlefield drain out
+                    if n in self._clones and not e.get("hasty_copy"):   # copies the best enter-the-battlefield drain out
                         bestv = max((etb_value(x) for x in perms + tokens if x.is_type("creature")), default=0)
                         val += bestv + max((y["p"] for y in creatures if not y["token"]), default=0) * max(0, left - 1)
                     if engine_on() and self._etb.get(n):        # dies -> token copies drain again
@@ -1728,6 +1762,15 @@ class Simulator:
                     wc = warp_cost(n, c)
                     if wc is not None and wc < c.mv:
                         warp_pending[n] = wc
+                    dc = e.get("dash")
+                    if dc is not None and dc < (wc if wc is not None else c.mv):
+                        wc = dc
+                        warp_pending.pop(n, None)
+                        dash_pending[n] = dc
+                    if e.get("mass_blink"):
+                        if wc is None or warp_pending.get(n) is None:
+                            continue                            # hard-cast, Worldgorger exiles everything you have
+                        late = True                             # warp it last: at end step everything comes back
                     options.append((n, int(wc if wc is not None else c.mv), pw, burn, "Haste" in c.keywords, False, val, late))
                 if cmd_any is not None and t >= cmd_any and not cast["__cmd__"]:
                     val = value("__cmd__", cmd, bcmd) + (cmd.power or 0) + sum(
@@ -1743,7 +1786,19 @@ class Simulator:
                                             not by_card.get(o[0]), -(o[6] / max(1, o[1]))))
                 queue = [o for o in options for _ in range(1 if o[5] else avail[o[0]] - cast[o[0]])]
                 pump_now, ds_now, extra_combats_now, infect_now = 0.0, False, 0, False
+                pending_temp = None
+
+                def mark_temp():
+                    nonlocal pending_temp
+                    if pending_temp:
+                        kind_, src_, pre_ = pending_temp
+                        for y_ in creatures[pre_:]:
+                            if not y_["token"] and "temp" not in y_:
+                                y_["temp"], y_["src"] = kind_, src_
+                                break
+                        pending_temp = None
                 for n, mv, pw, burn, haste, is_cmd, _, late in queue:
+                    mark_temp()
                     if free_left and not is_cmd and self.card.get(n) is not None and mv > 0 and \
                             any(free_ok(g, self.card[n]) for g in statics()["free"]):
                         mv = 0                                  # free cast (Darksteel Monolith)
@@ -1760,8 +1815,12 @@ class Simulator:
                     cast_t.setdefault(n, t)
                     if e_free := (B.get(n, {}).get("free_cast") if not is_cmd else None):
                         free_left += e_free["per_turn"]
+                    if dash_pending.get(n) == mv and not is_cmd:
+                        dashed_now.add(n)
+                        pending_temp = ("hand", n, len(creatures))
                     if warp_pending.get(n) == mv and not is_cmd:
                         warped_now.add(n)
+                        pending_temp = ("exile", n, len(creatures))
                         warp_used.add(n)
                         if self._trace is not None:
                             self._trace.append(f"T{t}: warp {n} ({mv})")
@@ -1837,7 +1896,7 @@ class Simulator:
                         monarch = True
                         draw_rate += 1
                     casc = [("cascade", c.mv)] * e.get("cascade", 0) + ([("discover", e["discover"])] if e.get("discover") else [])
-                    gc = [x for x in st["grant_cascade"] if x in (c.type_line or "").lower()]
+                    gc = [x for x in st["grant_cascade"] if x == "*" or x in (c.type_line or "").lower()]
                     if gc and not e.get("cascade"):
                         casc.append(("cascade", c.mv))
                     for kind, x in casc:                         # free spell off the top of the library
@@ -1852,6 +1911,8 @@ class Simulator:
                                 break
                     if e.get("blink", {}).get("when") == "now":
                         reetb(e["blink"]["all"])
+                    if e.get("top_to_battlefield"):
+                        free_top(lambda c3: not (c3.is_type("instant") or c3.is_type("sorcery")), n=int(e["top_to_battlefield"]["n"]))
                     if "single_pump" in e and creatures:
                         b = best([y for y in creatures if y["turn"] < t or y["haste"] or st["haste"]] or creatures)
                         b["pump"] += e["single_pump"]["amount"]
@@ -1898,7 +1959,8 @@ class Simulator:
                             dealt += etb_value(bc)
                             engines += by_card.get(bc.name, [])
                             x = new_creature(bc.name, bc, bc.power, bc.toughness, t, haste=e["cheat"]["from"] == "hand")
-                            x["sneak"] = "end of turn" in (c.oracle or "").lower() and "sacrifice" in (c.oracle or "").lower()
+                            x["temp"] = e["cheat"].get("leaves") or ("sac" if re.search(r"end (of turn|step)", (c.oracle or "").lower())
+                                                                        and "sacrifice" in (c.oracle or "").lower() else None)
                             for spec in B.get(bc.name, {}).get("tokens", ()):
                                 if spec[0] == "now":
                                     make_tokens(spec, bc.name, st)
@@ -1908,7 +1970,7 @@ class Simulator:
                             gear_wait.append(e["gear"])
                             mana = equip_all(mana)
                             continue
-                    if n in self._clones:                       # enters as a copy of the best drain creature
+                    if n in self._clones and not e.get("hasty_copy"):   # enters as a copy of the best drain creature
                         tgt = max((x for x in perms + tokens if x.is_type("creature")), key=etb_value, default=None)
                         if tgt is not None and etb_value(tgt) > 0:
                             perms.append(tgt)
@@ -1937,6 +1999,7 @@ class Simulator:
                     elif e.get("crew") is not None and c.power:
                         y = new_creature(n, c, c.power, c.toughness, t, types=c.type_line.lower())
                         y["crew"] = e["crew"]
+                mark_temp()
                 mana = equip_all(mana)
                 # ------------------------------------------------ Sneak Attack and Elvish Piper: once a turn
                 for x in list(perms):
@@ -1949,7 +2012,32 @@ class Simulator:
                             perms.append(bc)
                             dealt += etb_value(bc)
                             y = new_creature(bc.name, bc, bc.power, bc.toughness, t, haste=True)
-                            y["sneak"] = "sacrifice" in (x.oracle or "").lower() and "end step" in (x.oracle or "").lower()
+                            y["temp"] = ch.get("leaves") or ("sac" if "sacrifice" in (x.oracle or "").lower()
+                                                             and "end step" in (x.oracle or "").lower() else None)
+                # ------------------------------------------------ hasty token copies (Kiki-Jiki, Orthion, Flameshadow Conjuring)
+                for x in list(perms) + ([cmd] if cast["__cmd__"] else []):
+                    hc = fx("__cmd__" if (x is cmd and cast["__cmd__"]) else x.name).get("hasty_copy")
+                    if not hc:
+                        continue
+                    if hc["when"] == "activated":
+                        pool_ = [y for y in creatures if not y["token"] and y["name"] != x.name and self.card.get(y["name"]) is not None
+                                 and not (hc["nonlegendary"] and "legendary" in y["types"])]
+                        uses = 1
+                    else:
+                        pool_ = [y for y in creatures if not y["token"] and y["turn"] == t and self.card.get(y["name"]) is not None]
+                        uses = len(pool_)
+                    pool_.sort(key=lambda y: -(etb_value(self.card[y["name"]]) * 2 + y["p"]))
+                    for y in pool_[:uses]:
+                        if mana < hc["cost"]:
+                            break
+                        mana -= hc["cost"]
+                        cy = self.card[y["name"]]
+                        for _ in range(hc["n"]):
+                            dealt += etb_value(cy)
+                            z = new_creature(cy.name, cy, cy.power, cy.toughness, t, haste=True, token=True)
+                            z["temp_token"] = True
+                        if self._trace is not None:
+                            self._trace.append(f"T{t}: {x.name} copies {cy.name}")
                 # ------------------------------------------------ copy engine sacrifices (Uugguu)
                 if engine_on() and outlet_on():
                     for e2 in engine_on():
@@ -1992,6 +2080,9 @@ class Simulator:
                                 for y in attack:
                                     if y["name"] == n2 or (n2 == "__cmd__" and y["cmd"]):
                                         y["pump"] += a
+                    for y in list(attack):                       # Etali: free spells off the top when it attacks
+                        for _ in range(fx(y["name"]).get("attack_free_cast", 0) if not y["token"] else 0):
+                            free_top(lambda c3: True)
                     for src, ad in st["attack_drain"]:
                         k = len(attack) if ad["per"] == "attacker" else 1
                         dealt += ad["amount"] * k * (opp if ad["each"] else 1)
@@ -2030,6 +2121,9 @@ class Simulator:
                         if st["exalted"] and len(attack) == 1:
                             p += st["exalted"]
                         hits = 2 if ds else 1
+                        if opp > 1 and (y["myriad"] or any((not g["nonlegendary"] or "legendary" not in y["types"]) and
+                                                           all(w in y["types"] for w in g["kind"].split()) for g in st["myriad"])):
+                            hits *= opp                     # myriad: a copy attacks each other opponent
                         dmg = (p * st["dmg_mult"] + (st["dmg_plus"] if p > 0 else 0)) * hits
                         pw_total += p
                         if inf or infect_now or y.get("infect_now"):
@@ -2121,9 +2215,64 @@ class Simulator:
                     if d["when"] == "end":
                         dealt += opp * (d["amount"] or count(d.get("count") or "permanent"))
                 gain("end")
-                for _, bl in st["blink"]:
-                    if bl["when"] == "end":
-                        reetb(bl["all"])
+                # creatures that leave at end step (warp, dash, Sneak Attack, Ilharg). A blink first makes them
+                # new objects, so the trigger loses them and they stay (Conjurer's Closet, Ephemerate, Worldgorger)
+                temps = []
+                for y in creatures:
+                    if y["token"]:
+                        continue
+                    k = y.get("temp") or ("sac" if y["sneak"] else None)
+                    if k:
+                        temps.append((y, k))
+                        if self._trace is not None:
+                            self._trace.append(f"T{t}: leaving at end step: {y['name']} ({k})")
+                closets = [bl for _, bl in st["blink"] if bl["when"] == "end"]
+                saves = min(len(closets), len(temps))
+                if len(temps) > saves:
+                    for h in list(dict.fromkeys(hand)):
+                        ch_, bl_ = self.card.get(h), B.get(h, {}).get("blink")
+                        if ch_ is None or not bl_ or bl_["when"] != "now" or cast[h] >= hand.count(h) or ch_.mv > mana:
+                            continue
+                        if not (ch_.is_type("instant") or "Flash" in (ch_.keywords or ())):
+                            continue
+                        mana -= ch_.mv
+                        cast[h] += 1
+                        saves += bl_.get("n", 1)
+                        if self._trace is not None:
+                            self._trace.append(f"T{t}: {h} blinks a creature before it leaves")
+                        if saves >= len(temps):
+                            break
+                gorge = [yk for yk in temps if fx(yk[0]["name"]).get("mass_blink")]
+                if gorge:                                       # it leaves, everything it exiled comes back as new objects
+                    saves = len(temps)
+                temps.sort(key=lambda yk: (bool(fx(yk[0]["name"]).get("mass_blink")),
+                                           -(yk[0]["p"] + 2 * etb_value(self.card[yk[0]["name"]]) if self.card.get(yk[0]["name"]) else yk[0]["p"])))
+                kept = [yk for yk in temps if not fx(yk[0]["name"]).get("mass_blink")][:saves]
+                kept_ids = {id(yk[0]) for yk in kept}
+                for y, k in kept:
+                    y["sneak"] = False
+                    y.pop("temp", None)
+                    if self.card.get(y["name"]) is not None:
+                        dealt += etb_value(self.card[y["name"]])   # it entered again
+                    if self._trace is not None:
+                        self._trace.append(f"T{t}: blinked {y['name']}, so it stays")
+                if gorge:
+                    reetb(True)
+                for _ in closets[min(len(closets), len(kept)):]:
+                    reetb(False)
+                for y, k in temps:
+                    if id(y) in kept_ids:
+                        continue
+                    creatures.remove(y)
+                    src_ = y.get("src", y["name"])
+                    for x in [x for x in perms if x.name == src_][:1]:
+                        perms.remove(x)
+                    if k == "sac":
+                        on_death()
+                    elif cast[src_] > 0:
+                        cast[src_] -= 1                          # back in hand / castable from exile
+                for y in [y for y in creatures if y.get("temp_token")]:
+                    creatures.remove(y)
                 for n2 in [y.name for y in perms] + (["__cmd__"] if cast["__cmd__"] else []):
                     e = fx(n2)
                     for spec in e.get("tokens", ()):
@@ -2142,17 +2291,7 @@ class Simulator:
                     for y in creatures:
                         if y["ctr"]:
                             y["ctr"] += k
-                # Sneak Attack: the creature is sacrificed at end of turn
-                for y in [y for y in creatures if y["sneak"]]:
-                    creatures.remove(y)
-                    on_death()
-                # warp: exiled at end step (no death), castable again later from exile at full cost
-                for n in warped_now:
-                    for y in [y for y in creatures if y["name"] == n and y["turn"] == t and not y["token"]][:1]:
-                        creatures.remove(y)
-                    for x in [x for x in perms if x.name == n][:1]:
-                        perms.remove(x)
-                    cast[n] -= 1
+
                 if extra_turns and turns_here < 4:
                     turns_here += 1
                     extra_turns -= 1

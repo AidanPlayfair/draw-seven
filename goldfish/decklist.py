@@ -143,6 +143,12 @@ def parse_dek(xml_text: str, commander: list[str] | None = None) -> Deck:
     return deck
 
 
+# Alternate (Secret Lair / Universes Beyond) names Scryfall doesn't know yet: written name -> Oracle name
+KNOWN_ALIASES = {
+    "the transporter": "Conjurer's Closet",
+}
+
+
 def check_names(deck: Deck, db, singleton: bool | None = None) -> list[tuple[str, str, str]]:
     """Put every card under its real (Oracle) name and say what changed.
 
@@ -152,9 +158,20 @@ def check_names(deck: Deck, db, singleton: bool | None = None) -> list[tuple[str
     by that name). The deck is changed in place; the list is also kept on deck.aliases."""
     import difflib
     from .cards import norm
+    notes = []
+    for zone in ("main", "side"):
+        old = getattr(deck, zone)
+        if any(n.lower() in KNOWN_ALIASES for n in old):
+            new = Counter()
+            for n, q in old.items():
+                r = KNOWN_ALIASES.get(n.lower(), n)
+                if r != n:
+                    notes.append((n, r, "alternate name"))
+                new[r] += q
+            setattr(deck, zone, new)
+    deck.commanders = [KNOWN_ALIASES.get(n.lower(), n) for n in deck.commanders]
     names = set(deck.main) | set(deck.side) | set(deck.commanders)
     unknown = set(db.ensure(names))
-    notes = []
 
     def real(n):
         c = db.get(n)
