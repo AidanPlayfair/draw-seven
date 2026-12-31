@@ -1,0 +1,199 @@
+{
+ "gap_found_top3": {
+  "rules": 0.346,
+  "draw-seven-qwen3-4b-v2": 0.39,
+  "stock-4b": 0.381,
+  "draw-seven-qwen3-4b-v1": 0.381
+ },
+ "gap_found_top1": {
+  "rules": 0.157,
+  "draw-seven-qwen3-4b-v2": 0.224,
+  "stock-4b": 0.167,
+  "draw-seven-qwen3-4b-v1": 0.143
+ },
+ "masked_exact@8": {
+  "rules": 0.481,
+  "edhrec": 0.477,
+  "random": 0.282,
+  "draw-seven-qwen3-4b-v2": 0.177,
+  "stock-4b": 0.309,
+  "draw-seven-qwen3-4b-v1": 0.039
+ },
+ "masked_plausible@8": {
+  "rules": 0.666,
+  "edhrec": 0.688,
+  "random": 0.533,
+  "draw-seven-qwen3-4b-v2": 0.567,
+  "stock-4b": 0.533,
+  "draw-seven-qwen3-4b-v1": 0.176
+ },
+ "hits_outside_edhrec_top50": {
+  "rules": 0.205,
+  "edhrec": 0.155,
+  "random": 0.403,
+  "draw-seven-qwen3-4b-v2": 0.343,
+  "stock-4b": 0.343,
+  "draw-seven-qwen3-4b-v1": 0.055
+ },
+ "shortlist_contains_removed": {
+  "shortlist": 0.677
+ },
+ "history_adds_recall@20": {
+  "rules": 0.071,
+  "edhrec": 0.145,
+  "random": 0.043,
+  "draw-seven-qwen3-4b-v2": 0.003,
+  "stock-4b": 0.015,
+  "draw-seven-qwen3-4b-v1": 0.001
+ },
+ "counts_parsed": {
+  "rules": 1.0,
+  "draw-seven-qwen3-4b-v2": 1.0,
+  "stock-4b": 1.0,
+  "draw-seven-qwen3-4b-v1": 1.0
+ },
+ "counts_mean_abs_error": {
+  "rules": 2.694,
+  "draw-seven-qwen3-4b-v2": 2.435,
+  "stock-4b": 3.735,
+  "draw-seven-qwen3-4b-v1": 2.843
+ },
+ "counts_removal_abs_error": {
+  "rules": 3.127,
+  "draw-seven-qwen3-4b-v2": 3.435,
+  "stock-4b": 5.435,
+  "draw-seven-qwen3-4b-v1": 4.018
+ },
+ "versions_adds_recall@20": {
+  "rules": 0.102,
+  "edhrec": 0.482,
+  "random": 0.052,
+  "draw-seven-qwen3-4b-v2": 0.017,
+  "stock-4b": 0.059,
+  "draw-seven-qwen3-4b-v1": 0.005
+ },
+ "versions_cut_precision@8": {
+  "rules": 0.317,
+  "random": 0.292,
+  "edhrec": 0.831,
+  "draw-seven-qwen3-4b-v2": 0.364,
+  "stock-4b": 0.358,
+  "draw-seven-qwen3-4b-v1": 0.332
+ },
+ "mull_agree": {
+  "rules": 0.707,
+  "draw-seven-qwen3-4b-v2": 0.745,
+  "stock-4b": 0.745,
+  "draw-seven-qwen3-4b-v1": 0.739
+ },
+ "mull_turns_lost": {
+  "rules": 0.167,
+  "draw-seven-qwen3-4b-v2": 0.118,
+  "stock-4b": 0.118,
+  "draw-seven-qwen3-4b-v1": 0.119
+ },
+ "explain_faithful": {
+  "rules": 1.0,
+  "draw-seven-qwen3-4b-v2": 1.0,
+  "stock-4b": 0.265,
+  "draw-seven-qwen3-4b-v1": 0.765
+ },
+ "explain_covers_top_lines": {
+  "rules": 0.99,
+  "draw-seven-qwen3-4b-v2": 0.99,
+  "stock-4b": 0.834,
+  "draw-seven-qwen3-4b-v1": 0.525
+ },
+ "new_cards": {
+  "rules": {
+   "n": 50,
+   "same_play": 0.84,
+   "invented_any": 0.02,
+   "invented_on_blank_cards": 0.0,
+   "blank_cards": 30,
+   "parsed": 1.0
+  },
+  "draw-seven-qwen3-4b-v2": {
+   "n": 50,
+   "same_play": 0.72,
+   "invented_any": 0.22,
+   "invented_on_blank_cards": 0.267,
+   "blank_cards": 30,
+   "parsed": 1.0
+  },
+  "rules+draw-seven-qwen3-4b-v2": {
+   "n": 50,
+   "same_play": 0.8,
+   "invented_any": 0.18,
+   "invented_on_blank_cards": 0.2,
+   "blank_cards": 30,
+   "parsed": 1.0
+  },
+  "stock-4b": {
+   "n": 50,
+   "same_play": 0.6,
+   "invented_any": 0.0,
+   "invented_on_blank_cards": 0.0,
+   "blank_cards": 30,
+   "parsed": 1.0
+  },
+  "rules+stock-4b": {
+   "n": 50,
+   "same_play": 0.84,
+   "invented_any": 0.02,
+   "invented_on_blank_cards": 0.0,
+   "blank_cards": 30,
+   "parsed": 1.0
+  },
+  "draw-seven-qwen3-4b-v1": {
+   "n": 50,
+   "same_play": 0.76,
+   "invented_any": 0.12,
+   "invented_on_blank_cards": 0.133,
+   "blank_cards": 30,
+   "parsed": 1.0
+  },
+  "rules+draw-seven-qwen3-4b-v1": {
+   "n": 50,
+   "same_play": 0.84,
+   "invented_any": 0.1,
+   "invented_on_blank_cards": 0.1,
+   "blank_cards": 30,
+   "parsed": 1.0
+  }
+ },
+ "n": {
+  "masked": 777,
+  "history": 235,
+  "counts": 678,
+  "versions": 45,
+  "mulligan": 188,
+  "explain": 34
+ },
+ "fill_speed": {
+  "rules": {
+   "turns_slower_than_original": 0.022,
+   "decks": 40
+  },
+  "edhrec": {
+   "turns_slower_than_original": 0.028,
+   "decks": 40
+  },
+  "random": {
+   "turns_slower_than_original": 0.037,
+   "decks": 40
+  },
+  "draw-seven-qwen3-4b-v2": {
+   "turns_slower_than_original": -0.01,
+   "decks": 10
+  },
+  "stock-4b": {
+   "turns_slower_than_original": 0.094,
+   "decks": 10
+  },
+  "draw-seven-qwen3-4b-v1": {
+   "turns_slower_than_original": 0.123,
+   "decks": 10
+  }
+ }
+}

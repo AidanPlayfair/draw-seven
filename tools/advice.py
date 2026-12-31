@@ -548,7 +548,8 @@ def cmd_train(a):
 def _why_line(n, target, v, db):
     c = db.get(n)
     h = deckai.theme_hits(c, v.tribe)
-    also = [deckai.theme_label(t) for t in v.themes if t in h and t != target.get("theme")]
+    base_label = deckai.theme_label(target.get("theme", "")) if target.get("theme") else deckai.ROLE_LABEL.get(target.get("role"), "")
+    also = [deckai.theme_label(t) for t in v.themes if t in h and t != target.get("theme") and deckai.theme_label(t) != base_label]
     base = {"payoff": f"pays off the deck's {deckai.theme_label(target.get('theme', ''))}",
             "enabler": f"feeds the deck's {deckai.theme_label(target.get('theme', ''))}",
             "role": f"adds {deckai.ROLE_LABEL.get(target.get('role'), target.get('role'))}"}.get(target["kind"], "fills the gap")
@@ -785,7 +786,7 @@ def cmd_prefs(a):
     """
     import simkit
     db, arch, avg, test_cmds = load_all(a)
-    train = [d for d in arch if not is_test(d["commanders"], test_cmds) and (d.get("bracket") or 3) >= 2]
+    train = [d for d in arch if not is_test(d["commanders"], test_cmds) and (d.get("bracket") or 0) >= 3]
     coplay = coplay_for([d for d in arch + avg if not is_test(d["commanders"], test_cmds)])
     pool = Pool(db)
     rng = random.Random(21)
@@ -800,6 +801,9 @@ def cmd_prefs(a):
             c = make_masked(d, db, rng)
             if not c or c["target"]["kind"] == "role":
                 continue
+            full = simkit.goldfish(c["commanders"], c["full"], 150)
+            if not full or full["mean_turn"] > 9.5:
+                continue                                         # decks that rarely win can't tell refills apart
             v = deckai.DeckView(c["commanders"], c["cards"], db, c.get("bracket"))
             tgt = dict(c["target"])
             tgt["why"] = f"this deck is short of {tgt['why']}"
