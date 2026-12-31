@@ -1744,6 +1744,14 @@ class Simulator:
                         v += bv * (1 if e["blink"]["when"] == "now" else max(1, left - 1))
                     if e.get("gear_tutor"):
                         v += 3
+                    gm = e.get("grant_myriad")
+                    if gm and opp > 1:                          # Cybermen Squadron: matching attackers hit every opponent
+                        def _fits(tl, leg):
+                            return (not gm["nonlegendary"] or not leg) and all(w in tl for w in gm["kind"].split())
+                        on = sum(power_of(y, st)[0] for y in creatures if not y["myriad"] and _fits(y["types"], "legendary" in y["types"]))
+                        inh = sum((self.card[h].power or 0) for h in set(hand) if self.card.get(h) is not None and self.card[h].is_type("creature")
+                                  and _fits(self.card[h].type_line.lower(), "Legendary" in self.card[h].type_line))
+                        v += (on + 0.5 * inh) * (opp - 1) * max(1, swings)
                     dd = self.p.draw.get(c.name)
                     if dd and left > 1:
                         v += int(dd.get("cards", 1)) * (1.5 if not dd.get("per_turn") else 1.5 * (left - 1))
@@ -2197,9 +2205,11 @@ class Simulator:
                         if st["exalted"] and len(attack) == 1:
                             p += st["exalted"]
                         hits = 2 if ds else 1
+                        y["_n"] = 1
                         if opp > 1 and (y["myriad"] or any((not g["nonlegendary"] or "legendary" not in y["types"]) and
                                                            all(w in y["types"] for w in g["kind"].split()) for g in st["myriad"])):
                             hits *= opp                     # myriad: a copy attacks each other opponent
+                            y["_n"] = opp                   # the copies have its "deals combat damage" triggers too
                         dmg = (p * st["dmg_mult"] + (st["dmg_plus"] if p > 0 else 0)) * hits
                         pw_total += p
                         if inf or infect_now or y.get("infect_now"):
@@ -2209,7 +2219,7 @@ class Simulator:
                         else:
                             dealt += dmg
                             if y["cmd"] and self.has_commander:
-                                cmd_dmg += dmg
+                                cmd_dmg += dmg / y["_n"]    # myriad copies aren't the commander
                             if self._phage and y["cmd"] and dmg > 0:
                                 dealt += life       # Phage: that player loses the game
                         if y["toxic"] and p > 0:
@@ -2245,19 +2255,19 @@ class Simulator:
                     for z in hitters:                            # treasure when it connects (Ragavan, Ancient Copper Dragon, Titanic)
                         tr = fx("__cmd__" if z["cmd"] else z["name"]).get("treasure")
                         if tr and tr["when"] == "hit":
-                            treasures += power_of(z, st)[0] if tr["n"] == "damage" else tr["n"]
+                            treasures += (power_of(z, st)[0] if tr["n"] == "damage" else tr["n"]) * z.get("_n", 1)
                             if tr.get("sacrifice") and z in creatures:
                                 creatures.remove(z)
                     for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
                         tr = fx(n2).get("treasure")
                         if tr and tr["when"] == "hit_any":
-                            treasures += tr["n"] * len(hitters)
+                            treasures += tr["n"] * sum(z.get("_n", 1) for z in hitters)
                     for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
                         for hd in fx(n2).get("hit_drain", ()):
                             who = [z for z in hitters if (hd["who"] == "any" or (hd["who"] == "self" and (z["name"] == n2 or (n2 == "__cmd__" and z["cmd"])))
                                                          or (hd["who"] == "ninja" and "ninja" in z["types"]))]
                             amt = self._avg_mv if hd["amount"] == "mv" else hd["amount"]
-                            dealt += len(who) * amt * (opp if hd["each"] else 1)
+                            dealt += sum(z.get("_n", 1) for z in who) * amt * (opp if hd["each"] else 1)
                     # "whenever ... deal combat damage to a player, create that many" (Lathril), Ninjas, Curiosity
                     for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
                         for spec in fx(n2).get("tokens", ()):
@@ -2266,7 +2276,7 @@ class Simulator:
                                 kinds = re.search(r"whenever one or more ([a-z]+) you control deal combat damage", o2)
                                 if kinds:
                                     from .battle import singular
-                                    k = sum(1 for z in hitters if singular(kinds.group(1)) in z["types"] or kinds.group(1).startswith("creature"))
+                                    k = sum(z.get("_n", 1) for z in hitters if singular(kinds.group(1)) in z["types"] or kinds.group(1).startswith("creature"))
                                     make_tokens((spec[0], k if spec[1] in (-1, X_GUESS) else spec[1], *spec[2:]), n2, st)
                                 elif any(z["name"] == n2 or (n2 == "__cmd__" and z["cmd"]) for z in hitters) or "a creature you control" in o2:
                                     make_tokens(spec, n2, st)

@@ -133,3 +133,9 @@ class TestEndTurnAndTreasure(unittest.TestCase):
         self.assertEqual(self.r("Ancient Copper Dragon", "Creature — Elder Dragon", "Flying\nWhenever this creature deals combat damage to a player, roll a d20. You create a number of Treasure tokens equal to the result.", 6)["treasure"]["n"], 10.5)
         self.assertEqual(self.r("Goldspan Dragon", "Creature — Dragon", "Flying, haste\nWhenever this creature attacks or becomes the target of a spell, create a Treasure token.\nTreasures you control have \"{T}, Sacrifice this artifact: Add two mana of any one color.\"", 5)["treasure_value"], 2)
         self.assertTrue(self.r("Neheb, the Eternal", "Legendary Creature — Zombie Minotaur Warrior", "At the beginning of each of your postcombat main phases, add {R} for each 1 life your opponents have lost this turn.", 5)["post_combat_mana"])
+
+
+class TestMyriad(unittest.TestCase):
+    def test_cybermen(self):
+        e = battle._read("Cybermen Squadron", "Artifact Creature — Cyberman", "Nonlegendary artifact creatures you control have myriad.", 5, 5, (), "{7}", 7)
+        self.assertEqual(e["grant_myriad"], {"nonlegendary": True, "kind": "artifact"})
