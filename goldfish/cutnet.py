@@ -155,6 +155,26 @@ def staple_blend(scores, cards, coplay):
     return out
 
 
+FORMULA_W = 1.0   # weight of the hand-written role/theme formula next to the model (both standardised per deck)
+
+
+def zs(xs):
+    xs = [float(x) for x in xs]
+    if not xs:
+        return xs
+    m = sum(xs) / len(xs)
+    sd = (sum((x - m) ** 2 for x in xs) / len(xs)) ** 0.5 or 1.0
+    return [(x - m) / sd for x in xs]
+
+
+def with_formula(keep: list[float], formula: list[float], w: float | None = None) -> list[float]:
+    """The model knows what strong players choose; the formula knows what each card does for this deck's
+    goldfish speed (roles, real cost, themes). The simulator test (tools/cutnet_loo.py) favours the formula,
+    the decks test favours the model, so the page uses both."""
+    w = FORMULA_W if w is None else w
+    return [a + w * b for a, b in zip(zs(keep), zs(formula))]
+
+
 _MODEL = {}
 
 

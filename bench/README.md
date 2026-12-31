@@ -66,23 +66,38 @@ match only the card they were written for, so they generalise no better than a h
 11 matched no card at all and 7 were invalid. None were merged; the checker stays as the gate for any
 pattern, hand-written or drafted.
 
-## Keep-or-cut model (`cutnet.json`, tools/cutnet_train.py)
+## Keep-or-cut model (`cutnet.json`, tools/cutnet_train.py, tools/cutnet_loo.py, tools/cutnet_compare.py)
 
 A mixture of theme experts (goldfish/cutnet.py): one general scorer plus one per deck theme, each gated by
-how strongly the deck leans into that theme. Trained on 10,653 examples: Archidekt and EDHREC-average
-Commander decks, 4,500 MTGO Challenge decks (Jan-Apr 2024), and EDHREC upgrade pairs (what the next bracket's list drops).
+how strongly the deck leans into that theme.
 
-Cut precision = share of the K cards ranked lowest that really should go (K = how many there are).
+**Training set (v2):** 165,170 examples: about 12,250 Commander decks (from 18,700 Archidekt lists
+fetched plus EDHREC averages; commanders in the test split held out), 150,000 constructed tournament decks (every MTGO league and
+challenge 2015-2023 plus melee.gg/Manatraders events, identical lists once each, Modern, Standard, Pioneer, Legacy, Pauper,
+Vintage), and 386 EDHREC upgrade pairs. Test: 2,000 Commander decks of unseen commanders; 3,000 constructed decks
+from March 2024 on (training stops at December 2023).
 
-| Test | shipped model | model, no co-play data | old formula | popularity | random |
-|---|---|---|---|---|---|
-| Commander decks with 8 plausible cards they didn't play mixed in (1135 decks, unseen commanders) | 44.4% | 38.6% | 24.3% | 11.5% | 11.2% |
-| 60-card Challenge decks with 4 mixed in (1499 decks, May-Jun 2024) | 77.9% | 55.1% | 66.9% | 23.5% | 24.4% |
-| Real upgrade cuts: EDHREC bracket lists of unseen commanders (165 pairs) | 37.6% | | 32.1% | 38.1% | 23.4% |
+**Same held-out decks, old model (v1, 7.5k examples) vs new (v2):** cut precision with 8 (Commander) / 4 (60-card)
+popularity-matched cards mixed in.
 
-The mixed-in cards are matched in popularity to the deck's own cards, so the first two rows test fit, not
-fame. With the theme experts switched off (one general scorer) the same setup scored 2-6 points lower.
-The shipped scores add a small bonus for widely played cards and Game Changers (cost: under 1 point on
-the fit tests), because fit alone ranked off-theme staples like The One Ring among the weakest cards.
-Known gap: it can't see deck-specific engines (warping Coveted Jewel with Tannuk); the simulator's card
-test (Optimize) still overrides it for cards the winning lines need.
+| | v1 | v2 | formula | popularity |
+|---|---|---|---|---|
+| Commander (1981 decks) | 41.1% | 44.5% | 24.8% | 11.5% |
+| 60-card (3000 decks) | 66.4% | 71.2% | 54.1% | 22.9% |
+| EDHREC upgrade cuts (165 pairs) | 38.3% | 37.0% | | |
+
+**Simulator test (new):** 49 Commander and 35 60-card held-out decks, every nonland card
+replaced by a blank in turn and goldfished on the same shuffles (250 games). "Safe" = share of the K lowest-ranked
+cards whose removal slows the deck no more than its median card; "harmful" = share among its most important
+quarter; rho = rank correlation with the slow-down. Interaction is left out (a goldfish can't value it).
+
+| | model | formula | shipped (model + formula) | random |
+|---|---|---|---|---|
+| Commander safe / harmful / rho | 55% / 21% / 0.13 | 64% / 18% / 0.16 | 61% / 18% / 0.17 | 54% / 26% / 0.01 |
+| 60-card safe / harmful / rho | 66% / 26% / 0.07 | 69% / 22% / 0.15 | 69% / 24% / 0.06 | 63% / 29% / 0.01 |
+
+The two tests disagree: the model is much better at telling what strong players choose, the hand-written formula
+(roles, real cost, themes) is better at what keeps the goldfish fast. The page therefore ranks by both, each
+standardised per deck: 39.6% / 66.8% on the decks test (Commander / 60-card) and close to the formula on
+the simulator test. The model alone gains little on the simulator test from the bigger training set; that test is
+small (about 50 + 35 decks) and only measures goldfish speed.

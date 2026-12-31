@@ -68,6 +68,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--per-bracket", type=int, default=600)
+    ap.add_argument("--threads", type=int, default=3)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     ids = []
@@ -89,7 +90,7 @@ def main():
         time.sleep(0.3)
         return None
 
-    with cf.ThreadPoolExecutor(3) as ex:
+    with cf.ThreadPoolExecutor(a.threads) as ex:
         for n, err in enumerate(ex.map(one, ids)):
             if err:
                 print(err, file=sys.stderr)

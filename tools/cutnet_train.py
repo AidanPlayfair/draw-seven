@@ -27,16 +27,31 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from advice import BulkDB, first_test_commanders, is_test, load_archidekt, load_averages  # noqa: E402
 from goldfish import cutnet, deckai  # noqa: E402
 
-FORMATS = ("modern", "legacy", "pioneer", "pauper", "vintage", "standard")
 
 
-def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random) -> list[dict]:
-    out = []
-    for p in sorted(glob.glob(os.path.join(root, "*", "*", "*", "*.json"))):
-        fmt = next((f for f in FORMATS if f"/{f}-" in p), None)
+FORMATS = ("modern", "legacy", "pioneer", "pauper", "vintage", "standard", "premodern")
+TEST_FROM = "2024-03"      # 60-card decks from this month on are the test set; training ends two months earlier
+TRAIN_TO = "2024-01"
+
+
+def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int | None = None) -> list[dict]:
+    """Constructed tournament decks from MTGODecklistCache (MTGO leagues/challenges, melee.gg, Manatraders,
+    TopDeck): every source under ROOT's parent. Identical lists in the same format are kept once."""
+    base = os.path.dirname(root.rstrip("/")) if os.path.basename(root.rstrip("/")) == "mtgo.com" else root
+    paths = sorted(glob.glob(os.path.join(base, "*", "*", "*", "*", "*.json")))
+    seen = set()
+    tr, te = [], []
+    for p in paths:
+        if "limited" in p:
+            continue
+        name = os.path.basename(p).lower()
+        fmt = "premodern" if "premodern" in name else next((f for f in FORMATS if f in name), None)
         if not fmt:
             continue
-        month = int(p.split(os.sep)[-3])
+        parts = p.split(os.sep)
+        ym = f"{parts[-4]}-{parts[-3]}"
+        if TRAIN_TO <= ym < TEST_FROM:
+            continue                                   # gap between training and test months
         try:
             d = json.load(open(p))
         except Exception:
@@ -44,24 +59,22 @@ def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random) -> list[dict]
         for k in d.get("Decks") or []:
             cards = Counter()
             for e in k.get("Mainboard") or []:
-                c = db.get(e["CardName"])
+                c = db.get(e.get("CardName") or "")
                 if c:
-                    cards[c.name] += int(e["Count"])
+                    cards[c.name] += int(e.get("Count") or 1)
             if sum(cards.values()) < 55:
                 continue
-            out.append({"id": f"mtgo:{os.path.basename(p)}:{k.get('Player')}", "fmt": fmt, "commanders": [], "cards": dict(cards),
-                        "bracket": None, "test": month >= 5})
-    rng.shuffle(out)
-    seen, uniq = set(), []
-    for d in out:                                  # identical 75s from the same archetype say the same thing twice
-        key = (d["fmt"], tuple(sorted(n for n in d["cards"])))
-        if key in seen:
-            continue
-        seen.add(key)
-        uniq.append(d)
-    tr = [d for d in uniq if not d["test"]][: int(cap * 0.75)]
-    te = [d for d in uniq if d["test"]][: cap - len(tr)]
-    return tr + te
+            key = (fmt, frozenset(cards))
+            if key in seen:
+                continue
+            seen.add(key)
+            rec = {"id": f"mtgo:{name}:{k.get('Player')}", "fmt": fmt, "commanders": [], "cards": dict(cards),
+                   "bracket": None, "test": ym >= TEST_FROM, "date": ym}
+            (te if rec["test"] else tr).append(rec)
+    rng.shuffle(tr)
+    rng.shuffle(te)
+    nt = test_cap if test_cap is not None else max(1, cap // 5)
+    return tr[: cap - min(nt, len(te))] + te[:nt]
 
 
 def colours_of(deck, db):
@@ -174,53 +187,149 @@ def auc(scores, ex) -> float:
     return sum((p > q) + 0.5 * (p == q) for p in pos for q in neg) / (len(pos) * len(neg))
 
 
-def train(train_ex, D, epochs, seed, hidden=24, coplay_drop=0.3, lr=3e-3, experts=True):
+def train(train_ex, D, epochs, seed, hidden=24, coplay_drop=0.3, lr=3e-3, experts=True, batch=64):
+    """Pairwise ranking loss inside each deck (every mixed-in or dropped card should score below every
+    real card), on padded batches of decks."""
+    import numpy as np
     import torch
     torch.manual_seed(seed)
     T = len(cutnet.THEMES)
     E = T + 1
-    allX = torch.tensor([x for ex in train_ex for x in ex["X"]], dtype=torch.float32)
-    mu, sd = allX.mean(0), allX.std(0) + 1e-4
+    tot_n = sum(len(ex["y"]) for ex in train_ex)
+    s1 = np.zeros(D, dtype=np.float64)
+    s2 = np.zeros(D, dtype=np.float64)
+    for ex in train_ex:
+        X = np.asarray(ex["X"], dtype=np.float64)
+        s1 += X.sum(0)
+        s2 += (X * X).sum(0)
+    mu_np = s1 / tot_n
+    sd_np = np.sqrt(np.maximum(s2 / tot_n - mu_np ** 2, 0)) + 1e-4
+    mu, sd = torch.tensor(mu_np, dtype=torch.float32), torch.tensor(sd_np, dtype=torch.float32)
     W1 = torch.nn.Parameter(torch.randn(E, D, hidden) * 0.1)
     b1 = torch.nn.Parameter(torch.zeros(E, hidden))
     W2 = torch.nn.Parameter(torch.randn(E, hidden) * 0.1)
     b2 = torch.nn.Parameter(torch.zeros(E))
     G = torch.nn.Parameter(torch.tensor([[4.0, 1.0, 1.0]] * T))
     gb = torch.nn.Parameter(torch.full((T,), -1.0))
-    params = [W1, b1, W2, b2, G, gb]
-    opt = torch.optim.Adam(params, lr=lr, weight_decay=1e-4)
-    cop = None
-    for i, nm in enumerate(feature_names()):
-        if nm == "coplay":
-            cop = i
-    tens = [(torch.tensor(ex["X"], dtype=torch.float32), torch.tensor(ex["y"]), torch.tensor(ex["gate"], dtype=torch.float32))
-            for ex in train_ex]
+    opt = torch.optim.Adam([W1, b1, W2, b2, G, gb], lr=lr, weight_decay=1e-4)
+    cop = feature_names().index("coplay")
     rng = random.Random(seed)
+    order = list(range(len(train_ex)))
+    steps = epochs * ((len(order) + batch - 1) // batch)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=steps)
     for ep in range(epochs):
-        rng.shuffle(tens)
-        tot = 0.0
-        for bi in range(0, len(tens), 32):
-            loss = 0.0
-            for X, y, gi in tens[bi: bi + 32]:
-                if cop is not None and rng.random() < coplay_drop:
-                    X = X.clone()
-                    X[:, cop] = 0.0
-                    X[:, cop + 1] = 0.0
-                Xn = (X - mu) / sd
-                h = torch.relu(torch.einsum("nd,edh->enh", Xn, W1) + b1[:, None, :])
-                out = torch.einsum("enh,eh->en", h, W2) + b2[:, None]
-                g = torch.sigmoid((gi * G).sum(1) + gb) if experts else torch.zeros(T)
-                s = out[0] + (g[:, None] * out[1:]).sum(0)
-                pos, neg = s[y == 1], s[y == 0]
-                loss = loss + torch.nn.functional.softplus(neg[:, None] - pos[None, :]).mean()
-            loss = loss / len(tens[bi: bi + 32])
+        order.sort(key=lambda i: (len(train_ex[i]["y"]) // 8, rng.random()))      # similar sizes together: less padding
+        chunks = [order[i: i + batch] for i in range(0, len(order), batch)]
+        rng.shuffle(chunks)
+        tot, t0 = 0.0, time.time()
+        for ch in chunks:
+            n = max(len(train_ex[i]["y"]) for i in ch)
+            B = len(ch)
+            X = np.zeros((B, n, D), dtype=np.float32)
+            Y = np.full((B, n), -1.0, dtype=np.float32)               # -1 = padding
+            GI = np.zeros((B, T, 3), dtype=np.float32)
+            for j, i in enumerate(ch):
+                ex = train_ex[i]
+                k = len(ex["y"])
+                X[j, :k] = ex["X"]
+                Y[j, :k] = ex["y"]
+                GI[j] = ex["gate"]
+                if rng.random() < coplay_drop:
+                    X[j, :, cop] = 0.0
+                    X[j, :, cop + 1] = 0.0
+            X, Y, GI = torch.from_numpy(X), torch.from_numpy(Y), torch.from_numpy(GI)
+            Xn = (X - mu) / sd
+            h = torch.relu(torch.einsum("bnd,edh->benh", Xn, W1) + b1[None, :, None, :])
+            out = torch.einsum("benh,eh->ben", h, W2) + b2[None, :, None]
+            g = torch.sigmoid((GI * G[None]).sum(2) + gb[None]) if experts else torch.zeros(B, T)
+            sc = out[:, 0] + (g[:, :, None] * out[:, 1:]).sum(1)                 # B x n
+            pos, neg = (Y == 1).float(), (Y == 0).float()
+            pair = torch.nn.functional.softplus(sc[:, :, None] - sc[:, None, :])  # [b, i(neg), j(pos)]
+            m = neg[:, :, None] * pos[:, None, :]
+            loss = ((pair * m).sum((1, 2)) / m.sum((1, 2)).clamp(min=1)).mean()
             opt.zero_grad()
             loss.backward()
             opt.step()
-            tot += float(loss.detach()) * len(tens[bi: bi + 32])
-        print(f"  epoch {ep + 1}: loss {tot / len(tens):.4f}", flush=True)
+            sched.step()
+            tot += float(loss.detach()) * B
+        print(f"  epoch {ep + 1}: loss {tot / len(order):.4f} [{time.time() - t0:.0f}s]", flush=True)
     return {"mu": mu.tolist(), "sd": sd.tolist(), "W1": W1.detach().tolist(), "b1": b1.detach().tolist(),
             "W2": W2.detach().tolist(), "b2": b2.detach().tolist(), "G": G.detach().tolist(), "gb": gb.detach().tolist()}
+
+
+def spearman(a, b):
+    def rank(x):
+        o = sorted(range(len(x)), key=lambda i: x[i])
+        r = [0.0] * len(x)
+        i = 0
+        while i < len(o):
+            j = i
+            while j + 1 < len(o) and x[o[j + 1]] == x[o[i]]:
+                j += 1
+            for k in range(i, j + 1):
+                r[o[k]] = (i + j) / 2
+            i = j + 1
+        return r
+    ra, rb = rank(a), rank(b)
+    n = len(a)
+    ma, mb = sum(ra) / n, sum(rb) / n
+    cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    va = sum((x - ma) ** 2 for x in ra) ** 0.5
+    vb = sum((y - mb) ** 2 for y in rb) ** 0.5
+    return cov / (va * vb) if va and vb else 0.0
+
+
+def eval_loo(loo_dir, db, model, cop_c, cop_6, vecs, rng, alphas=(0.5, 1.0, 2.0)):
+    """Simulator ground truth (tools/cutnet_loo.py): per deck, how much slower the goldfish gets without
+    each card. Interaction is left out (a goldfish can't value it). For each ranker: rank correlation
+    with the slow-down, and for its K lowest-ranked cards (8 Commander, 4 60-card) how often the
+    simulator agrees they're expendable (slow-down at or below the deck's median) and how often they're
+    among the deck's most important quarter."""
+    import glob as _g
+    rows = []
+    for p in sorted(_g.glob(os.path.join(loo_dir, "values-*.jsonl"))):
+        rows += [json.loads(l) for l in open(p)]
+    rows = list({r["id"]: r for r in rows}.values())
+    if not rows:
+        return None
+    out = {}
+    for kind in ("commander", "60"):
+        rs = [r for r in rows if (r["fmt"] == "commander") == (kind == "commander")]
+        stats = {}
+        for r in rs:
+            cop = cop_c if kind == "commander" else cop_6
+            v = deckai.DeckView(r["commanders"], r["cards"], db, r.get("bracket") if kind == "commander" else None)
+            ctx = cutnet.DeckCtx(v, "commander" if kind == "commander" else r["fmt"], cop, vecs)
+            cards = ctx.nonland
+            if len(cards) < 10:
+                continue
+            names = [c.name for c in cards]
+            s, _ = model.scores([cutnet.features(ctx, c) for c in cards], ctx.gate_input())
+            sb = cutnet.staple_blend(s, cards, cop)
+            fo = {c["name"]: c["score"] for c in deckai.cut_scores(v, cop, edh=None, use_model=False)}
+            rankers = {"model+staples": dict(zip(names, sb)), "model": dict(zip(names, list(map(float, s)))), "formula": fo,
+                       "popularity": {n: -(db.get(n).edhrec_rank or 30000) for n in names},
+                       "random": {n: rng.random() for n in names}}
+            for al in alphas:
+                rankers[f"blend{al:g}"] = dict(zip(names, cutnet.with_formula(sb, [fo.get(n, 0.0) for n in names], al)))
+            inter = set(r.get("interaction") or [])
+            ev = [n for n in names if n in r["delta"] and n not in inter]
+            if len(ev) < (10 if kind == "commander" else 6):
+                continue
+            dl = [r["delta"][n] for n in ev]
+            med = sorted(dl)[len(dl) // 2]
+            q75 = sorted(dl)[int(len(dl) * 0.75)]
+            K = 8 if kind == "commander" else 4
+            for k, sc in rankers.items():
+                st = stats.setdefault(k, {"rho": [], "safe": [], "harmful": [], "lost": []})
+                st["rho"].append(spearman([sc.get(n, 0.0) for n in ev], dl))
+                low = sorted(ev, key=lambda n: sc.get(n, 0.0))[:K]
+                st["safe"].append(sum(r["delta"][n] <= med for n in low) / K)
+                st["harmful"].append(sum(r["delta"][n] >= q75 and r["delta"][n] > 0 for n in low) / K)
+                st["lost"].append(sum(r["delta"][n] for n in low) / max(1e-9, r["base"]))
+        out[kind] = {"decks": len(next(iter(stats.values()))["rho"]) if stats else 0,
+                     **{k: {m: round(sum(x) / len(x), 4) for m, x in st.items()} for k, st in stats.items()}}
+    return out
 
 
 def feature_names():
@@ -240,13 +349,19 @@ def main():
     ap.add_argument("--mtgo", required=True)
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "cutnet.json"))
     ap.add_argument("--bench", default=os.path.join(ROOT, "bench", "cutnet.json"))
-    ap.add_argument("--max60", type=int, default=5000)
+    ap.add_argument("--max60", type=int, default=150000, help="60-card training decks")
+    ap.add_argument("--test60", type=int, default=3000)
+    ap.add_argument("--testcmd", type=int, default=2000)
+    ap.add_argument("--coplay-sample", type=int, default=30000, help="decks per family used to count co-play")
+    ap.add_argument("--loo", default=os.path.join(ROOT, "bench", "loo"))
+    ap.add_argument("--save-coplay", default="", help="pickle the training co-play here (for tools/cutnet_loo scoring)")
     ap.add_argument("--maxcmd", type=int, default=0)
     ap.add_argument("--epochs", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--no-experts", action="store_true", help="ablation: the general expert only")
     ap.add_argument("--ver-weight", type=int, default=8, help="how many times each upgrade pair is seen per epoch")
     ap.add_argument("--coplay60", default="", help="also write co-play data for 60-card decks here")
+    ap.add_argument("--coplaycmd", default="", help="also write co-play data for Commander decks here")
     a = ap.parse_args()
     rng = random.Random(a.seed)
     t0 = time.time()
@@ -259,13 +374,23 @@ def main():
     if a.maxcmd:
         rng.shuffle(cmd)
         cmd = cmd[: a.maxcmd]
-    m60 = load_mtgo(a.mtgo, db, a.max60, rng)
+    m60 = load_mtgo(a.mtgo, db, a.max60 + a.test60, rng, test_cap=a.test60)
+    tcmd = [d for d in cmd if d["test"]]
+    rng.shuffle(tcmd)
+    keep_t = {d["id"] for d in tcmd[: a.testcmd]} | {d["id"] for d in tcmd if d.get("src") == "edhrec-average"}
+    cmd = [d for d in cmd if not d["test"] or d["id"] in keep_t]
     print(f"decks: {len(cmd)} Commander ({sum(d['test'] for d in cmd)} test), {len(m60)} 60-card "
           f"({sum(d['test'] for d in m60)} test) [{time.time() - t0:.0f}s]", flush=True)
     tr_c, tr_6 = [d for d in cmd if not d["test"]], [d for d in m60 if not d["test"]]
     # the page ships each card's top-40 partners only (CoPlay.compact), so train and test on the same
-    cop_c = deckai.CoPlay(data=deckai.CoPlay([set(d["cards"]) | set(d["commanders"]) for d in tr_c]).compact())
-    cop_6 = deckai.CoPlay(data=deckai.CoPlay([set(d["cards"]) for d in tr_6]).compact())
+    smp = lambda ds: rng.sample(ds, min(len(ds), a.coplay_sample))  # noqa: E731
+    cop_c = deckai.CoPlay(data=deckai.CoPlay([set(d["cards"]) | set(d["commanders"]) for d in smp(tr_c)]).compact())
+    print(f"  co-play (Commander) [{time.time() - t0:.0f}s]", flush=True)
+    cop_6 = deckai.CoPlay(data=deckai.CoPlay([set(d["cards"]) for d in smp(tr_6)]).compact())
+    print(f"  co-play (60-card) [{time.time() - t0:.0f}s]", flush=True)
+    if a.save_coplay:
+        import pickle
+        pickle.dump({"c": cop_c.compact(), "6": cop_6.compact()}, open(a.save_coplay, "wb"))
     vecs = None
     p = os.path.join(ROOT, "data", "cardvec.json")
     if os.path.exists(p):
@@ -277,10 +402,19 @@ def main():
         is_c = d["fmt"] == "commander"
         ex = make_example(d, db, pool_c if is_c else pool_6, rng, cop_c if is_c else cop_6, vecs, 8 if is_c else 4)
         if ex:
+            import numpy as np
+            ex["X"] = np.asarray(ex["X"], dtype=np.float32)
+            ex["gate"] = np.asarray(ex["gate"], dtype=np.float32)
+            if not d["test"]:
+                ex.pop("v", None)                      # only the test decks need the DeckView (formula baseline)
             exs["test" if d["test"] else "train"].append(ex)
-        if i % 1000 == 0:
+        if i % 5000 == 0:
             print(f"  examples {i}/{len(cmd) + len(m60)} [{time.time() - t0:.0f}s]", flush=True)
     vers = version_examples([d for d in cmd if d.get("src") == "edhrec-average"], db, cop_c, vecs)
+    for e in vers:
+        import numpy as np
+        e["X"] = np.asarray(e["X"], dtype=np.float32)
+        e["gate"] = np.asarray(e["gate"], dtype=np.float32)
     exs["train"] += [e for e in vers if not e["test"]] * a.ver_weight
     vtest = [e for e in vers if e["test"]]
     print(f"upgrade pairs: {len(vers) - len(vtest)} train, {len(vtest)} test", flush=True)
@@ -307,9 +441,9 @@ def main():
             rows["shipped"].append(prec_at_k(dict(zip(ex["names"], cutnet.staple_blend(s, [db.get(n) for n in ex["names"]], cop))), ex))
             bs = baseline_scores(ex, cop)
             ps = {n: (-(db.get(n).edhrec_rank or 30000)) for n in ex["names"]}
-            Xn = [list(x) for x in ex["X"]]
-            for x in Xn:
-                x[ci] = x[ci + 1] = 0.0
+            Xn = ex["X"].copy()
+            Xn[:, ci] = 0.0
+            Xn[:, ci + 1] = 0.0
             rows["formula_no_coplay"].append(prec_at_k(baseline_scores(ex, None), ex))
             rows["model_no_coplay"].append(prec_at_k(dict(zip(ex["names"], model.scores(Xn, ex["gate"])[0].tolist())), ex))
             rs = {n: rng.random() for n in ex["names"]}
@@ -339,18 +473,30 @@ def main():
             rows[k].append(prec_at_k(sc, ex))
     res["upgrade_cuts"] = {"pairs": len(vtest), "cut_precision": {k: round(sum(x) / max(1, len(x)), 4) for k, x in rows.items()}}
     print("upgrade cuts", res["upgrade_cuts"], flush=True)
+    lo = eval_loo(a.loo, db, model, cop_c, cop_6, vecs, rng)
+    if lo:
+        res["simulator_leave_one_out"] = lo
+        print("leave-one-out", json.dumps(lo, indent=1), flush=True)
     res["setup"] = {"decoys": "8 per Commander deck, 4 per 60-card deck; popular nonland cards in the deck's colours "
                               "(Commander) or format and colours (60-card) that the deck didn't play",
                     "metric": "cut precision = share of the K lowest-scored cards that are decoys (K = number of decoys); "
                               "auc = chance a real card scores above a decoy",
-                    "split": "Commander: by commander (test commanders never in training); 60-card: train Jan-Apr 2024, test May-Jun 2024",
+                    "split": f"Commander: by commander (test commanders never in training); 60-card: train before {TRAIN_TO}, test from {TEST_FROM}",
+                    "simulator_leave_one_out": "tools/cutnet_loo.py: each nonland card of held-out decks replaced by a blank, "
+                                               "goldfished on the same shuffles; rho = rank correlation of the keep score with the "
+                                               "slow-down; safe = share of the K lowest-ranked cards whose removal costs no more than the "
+                                               "deck's median card; harmful = share among the deck's most important quarter; lost = their "
+                                               "summed slow-down relative to the deck's speed (interaction excluded)",
                     "upgrade_cuts": "EDHREC average decks of held-out commanders: in each bracket's list, the cards the next "
                                     "bracket's list drops should rank lowest (K = number dropped)",
                     "formula": "goldfish.deckai.cut_scores with co-play from the training decks, no EDHREC data",
                     "train_decks": len(exs["train"])}
     json.dump(w, open(a.out, "w"))
-    if a.coplay60:                                 # the page's co-play data for 60-card decks: every deck loaded
-        json.dump(deckai.CoPlay([set(d["cards"]) for d in m60]).compact(), open(a.coplay60, "w"))
+    if a.coplay60:                                 # the page's co-play data for 60-card decks
+        json.dump(deckai.CoPlay([set(d["cards"]) for d in smp(m60)]).compact(), open(a.coplay60, "w"))
+    if a.coplaycmd:
+        json.dump(deckai.CoPlay([set(d["cards"]) | set(d["commanders"]) for d in smp([d for d in cmd if d.get("src") == "archidekt"])]).compact(),
+                  open(a.coplaycmd, "w"))
         print(f"wrote {a.coplay60} ({os.path.getsize(a.coplay60) // 1024} KB)")
     os.makedirs(os.path.dirname(a.bench), exist_ok=True)
     json.dump(res, open(a.bench, "w"), indent=1)

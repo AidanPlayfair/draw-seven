@@ -1,168 +1,480 @@
 {
  "commander": {
-  "decks": 1135,
+  "decks": 2171,
   "cut_precision": {
-   "shipped": 0.4439,
-   "model": 0.4483,
-   "model_no_coplay": 0.3865,
-   "formula": 0.2434,
-   "formula_no_coplay": 0.1987,
-   "popularity": 0.1149,
-   "random": 0.1121
+   "shipped": 0.4703,
+   "model": 0.4741,
+   "model_no_coplay": 0.3649,
+   "formula": 0.256,
+   "formula_no_coplay": 0.1878,
+   "popularity": 0.119,
+   "random": 0.1109
   },
   "auc": {
-   "model": 0.8183,
-   "formula": 0.6668,
-   "popularity": 0.5285
+   "model": 0.8346,
+   "formula": 0.6778,
+   "popularity": 0.5223
   },
   "by_theme": {
    "artifacts": {
-    "decks": 199,
-    "model": 0.421,
-    "formula": 0.258
+    "decks": 355,
+    "model": 0.448,
+    "formula": 0.252
    },
    "blink": {
-    "decks": 29,
-    "model": 0.375,
-    "formula": 0.198
+    "decks": 58,
+    "model": 0.416,
+    "formula": 0.228
    },
    "cheat": {
-    "decks": 203,
-    "model": 0.428,
-    "formula": 0.224
+    "decks": 456,
+    "model": 0.448,
+    "formula": 0.238
    },
    "counters": {
-    "decks": 271,
-    "model": 0.46,
-    "formula": 0.268
+    "decks": 484,
+    "model": 0.484,
+    "formula": 0.271
    },
    "draw": {
-    "decks": 274,
-    "model": 0.43,
-    "formula": 0.244
+    "decks": 511,
+    "model": 0.459,
+    "formula": 0.248
    },
    "enchantments": {
-    "decks": 64,
-    "model": 0.52,
-    "formula": 0.24
+    "decks": 140,
+    "model": 0.526,
+    "formula": 0.261
    },
    "graveyard": {
-    "decks": 405,
-    "model": 0.428,
-    "formula": 0.242
-   },
-   "landfall": {
-    "decks": 68,
-    "model": 0.469,
-    "formula": 0.219
-   },
-   "lifegain": {
-    "decks": 186,
-    "model": 0.44,
-    "formula": 0.243
-   },
-   "sacrifice": {
-    "decks": 86,
-    "model": 0.439,
-    "formula": 0.237
-   },
-   "spells": {
-    "decks": 142,
-    "model": 0.425,
-    "formula": 0.219
-   },
-   "tokens": {
-    "decks": 597,
-    "model": 0.449,
+    "decks": 790,
+    "model": 0.47,
     "formula": 0.251
    },
+   "landfall": {
+    "decks": 147,
+    "model": 0.494,
+    "formula": 0.251
+   },
+   "lifegain": {
+    "decks": 379,
+    "model": 0.466,
+    "formula": 0.248
+   },
+   "sacrifice": {
+    "decks": 205,
+    "model": 0.451,
+    "formula": 0.264
+   },
+   "spells": {
+    "decks": 277,
+    "model": 0.481,
+    "formula": 0.237
+   },
+   "tokens": {
+    "decks": 1179,
+    "model": 0.478,
+    "formula": 0.263
+   },
    "tribe": {
-    "decks": 492,
-    "model": 0.476,
-    "formula": 0.277
+    "decks": 801,
+    "model": 0.52,
+    "formula": 0.296
    },
    "voltron": {
-    "decks": 159,
-    "model": 0.454,
-    "formula": 0.258
+    "decks": 285,
+    "model": 0.483,
+    "formula": 0.247
    }
   }
  },
  "60": {
-  "decks": 1499,
+  "decks": 2998,
   "cut_precision": {
-   "shipped": 0.7787,
-   "model": 0.784,
-   "model_no_coplay": 0.5515,
-   "formula": 0.6693,
-   "formula_no_coplay": 0.25,
-   "popularity": 0.2348,
-   "random": 0.244
+   "shipped": 0.7147,
+   "model": 0.7217,
+   "model_no_coplay": 0.5635,
+   "formula": 0.5346,
+   "formula_no_coplay": 0.2859,
+   "popularity": 0.2317,
+   "random": 0.2301
   },
   "auc": {
-   "model": 0.9257,
-   "formula": 0.8667,
-   "popularity": 0.5164
+   "model": 0.9063,
+   "formula": 0.7977,
+   "popularity": 0.5114
   },
   "by_theme": {
    "artifacts": {
-    "decks": 81,
-    "model": 0.735,
-    "formula": 0.667
+    "decks": 171,
+    "model": 0.675,
+    "formula": 0.588
+   },
+   "blink": {
+    "decks": 55,
+    "model": 0.65,
+    "formula": 0.509
    },
    "cheat": {
-    "decks": 155,
-    "model": 0.863,
-    "formula": 0.679
+    "decks": 191,
+    "model": 0.726,
+    "formula": 0.602
    },
    "counters": {
-    "decks": 36,
-    "model": 0.736,
-    "formula": 0.646
+    "decks": 97,
+    "model": 0.652,
+    "formula": 0.526
+   },
+   "enchantments": {
+    "decks": 23,
+    "model": 0.783,
+    "formula": 0.38
    },
    "graveyard": {
-    "decks": 442,
-    "model": 0.79,
-    "formula": 0.692
+    "decks": 889,
+    "model": 0.716,
+    "formula": 0.548
+   },
+   "landfall": {
+    "decks": 30,
+    "model": 0.733,
+    "formula": 0.567
    },
    "lifegain": {
-    "decks": 42,
-    "model": 0.833,
-    "formula": 0.738
+    "decks": 138,
+    "model": 0.654,
+    "formula": 0.476
+   },
+   "sacrifice": {
+    "decks": 26,
+    "model": 0.538,
+    "formula": 0.538
    },
    "spells": {
-    "decks": 222,
-    "model": 0.801,
-    "formula": 0.702
+    "decks": 458,
+    "model": 0.752,
+    "formula": 0.553
    },
    "tokens": {
-    "decks": 114,
-    "model": 0.818,
-    "formula": 0.737
+    "decks": 332,
+    "model": 0.692,
+    "formula": 0.512
    },
    "tribe": {
-    "decks": 176,
-    "model": 0.835,
-    "formula": 0.656
+    "decks": 313,
+    "model": 0.77,
+    "formula": 0.591
    }
   }
  },
  "upgrade_cuts": {
   "pairs": 165,
   "cut_precision": {
-   "shipped": 0.3758,
-   "model": 0.3755,
-   "formula": 0.3213,
+   "shipped": 0.37,
+   "model": 0.3659,
+   "formula": 0.3393,
    "popularity": 0.3809,
-   "random": 0.2342
+   "random": 0.2205
+  }
+ },
+ "simulator_leave_one_out": {
+  "commander": {
+   "decks": 30,
+   "shipped": {
+    "rho": 0.1069,
+    "safe": 0.5375,
+    "harmful": 0.2208,
+    "lost": 0.0626
+   },
+   "model": {
+    "rho": 0.1109,
+    "safe": 0.5375,
+    "harmful": 0.2208,
+    "lost": 0.063
+   },
+   "formula": {
+    "rho": 0.1555,
+    "safe": 0.6542,
+    "harmful": 0.1708,
+    "lost": 0.0416
+   },
+   "popularity": {
+    "rho": -0.0144,
+    "safe": 0.5292,
+    "harmful": 0.25,
+    "lost": 0.0667
+   },
+   "random": {
+    "rho": 0.0269,
+    "safe": 0.5708,
+    "harmful": 0.2167,
+    "lost": 0.061
+   }
+  },
+  "60": {
+   "decks": 8,
+   "shipped": {
+    "rho": 0.2159,
+    "safe": 0.8125,
+    "harmful": 0.1562,
+    "lost": 0.0643
+   },
+   "model": {
+    "rho": 0.2184,
+    "safe": 0.8125,
+    "harmful": 0.1562,
+    "lost": 0.0643
+   },
+   "formula": {
+    "rho": 0.2952,
+    "safe": 0.8438,
+    "harmful": 0.125,
+    "lost": 0.0522
+   },
+   "popularity": {
+    "rho": 0.2075,
+    "safe": 0.6562,
+    "harmful": 0.25,
+    "lost": 0.0973
+   },
+   "random": {
+    "rho": -0.0634,
+    "safe": 0.5938,
+    "harmful": 0.2812,
+    "lost": 0.1006
+   }
   }
  },
  "setup": {
   "decoys": "8 per Commander deck, 4 per 60-card deck; popular nonland cards in the deck's colours (Commander) or format and colours (60-card) that the deck didn't play",
   "metric": "cut precision = share of the K lowest-scored cards that are decoys (K = number of decoys); auc = chance a real card scores above a decoy",
-  "split": "Commander: by commander (test commanders never in training); 60-card: train Jan-Apr 2024, test May-Jun 2024",
+  "split": "Commander: by commander (test commanders never in training); 60-card: train before 2024-01, test from 2024-03",
+  "simulator_leave_one_out": "tools/cutnet_loo.py: each nonland card of held-out decks replaced by a blank, goldfished on the same shuffles; rho = rank correlation of the keep score with the slow-down; safe = share of the K lowest-ranked cards whose removal costs no more than the deck's median card; harmful = share among the deck's most important quarter; lost = their summed slow-down relative to the deck's speed (interaction excluded)",
   "upgrade_cuts": "EDHREC average decks of held-out commanders: in each bracket's list, the cards the next bracket's list drops should rank lowest (K = number dropped)",
   "formula": "goldfish.deckai.cut_scores with co-play from the training decks, no EDHREC data",
-  "train_decks": 10653
+  "train_decks": 165170
+ },
+ "same_decks_old_vs_new": {
+  "note": "both models on the same held-out decks (fresh decoys), with the staple bonus",
+  "commander": {
+   "decks": 1981,
+   "old": 0.4112,
+   "new": 0.4453,
+   "formula": 0.2481,
+   "popularity": 0.1152
+  },
+  "60": {
+   "decks": 3000,
+   "old": 0.6641,
+   "new": 0.7124,
+   "formula": 0.5413,
+   "popularity": 0.229
+  },
+  "upgrade_cuts": {
+   "pairs": 165,
+   "old": 0.3828,
+   "new": 0.37
+  },
+  "leave_one_out_old": {
+   "commander": {
+    "decks": 49,
+    "shipped": {
+     "rho": 0.1263,
+     "safe": 0.574,
+     "harmful": 0.1939,
+     "lost": 0.064
+    },
+    "model": {
+     "rho": 0.1346,
+     "safe": 0.5791,
+     "harmful": 0.1913,
+     "lost": 0.0642
+    },
+    "formula": {
+     "rho": 0.1612,
+     "safe": 0.6429,
+     "harmful": 0.176,
+     "lost": 0.0459
+    },
+    "popularity": {
+     "rho": 0.0098,
+     "safe": 0.5459,
+     "harmful": 0.227,
+     "lost": 0.0673
+    },
+    "random": {
+     "rho": 0.0145,
+     "safe": 0.5383,
+     "harmful": 0.2577,
+     "lost": 0.0759
+    }
+   },
+   "60": {
+    "decks": 18,
+    "shipped": {
+     "rho": 0.2142,
+     "safe": 0.6944,
+     "harmful": 0.2222,
+     "lost": 0.0937
+    },
+    "model": {
+     "rho": 0.2052,
+     "safe": 0.7361,
+     "harmful": 0.1944,
+     "lost": 0.0873
+    },
+    "formula": {
+     "rho": 0.2158,
+     "safe": 0.7639,
+     "harmful": 0.1806,
+     "lost": 0.0734
+    },
+    "popularity": {
+     "rho": 0.0607,
+     "safe": 0.6389,
+     "harmful": 0.3194,
+     "lost": 0.1118
+    },
+    "random": {
+     "rho": -0.0952,
+     "safe": 0.5972,
+     "harmful": 0.3056,
+     "lost": 0.0995
+    }
+   }
+  }
+ },
+ "shipped_blend": {
+  "note": "what the page uses: model (with staple bonus) + 1.0 x the formula, each standardised per deck",
+  "decoys_commander": {
+   "decks": 1981,
+   "new": 0.4452,
+   "formula": 0.2482,
+   "popularity": 0.1152,
+   "new+formula0.5": 0.4305,
+   "new+formula1": 0.396,
+   "new+formula2": 0.3509
+  },
+  "decoys_60": {
+   "decks": 3000,
+   "new": 0.7124,
+   "formula": 0.5413,
+   "popularity": 0.229,
+   "new+formula0.5": 0.6983,
+   "new+formula1": 0.6685,
+   "new+formula2": 0.6307
+  },
+  "upgrade_cuts": {
+   "pairs": 165,
+   "new": 0.37,
+   "formula": 0.3393,
+   "new+formula0.5": 0.373,
+   "new+formula1": 0.3652,
+   "new+formula2": 0.3561
+  },
+  "simulator_leave_one_out": {
+   "commander": {
+    "decks": 49,
+    "model+staples": {
+     "rho": 0.1254,
+     "safe": 0.551,
+     "harmful": 0.2143,
+     "lost": 0.0665
+    },
+    "model": {
+     "rho": 0.1336,
+     "safe": 0.5587,
+     "harmful": 0.2092,
+     "lost": 0.0654
+    },
+    "formula": {
+     "rho": 0.1612,
+     "safe": 0.6429,
+     "harmful": 0.176,
+     "lost": 0.0459
+    },
+    "popularity": {
+     "rho": 0.0098,
+     "safe": 0.5459,
+     "harmful": 0.227,
+     "lost": 0.0673
+    },
+    "random": {
+     "rho": 0.0145,
+     "safe": 0.5383,
+     "harmful": 0.2577,
+     "lost": 0.0759
+    },
+    "blend0.5": {
+     "rho": 0.1548,
+     "safe": 0.5944,
+     "harmful": 0.1786,
+     "lost": 0.0563
+    },
+    "blend1": {
+     "rho": 0.1664,
+     "safe": 0.6122,
+     "harmful": 0.1786,
+     "lost": 0.0528
+    },
+    "blend2": {
+     "rho": 0.171,
+     "safe": 0.6199,
+     "harmful": 0.1786,
+     "lost": 0.0504
+    }
+   },
+   "60": {
+    "decks": 35,
+    "model+staples": {
+     "rho": 0.0745,
+     "safe": 0.6643,
+     "harmful": 0.2571,
+     "lost": 0.1006
+    },
+    "model": {
+     "rho": 0.0817,
+     "safe": 0.6714,
+     "harmful": 0.2357,
+     "lost": 0.0989
+    },
+    "formula": {
+     "rho": 0.1547,
+     "safe": 0.6857,
+     "harmful": 0.2214,
+     "lost": 0.0812
+    },
+    "popularity": {
+     "rho": 0.0435,
+     "safe": 0.6286,
+     "harmful": 0.2857,
+     "lost": 0.1006
+    },
+    "random": {
+     "rho": 0.0081,
+     "safe": 0.6286,
+     "harmful": 0.2857,
+     "lost": 0.0962
+    },
+    "blend0.5": {
+     "rho": 0.0653,
+     "safe": 0.6643,
+     "harmful": 0.2571,
+     "lost": 0.1014
+    },
+    "blend1": {
+     "rho": 0.0601,
+     "safe": 0.6857,
+     "harmful": 0.2357,
+     "lost": 0.0854
+    },
+    "blend2": {
+     "rho": 0.0767,
+     "safe": 0.6786,
+     "harmful": 0.2286,
+     "lost": 0.0858
+    }
+   }
+  }
  }
 }

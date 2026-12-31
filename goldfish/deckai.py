@@ -698,8 +698,6 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         inc = ((edh or {}).get(c.name) or {}).get("inclusion", 0.0)
         em = eff_mv(c)
         s = 0.6 * len(on_plan) + 1.2 * len(roles) + 1.4 * co - 0.2 * max(0, em - 4) + 0.8 * pop + 3.0 * inc
-        if keep.get(c.name):                             # the trained theme experts (goldfish/cutnet.py) decide the order
-            s = keep[c.name]["score"] + 1.0 * inc
         if c.game_changer:
             s += 1.0
         interaction = bool(roles & {"removal", "counterspell", "board wipe", "protection"})
@@ -723,6 +721,11 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         out.append({"name": c.name, "score": round(s, 3), "keep_for": protected, "why": why, "mv": c.mv, "type": c.type_line,
                     "experts": keep[c.name]["experts"] if keep.get(c.name) else None,
                     "text": re.sub(r"\s+", " ", (c.oracle or ""))[:200]})
+    if keep:                                             # trained theme experts + this formula (goldfish/cutnet.py)
+        from .cutnet import with_formula
+        both = [x for x in out if x["name"] in keep]
+        for x, s2 in zip(both, with_formula([keep[x["name"]]["score"] for x in both], [x["score"] for x in both])):
+            x["score"] = round(s2, 3)
     out.sort(key=lambda x: x["score"])
     return out
 
