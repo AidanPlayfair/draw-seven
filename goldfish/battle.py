@@ -733,11 +733,64 @@ def normalise(e: dict) -> dict:
     return e
 
 
+_PATTERNS: list | None = None
+
+
+def patterns() -> list:
+    """Checked text patterns added per set (data/patterns.json, drafted by tools/draft_patterns.py)."""
+    global _PATTERNS
+    if _PATTERNS is None:
+        import json
+        import os
+        rows = []
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "patterns.json")
+        try:
+            if os.path.exists(path):
+                with open(path) as f:
+                    rows = json.load(f)
+            else:
+                from .net import IN_BROWSER, fetch
+                if IN_BROWSER:
+                    rows = json.loads(fetch(os.environ.get("GOLDFISH_SITE", "") + "data/patterns.json"))
+        except Exception:
+            rows = []
+        _PATTERNS = []
+        for r in rows if isinstance(rows, list) else []:
+            try:
+                _PATTERNS.append((re.compile(r["re"]), r["set"]))
+            except (re.error, KeyError, TypeError):
+                pass
+    return _PATTERNS
+
+
+def _fill(v, m):
+    """A pattern's value with $1, $2 ... replaced by the matched numbers ("two" -> 2, x -> X_GUESS)."""
+    if isinstance(v, str) and re.fullmatch(r"\$\d", v):
+        return num(m.group(int(v[1:])))
+    if isinstance(v, list):
+        return [_fill(x, m) for x in v]
+    if isinstance(v, dict):
+        return {k: _fill(x, m) for k, x in v.items()}
+    return v
+
+
+def apply_patterns(e: dict, live: str, pats: list | None = None) -> dict:
+    for rx, sets in (patterns() if pats is None else pats):
+        m = rx.search(live)
+        if m:
+            for k, v in sets.items():
+                if k not in e:
+                    e[k] = _fill(v, m)
+    return e
+
+
 def read(c) -> dict:
     if c is None:
         return {}
     e = _read(c.name, c.type_line or "", c.oracle or "", c.power, c.toughness, tuple(c.keywords or ()),
               c.mana_cost or "", c.mv)
+    if patterns():
+        e = apply_patterns(dict(e), text(c))
     fix = overrides().get(c.name) or overrides().get(c.name.split(" // ")[0]) or EXTRA.get(c.name)
     if fix:
         e = {**e, **normalise(fix)}

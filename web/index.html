@@ -149,12 +149,18 @@
     </select>
     <div class="row tight">
       <button class="ghost" id="genprof" type="button">Generate profile from deck</button>
-      <button class="ghost" id="aiprof" type="button">Add lines with on-device AI</button>
-      <select id="aimodel" aria-label="AI model" style="flex:1 1 150px">
-        <option value="auto">Auto: biggest model that fits this device</option>
-      </select>
     </div>
-    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile. It also happens automatically on Run when no profile is picked. The AI button then has the biggest open-source model your device can run (in the browser, nothing leaves it) add deck-specific lines, following <a href="https://github.com/AidanPlayfair/draw-seven/blob/main/docs/PROFILE_GUIDE.md" target="_blank" rel="noopener">the profile guide</a>; every line it writes is checked against your deck before it's kept.</p>
+    <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile: win lines, combos, tutors and mana, read from the cards with no AI. It also happens automatically on Run when no profile is picked.</p>
+    <details id="aibox">
+      <summary>On-device AI (optional, experimental)</summary>
+      <p class="hint">Not needed for anything above. In our tests the rules engine read cards more accurately than the AI models (<a href="https://github.com/AidanPlayfair/draw-seven/blob/main/bench/README.md" target="_blank" rel="noopener">benchmarks</a>), so the AI only runs when you press a button. It runs in your browser with WebGPU; nothing leaves your device.</p>
+      <div class="row tight">
+        <button class="ghost" id="aiprof" type="button">Add lines with on-device AI</button>
+        <select id="aimodel" aria-label="AI model" style="flex:1 1 150px">
+          <option value="auto">Auto: biggest model that fits this device</option>
+        </select>
+      </div>
+    </details>
     <details>
       <summary>Edit profile</summary>
       <textarea id="profile" rows="14" spellcheck="false" autocomplete="off"></textarea>
@@ -199,6 +205,10 @@
     </div>
 
     <div class="pane on" id="pane-analyze">
+      <label for="ask">What do you want from this deck? <span class="hint">— optional, in your own words: "casual, under $150, no tutors", "more tokens, no board wipes"</span></label>
+      <textarea id="ask" rows="2" spellcheck="true" placeholder="e.g. bracket 3, cards under $10, lean into sacrifice"></textarea>
+      <div class="chips" id="askchips" style="margin-top:6px"></div>
+      <p class="hint" id="askstat"></p>
       <label for="bracket">Bracket <span class="hint">— recommendations and the optimized list stay within its Game Changer, fast-mana and two-card-combo limits</span></label>
       <select id="bracket">
         <option value="auto">Auto: the bracket your deck is in now</option>
@@ -290,7 +300,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/handcheck.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/handcheck.py", "goldfish/intent.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -320,6 +330,7 @@ onmessage = async (e) => {
   await ready;
   const { id, file, req } = e.data;
   if (file) { postMessage({ id, text: py.FS.readFile("/app/" + file, { encoding: "utf8" }) }); return; }
+  if (req && req.command === "advice" && !self.npReady) { try { await py.loadPackage("numpy"); } catch {} self.npReady = true; }   // card similarity
   py.globals.set("REQ", py.toPy(req));
   try { postMessage({ id, res: JSON.parse(py.runPython("handle(REQ)")) }); }
   catch (err) { postMessage({ id, res: { out: "", log: "Error: " + err } }); }
@@ -397,7 +408,6 @@ function memoryBudgetMB() {
 // Magic fine-tunes (newest first); each reuses the stock WebLLM library of its base model
 const HF = "https://huggingface.co/Skelletunes/";
 const TUNED = [
-  { id: "draw-seven-qwen3-8b-MLC", base: /^Qwen3-8B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 8B (advice)" },
   { id: "draw-seven-qwen3-4b-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B" },      // best at reading cards
   { id: "draw-seven-qwen3-4b-v2-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B v2 (advice)" },
 ];
@@ -843,7 +853,7 @@ async function analyze() {
   if (t16) $("r-suggest").insertAdjacentHTML("beforeend", drawTop16(t16));
   tabState("suggest", sg || t16 ? "done" : "err");
   say("Finding what this list is missing…");
-  ADV = await one(Math.min(1, n - 1), "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked });
+  ADV = await one(Math.min(1, n - 1), "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked, request: ASK });
   if (ADV) drawAdvice(ADV);
 
   if ($("skipmull").checked) { note("r-mulligan", "Skipped (More settings)."); tabState("mulligan", "done"); }
@@ -896,7 +906,7 @@ async function analyze() {
         drawOptimize({ meta, plan, cmp, values }); tabState("optimize", "done");
         if (ADV) {
           const vals = Object.fromEntries(values.map((v) => [v.card, v.delta[T - 1]]));
-          const again = await one(0, "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked, values: vals });
+          const again = await one(0, "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked, values: vals, request: ASK });
           if (again) { again.measured = true; ADV = again; drawAdvice(ADV); }
         }
       }
@@ -905,6 +915,47 @@ async function analyze() {
   say("Done");
 }
 
+
+// ---------- plain-English requests (goldfish/intent.py) ----------
+let ASK = null, askTimer = null;
+function askChips(d) {
+  $("askchips").innerHTML = (d && d.labels.length) ? d.labels.map((l) => `<span class="chip in">${esc(l)}</span>`).join("") : "";
+}
+async function readAsk(withModel) {
+  const text = $("ask").value.trim();
+  if (!text) { ASK = null; askChips(null); $("askstat").textContent = ""; return null; }
+  let d = await one(0, "intent", "", { text });
+  if (!d) return null;
+  if (withModel && d.leftover) {
+    try {
+      if (!llm) { $("askstat").textContent = "Loading the on-device AI…"; llm = await loadModel("auto"); llmModel = "auto"; }
+      const r = await llm.eng.chat.completions.create({ temperature: 0, max_tokens: 120,
+        messages: [{ role: "system", content: d.prompt.system }, { role: "user", content: d.prompt.user + (/qwen3/i.test(llm.id) ? " /no_think" : "") }] });
+      d = (await one(0, "intent", "", { text, model: r.choices[0].message.content || "" })) || d;
+    } catch (e) { $("askstat").textContent = "The AI couldn't run: " + e.message; }
+  }
+  askChips(d);
+  $("askstat").innerHTML = d.leftover
+    ? `Not understood yet. Try words like "bracket 3", "under $100", "no tutors", "more tokens"` + (navigator.gpu ? ` — or <button class="link" id="askai">let the on-device AI read it</button>.` : ".")
+    : (d.labels.length ? "Applied when you press Run." : "");
+  const b = $("askai"); if (b) b.onclick = () => readAsk(true);
+  return d;
+}
+$("ask").addEventListener("input", () => { clearTimeout(askTimer); askTimer = setTimeout(() => readAsk(false), 400); });
+async function applyAsk() {
+  const d = await readAsk(false);
+  if (!d) { ASK = null; return; }
+  const s = d.settings;
+  ASK = { focus: s.focus || [], drop: s.drop || [], avoid: s.avoid || [] };
+  const br = s.bracket || d.bracket;
+  if (br) $("bracket").value = String(br);
+  const cb = s.card_budget || d.card_budget;
+  if (cb) $("oprice").value = cb;
+  if (s.nogc) $("onogc").checked = true;
+  const mi = s.min_interaction ?? d.min_interaction;
+  if (mi != null) $("mininter").value = mi;
+  if (s.max_swaps) $("maxswaps").value = s.max_swaps;
+}
 
 // ---------- deck-specific gaps, fills and cuts (goldfish/deckai.py) ----------
 let ADV = null;
@@ -916,65 +967,29 @@ function drawAdvice(d) {
   h += th.length ? `<p class="lead">Plan the deck is built around: ${th.join("; ")}</p>` : `<p class="hint">No strong card-type or mechanic theme found; gaps below are about roles and mana.</p>`;
   if (!d.gaps.length) h += `<p>No clear gaps: the deck's themes are balanced and its roles are in the normal range for its bracket.</p>`;
   for (const g of d.gaps) {
-    h += `<div class="gap"><h3>${esc(cap(g.label))}: ${esc(g.why)}</h3><p class="hint">About ${g.need} card${g.need > 1 ? "s" : ""}. Ranked by fit to this list: co-play with your cards, the commander's EDHREC synergy, and how many of your themes a card also helps.</p>`;
+    h += `<div class="gap"><h3>${esc(cap(g.label))}: ${esc(g.why)}</h3><p class="hint">About ${g.need} card${g.need > 1 ? "s" : ""}. Ranked by fit to this list: co-play with your cards, the commander's EDHREC synergy${d.similarity ? ", similarity to the jobs your cards already do" : ""}, and how many of your themes a card also helps.</p>`;
     h += sugList(g.cards.map((c) => ({ ...c, why: c.why.length ? c.why.join("; ") : "" })));
-    h += `<div class="aipicks" id="ai-${cssId(g.id)}"></div></div>`;
+    h += `</div>`;
   }
   if (d.cuts.length) {
     h += `<h3>Weakest fits</h3><p class="hint">${d.measured ? "Includes the simulator's test of each card (Optimize tab), so cards your winning lines need rank last." : "By fit to the deck's themes and roles; cards in the simulator's winning lines are never listed. Run with Optimize on to add the simulator's test of each card."}</p>`;
     h += sugList(d.cuts.map((c) => ({ ...c, why: c.why.join("; ") })));
-    h += `<div class="aipicks" id="ai-cuts"></div>`;
   }
-  h += `<p><button id="aiadvice" class="ghost">Re-rank with the on-device AI</button> <span class="hint" id="aiadvstat">Uses the model chosen under On-device AI. It only picks from the cards listed above.</span></p>`;
+  if ((d.against || []).length) {
+    h += `<h3>Against what you asked for</h3><p class="hint">Cards in the list that go against your request. Cut these first.</p>`;
+    h += sugList(d.against.map((c) => ({ ...c, why: c.why.join("; ") })));
+  }
+  if ((d.cheaper || []).length) {
+    h += `<h3>Cheaper options</h3><p class="hint">Cards over your price cap, each with the closest cards under it that do the same job (matched by rules text).</p>`;
+    h += d.cheaper.map((c) => `<div class="swap"><div>${chip(c.name, "out")} <span class="hint">$${c.price.toFixed(2)}</span><span class="arrow">→</span>${c.options.map((o) => `${chip(o.name, "in")} <span class="hint">$${o.price.toFixed(2)}</span>`).join(" ")}</div></div>`).join("");
+  }
   box.innerHTML = h;
-  $("aiadvice").onclick = aiAdvice;
 }
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const cssId = (s) => s.replace(/[^a-z0-9]/gi, "_");
 function themeName(t) {
   if (t.startsWith("tribe:")) return t.slice(6) + " tribal";
   return { counters: "+1/+1 counters", spells: "instants and sorceries" }[t] || t;
-}
-function pickJSON(text, key, allowed) {
-  text = (text || "").replace(/<think>[\s\S]*?<\/think>/g, "");
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return [];
-  let d; try { d = JSON.parse(m[0]); } catch { try { d = JSON.parse(m[0].replace(/,\s*([}\]])/g, "$1")); } catch { return []; } }
-  const low = new Map(allowed.map((a) => [a.toLowerCase(), a]));
-  const out = [], seen = new Set();
-  for (const p of d[key] || []) {
-    const real = low.get(String((p && p.card) || p || "").toLowerCase().trim());
-    if (real && !seen.has(real)) { seen.add(real); out.push({ name: real, why: (p && p.why) || "" }); }
-  }
-  return out;
-}
-async function aiAdvice() {
-  if (!ADV) return;
-  if (!navigator.gpu) { $("aiadvstat").textContent = "On-device AI needs WebGPU (Chrome or Edge on a computer, or Safari 26+)."; return; }
-  const btn = $("aiadvice"); btn.disabled = true;
-  try {
-    const pick = $("aimodel").value;
-    if (!llm || llmModel !== pick) { $("aiadvstat").textContent = "Loading the model (first time downloads it)…"; llm = await loadModel(pick); llmModel = pick; }
-    const ask = async (p) => {
-      const user = p.user + (/qwen3/i.test(llm.id) ? " /no_think" : "");
-      const r = await llm.eng.chat.completions.create({ temperature: 0, max_tokens: 600, messages: [{ role: "system", content: p.system }, { role: "user", content: user }] });
-      return r.choices[0].message.content || "";
-    };
-    let i = 0;
-    for (const g of ADV.gaps) {
-      $("aiadvstat").textContent = `AI reading gap ${++i} of ${ADV.gaps.length}…`;
-      const picks = pickJSON(await ask(g.prompt), "picks", g.allowed);
-      const info = new Map(g.cards.map((c) => [c.name, c]));
-      $("ai-" + cssId(g.id)).innerHTML = picks.length ? `<h4>AI picks</h4>` + sugList(picks.map((p) => ({ ...(info.get(p.name) || {}), name: p.name, why: p.why }))) : `<p class="hint">The AI gave no usable picks for this gap.</p>`;
-    }
-    if (ADV.cuts.length) {
-      $("aiadvstat").textContent = "AI reading the cut list…";
-      const cuts = pickJSON(await ask(ADV.cut_prompt), "cuts", ADV.cut_allowed);
-      $("ai-cuts").innerHTML = cuts.length ? `<h4>AI's cuts</h4>` + sugList(cuts) : "";
-    }
-    $("aiadvstat").textContent = "Done. AI picks come only from the shortlists above; legality, colours, bracket and budget were checked before it saw them.";
-  } catch (e) { $("aiadvstat").textContent = "The AI couldn't run: " + e.message; }
-  btn.disabled = false;
 }
 // ---------- keep or mulligan a specific seven ----------
 function addHandCheck() {
@@ -1093,7 +1108,7 @@ $("run").onclick = async () => {
       $("status").textContent = "No profile picked: writing one from the deck…";
       await generateProfile();
     }
-    if (mode === "analyze") { $("single").innerHTML = ""; await analyze(); }
+    if (mode === "analyze") { $("single").innerHTML = ""; await applyAsk(); await analyze(); }
     else { $("single").innerHTML = ""; delete CSV.single; await (mode === "compare" ? runCompare() : runLimited()); }
     if (mode !== "analyze") $("status").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
   } catch (e) {

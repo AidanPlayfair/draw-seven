@@ -325,6 +325,8 @@ def fits(c, gap: dict, v: DeckView) -> bool:
         if gap["kind"] == "cheap" and c.mv > 2:
             return False
         return not c.is_land or k == "landfall"
+    if gap["kind"] == "focus":
+        return bool(theme_hits(c, v.tribe).get(k)) and not c.is_land
     if gap["kind"] == "role":
         return gap["role"] in roles_of(c)
     if gap["kind"] == "lands":
@@ -413,8 +415,89 @@ class CoPlay:
                 "pairs": {a: dict(p.most_common(keep)) for a, p in self.pairs.items()}}
 
 
+class CardVecs:
+    """64 numbers per card (tools/cardvec.py): cards doing similar jobs point the same way."""
+
+    def __init__(self, data: dict):
+        import base64
+        self.dim = data["dim"]
+        raw = base64.b64decode(data["vec"])
+        self.idx = {n: i for i, n in enumerate(data["names"])}
+        try:
+            import numpy as np
+            self.np = np
+            self.M = np.frombuffer(raw, dtype=np.int8).reshape(len(data["names"]), self.dim).astype(np.float32) / 127.0
+        except ImportError:
+            self.np = None
+            vals = [b - 256 if b > 127 else b for b in raw]
+            self.M = [[x / 127.0 for x in vals[i * self.dim:(i + 1) * self.dim]] for i in range(len(data["names"]))]
+        self._deck_key, self._deck = None, None
+
+    def has(self, name: str) -> bool:
+        return name in self.idx
+
+    def _deck_rows(self, deck: list[str]):
+        key = tuple(deck)
+        if key != self._deck_key:
+            rows = [self.idx[n] for n in deck if n in self.idx]
+            self._deck_key = key
+            self._deck = self.M[rows] if self.np is not None else [self.M[i] for i in rows]
+        return self._deck
+
+    def pair(self, a: str, b: str) -> float:
+        i, j = self.idx.get(a), self.idx.get(b)
+        if i is None or j is None:
+            return 0.0
+        if self.np is not None:
+            return float(self.M[i] @ self.M[j])
+        return sum(x * y for x, y in zip(self.M[i], self.M[j]))
+
+    def neighbours(self, name: str, k: int = 20) -> list[str]:
+        i = self.idx.get(name)
+        if i is None:
+            return []
+        names = list(self.idx)
+        if self.np is not None:
+            s = self.M @ self.M[i]
+            order = self.np.argsort(-s)[:k + 1]
+            return [names[j] for j in order if j != i][:k]
+        v = self.M[i]
+        s = sorted(((sum(a * b for a, b in zip(r, v)), j) for j, r in enumerate(self.M)), reverse=True)
+        return [names[j] for _, j in s[:k + 1] if j != i][:k]
+
+    def sim(self, cand: str, deck: list[str], top: int = 5) -> float:
+        """Mean similarity to the deck's `top` most similar cards (0 if unknown)."""
+        i = self.idx.get(cand)
+        if i is None:
+            return 0.0
+        D = self._deck_rows(deck)
+        if len(D) == 0:
+            return 0.0
+        if self.np is not None:
+            s = D @ self.M[i]
+            s = self.np.sort(s)[::-1]
+            s = s[1:top + 1] if cand in self.idx and cand in deck else s[:top]
+            return float(s.mean()) if len(s) else 0.0
+        v = self.M[i]
+        s = sorted((sum(a * b for a, b in zip(r, v)) for r in D), reverse=True)
+        s = s[1:top + 1] if cand in deck else s[:top]
+        return sum(s) / len(s) if s else 0.0
+
+
+VECS: CardVecs | None = None     # set by the caller when data/cardvec.json is loaded
+
+
 # weights of the no-model ranker (tools/advice.py tune fits them on training commanders only)
-WEIGHTS = {"multi": 0.0, "co": 3.6, "pop": 0.85, "curve": 0.0, "tribe": 2.5, "cmd": 0.0, "edh_inc": 4.5, "edh_syn": 4.25}
+WEIGHTS = {"multi": 0.0, "co": 3.6, "pop": 0.85, "curve": 0.0, "tribe": 2.5, "cmd": 0.0, "edh_inc": 4.5, "edh_syn": 4.25, "sim": 0.0}
+# refit with card similarity (tools/simeval.py, bench/similarity.json): used when data/cardvec.json is loaded
+WEIGHTS_SIM = {"multi": 0.25, "co": 2.1, "pop": 1.85, "curve": 0.0, "tribe": 1.25, "cmd": 0.0, "edh_inc": 4.5, "edh_syn": 4.25, "sim": 0.5}
+WEIGHTS_SIM_NO_EDH = {"multi": 0.25, "co": 4.35, "pop": 4.35, "curve": 0.0, "tribe": 2.0, "cmd": 0.25, "edh_inc": 0.0, "edh_syn": 0.0, "sim": 1.0}
+
+
+def weights_for(edh) -> dict:
+    if VECS is None:
+        return WEIGHTS
+    return WEIGHTS_SIM if edh else WEIGHTS_SIM_NO_EDH
 
 
 def candidates(v: DeckView, gap: dict, pool, coplay: CoPlay | None = None, budget: float | None = None,
@@ -441,12 +524,14 @@ def features(c, gap, v: DeckView, coplay, deck_names, edh: dict | None = None) -
             "pop": -math.log(c.edhrec_rank or 30000) / 4 + 2.5 if c.edhrec_rank else -0.5,
             "curve": -0.15 * max(0, c.mv - 3), "tribe": 1.0 if v.tribe and v.tribe in subtypes(c) else 0.0,
             "cmd": 1.0 if any(t in v.cmd_themes for t in h) else 0.0,
-            "edh_inc": 3.0 * e.get("inclusion", 0.0), "edh_syn": 3.0 * e.get("synergy", 0.0)}, multi
+            "edh_inc": 3.0 * e.get("inclusion", 0.0), "edh_syn": 3.0 * e.get("synergy", 0.0),
+            "sim": 4.0 * VECS.sim(c.name, deck_names) if VECS else 0.0}, multi
 
 
 def _score(c, gap, v: DeckView, coplay, deck_names, edh: dict | None = None) -> dict:
     f, multi = features(c, gap, v, coplay, deck_names, edh)
-    s = sum(WEIGHTS[k] * f[k] for k in WEIGHTS)
+    w = weights_for(edh)
+    s = sum(w[k] * f[k] for k in w)
     co, tribe = f["co"], f["tribe"]
     why = []
     if multi:
@@ -457,6 +542,8 @@ def _score(c, gap, v: DeckView, coplay, deck_names, edh: dict | None = None) -> 
         why.append(f"is a {v.tribe}")
     if f["edh_syn"] > 0.6:
         why.append("high synergy with the commander on EDHREC")
+    if f.get("sim", 0) > 2.6:
+        why.append("does a similar job to cards already in the deck")
     return {"name": c.name, "score": round(s, 3), "mv": c.mv, "type": c.type_line, "price": c.price,
             "text": re.sub(r"\s+", " ", (c.oracle or ""))[:220], "why": why, "coplay": round(co, 2), "f": f}
 
@@ -712,9 +799,17 @@ def scryfall_query(gap: dict, v: DeckView, budget: float | None = None) -> str:
 
 def advise(v: DeckView, db, edh: dict | None = None, coplay: CoPlay | None = None, budget: float | None = None,
            search=None, gaps_n: int = 5, per_gap: int = 8, nogc: bool = False, protect: set[str] | None = None,
-           values: dict | None = None) -> dict:
-    """Gaps, ranked fills for each (with the model's prompt), and cut candidates, for the web page."""
-    gaps = find_gaps(v)[:gaps_n]
+           values: dict | None = None, request: dict | None = None) -> dict:
+    """Gaps, ranked fills for each (with the model's prompt), and cut candidates, for the web page.
+
+    `request` = goldfish.intent settings: focus themes become gaps of their own, dropped themes and
+    avoided categories are kept out of the fills and their cards in the deck are listed to cut."""
+    req = request or {}
+    avoid, drop, focus = set(req.get("avoid") or ()), set(req.get("drop") or ()), list(req.get("focus") or ())
+    gaps = [g for g in find_gaps(v) if g.get("theme") not in drop]
+    lead = [{"id": f"focus:{k}", "kind": "focus", "theme": k, "need": 4, "weight": 99,
+             "why": f"you asked for more {theme_label(k)}"} for k in focus]
+    gaps = (lead + [g for g in gaps if g.get("theme") not in focus])[:max(gaps_n, len(lead))]
     room = 0 if nogc else gc_room_for(v)
     deck_names = list(v.cards) + v.commanders
     out = []
@@ -737,7 +832,9 @@ def advise(v: DeckView, db, edh: dict | None = None, coplay: CoPlay | None = Non
                 pass
         ranked = []
         for c in pool.values():
-            if fits(c, g, v) and not legal_for(c, v, budget, room):
+            if fits(c, g, v) and not legal_for(c, v, budget, room) and not (avoid and avoided(c) & avoid):
+                if drop and set(theme_hits(c, v.tribe)) & drop and not set(theme_hits(c, v.tribe)) & (set(v.themes) - drop):
+                    continue
                 ranked.append(_score(c, g, v, coplay, deck_names, edh))
         ranked.sort(key=lambda x: -x["score"])
         top = ranked[: max(per_gap, 14)]
@@ -747,6 +844,87 @@ def advise(v: DeckView, db, edh: dict | None = None, coplay: CoPlay | None = Non
         out.append({**g, "label": theme_label(g["theme"]) if g.get("theme") else ROLE_LABEL.get(g.get("role"), g["kind"]),
                     "cards": top[:per_gap], "prompt": rank_prompt(v, g, top, pick=min(5, len(top))), "allowed": [x["name"] for x in top]})
     cuts = cut_scores(v, coplay, values=values, protect=protect, edh=edh)[:12]
+    against = against_request(v, avoid, drop, protect if "combos" in avoid else None)
     return {"summary": v.summary(), "gaps": out, "cuts": cuts[:8], "cut_prompt": cut_prompt(v, cuts, pick=5),
             "cut_allowed": [c["name"] for c in cuts], "gap_prompt": gap_prompt(v, gaps) if len(gaps) > 1 else None,
-            "gap_ids": [g["id"] for g in gaps]}
+            "gap_ids": [g["id"] for g in gaps], "against": against,
+            "cheaper": cheaper_swaps(v, db, budget, pool_names=list(edh or {}) + (coplay.top(deck_names, 300) if coplay else []),
+                                     avoid=avoid) if budget else []}
+
+
+# --------------------------------------------------------------------------- what the player asked to avoid
+AVOID_RX = {
+    "stax": r"(players|opponents|each player|each opponent) can't (cast|untap|search|draw more)|don't untap during|"
+            r"(spells|abilities) (your opponents cast )?cost \{\d\} more|enter(s)? (the battlefield )?tapped\b(?!.*you control)|"
+            r"can't cast more than one spell|skip (their|your) untap",
+    "extra_turns": r"extra turn",
+    "mld": r"destroy all (nonbasic )?lands|each player sacrifices (all|[a-z]+) lands|destroy all (artifacts, creatures, and )?lands|"
+           r"lands don't untap",
+}
+AVOID_ROLES = {"tutors": "tutor", "counterspells": "counterspell", "board_wipes": "board wipe"}
+
+
+def avoided(c) -> set[str]:
+    """Which of goldfish.intent.AVOID's categories a card falls in (combos are judged by the simulator's lines)."""
+    t = text_of(c)
+    out = {k for k, rx in AVOID_RX.items() if re.search(rx, t)}
+    r = roles_of(c)
+    out |= {k for k, role in AVOID_ROLES.items() if role in r}
+    if "tutors" in out and re.search(r"search your library for (a|an|up to (one|two)) (basic )?(land|forest|island|swamp|mountain|plains)", t) \
+            and not re.search(r"search your library for (a|an) (card|creature|instant|sorcery|artifact|enchantment)", t):
+        out.discard("tutors")
+    return out
+
+
+def against_request(v: DeckView, avoid: set, drop: set, combo_pieces: set | None = None) -> list[dict]:
+    out = []
+    for c, q in v.nonland:
+        if c.name in v.commanders:
+            continue
+        why = sorted(avoided(c) & avoid)
+        lab = {"stax": "stax", "tutors": "a tutor", "extra_turns": "extra turns", "mld": "land destruction",
+               "counterspells": "a counterspell", "board_wipes": "a board wipe"}
+        reasons = [lab[w] for w in why]
+        if combo_pieces and c.name in combo_pieces and "combos" in avoid:
+            reasons.append("part of a winning combo line")
+        h = set(v.hits.get(c.name, {}))
+        if drop and h & drop and not h & (set(v.themes) - drop):
+            reasons.append("only helps " + " / ".join(theme_label(t) for t in sorted(h & drop)))
+        if reasons:
+            out.append({"name": c.name, "why": reasons, "mv": c.mv, "type": c.type_line})
+    return out
+
+
+def cheaper_swaps(v: DeckView, db, budget: float, pool_names: list[str], avoid: set | None = None, k: int = 3) -> list[dict]:
+    """Cards over the price cap, each with the most similar cards (data/cardvec.json) under it that do the same job."""
+    out = []
+    pricey = [c for c, q in v.nonland if c.price and c.price > budget and c.name not in v.commanders]
+    if not pricey:
+        return out
+    names = set(pool_names)
+    if VECS is not None:
+        for c in pricey:
+            names.update(VECS.neighbours(c.name, 25))
+    if hasattr(db, "ensure"):
+        try:
+            db.ensure(sorted(names), prices=True)
+        except Exception:                                        # noqa: BLE001
+            pass
+    cands = [db.get(n) for n in names]
+    cands = [c for c in cands if c and not c.is_land and c.price and c.price <= budget and c.name not in v.cards
+             and set(c.color_identity) <= v.ci and (c.legalities or {}).get("commander", "legal") == "legal"
+             and not (avoid and avoided(c) & avoid)]
+    for c in sorted(pricey, key=lambda c: -c.price)[:10]:
+        roles, themes = roles_of(c), set(v.hits.get(c.name, {}))
+        scored = []
+        for d in cands:
+            same = (roles & roles_of(d)) or (themes & set(theme_hits(d, v.tribe)))
+            if not same:
+                continue
+            sim = VECS.pair(c.name, d.name) if VECS is not None else 0.0
+            scored.append((sim + 0.15 * len(roles & roles_of(d)), d))
+        scored.sort(key=lambda x: -x[0])
+        if scored:
+            out.append({"name": c.name, "price": c.price,
+                        "options": [{"name": d.name, "price": d.price, "mv": d.mv, "type": d.type_line} for _, d in scored[:k]]})
+    return out

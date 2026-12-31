@@ -1,0 +1,103 @@
+{
+ "fit_decks": 287,
+ "test_decks": 777,
+ "k": 8,
+ "runs": {
+  "none": {
+   "weights": {
+    "multi": 0.0,
+    "co": 2.85,
+    "pop": 0.85,
+    "curve": 0.0,
+    "tribe": 0.5,
+    "cmd": 0.0,
+    "edh_inc": 4.5,
+    "edh_syn": 4.25,
+    "sim": 0.0
+   },
+   "train_recall@8": 0.476,
+   "test_recall@8": 0.481,
+   "hits_outside_edhrec_top50": 0.16
+  },
+  "lsa": {
+   "weights": {
+    "multi": 0.25,
+    "co": 2.1,
+    "pop": 1.85,
+    "curve": 0.0,
+    "tribe": 1.25,
+    "cmd": 0.0,
+    "edh_inc": 4.5,
+    "edh_syn": 4.25,
+    "sim": 0.5
+   },
+   "train_recall@8": 0.478,
+   "test_recall@8": 0.485,
+   "hits_outside_edhrec_top50": 0.154
+  },
+  "neural": {
+   "weights": {
+    "multi": 0.0,
+    "co": 2.35,
+    "pop": 1.35,
+    "curve": 0.0,
+    "tribe": 2.5,
+    "cmd": 0.0,
+    "edh_inc": 7.5,
+    "edh_syn": 4.25,
+    "sim": 2.0
+   },
+   "train_recall@8": 0.476,
+   "test_recall@8": 0.489,
+   "hits_outside_edhrec_top50": 0.158
+  },
+  "none (no EDHREC)": {
+   "weights": {
+    "multi": 0.0,
+    "co": 2.85,
+    "pop": 4.35,
+    "curve": 1.25,
+    "tribe": 2.75,
+    "cmd": 0.0,
+    "edh_inc": 0.0,
+    "edh_syn": 0.0,
+    "sim": 0.0
+   },
+   "train_recall@8": 0.375,
+   "test_recall@8": 0.335,
+   "hits_outside_edhrec_top50": 0.294
+  },
+  "lsa (no EDHREC)": {
+   "weights": {
+    "multi": 0.25,
+    "co": 4.35,
+    "pop": 4.35,
+    "curve": 0.0,
+    "tribe": 2.0,
+    "cmd": 0.25,
+    "edh_inc": 0.0,
+    "edh_syn": 0.0,
+    "sim": 1.0
+   },
+   "train_recall@8": 0.396,
+   "test_recall@8": 0.353,
+   "hits_outside_edhrec_top50": 0.302
+  },
+  "neural (no EDHREC)": {
+   "weights": {
+    "multi": 0.0,
+    "co": 4.1,
+    "pop": 4.6,
+    "curve": 0.0,
+    "tribe": 1.0,
+    "cmd": 0.0,
+    "edh_inc": 0.0,
+    "edh_syn": 0.0,
+    "sim": 1.25
+   },
+   "train_recall@8": 0.392,
+   "test_recall@8": 0.349,
+   "hits_outside_edhrec_top50": 0.309
+  }
+ }
+}

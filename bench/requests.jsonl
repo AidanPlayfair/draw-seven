@@ -1,0 +1,116 @@
+{"text": "make it more casual", "want": {"bracket_delta": -1}}
+{"text": "I want this to be a precon level deck", "want": {"bracket": 2}}
+{"text": "push it to high power please", "want": {"bracket": 4}}
+{"text": "cEDH ready", "want": {"bracket": 5}}
+{"text": "bracket 3", "want": {"bracket": 3}}
+{"text": "Can you make it a B3 deck", "want": {"bracket": 3}}
+{"text": "keep it at bracket two", "want": {"bracket": 2}}
+{"text": "my playgroup is pretty chill, tone it down a bit", "want": {"bracket_delta": -1}}
+{"text": "stronger", "want": {"bracket_delta": 1}}
+{"text": "make it hit harder, my pod is cutthroat", "want": {"bracket_delta": 1}}
+{"text": "I'd like it optimized but not cEDH", "want": {"bracket": 4}}
+{"text": "jank meme deck vibes, nothing serious", "want": {"bracket": 1}}
+{"text": "upgraded precon power level", "want": {"bracket": 3}}
+{"text": "competitive", "want": {"bracket": 5}}
+{"text": "under $100", "want": {"deck_budget": 100}}
+{"text": "whole deck needs to stay below 250 dollars", "want": {"deck_budget": 250}}
+{"text": "no card over $5", "want": {"card_budget": 5}}
+{"text": "keep every card under 2 bucks", "want": {"card_budget": 2}}
+{"text": "budget please", "want": {"card_budget": 5}}
+{"text": "cheap stuff only", "want": {"card_budget": 5}}
+{"text": "I'm broke lol, nothing expensive", "want": {"card_budget": 5}}
+{"text": "money is no object", "want": {}}
+{"text": "$50 budget for the whole thing", "want": {"deck_budget": 50}}
+{"text": "cards should cost less than ten dollars each", "want": {"card_budget": 10}}
+{"text": "no stax", "want": {"avoid": ["stax"]}}
+{"text": "please no tutors", "want": {"avoid": ["tutors"]}}
+{"text": "I hate extra turn spells", "want": {"avoid": ["extra_turns"]}}
+{"text": "nothing that blows up lands", "want": {"avoid": ["mld"]}}
+{"text": "no infinite combos", "want": {"avoid": ["combos"]}}
+{"text": "avoid counterspells, my friends hate them", "want": {"avoid": ["counterspells"]}}
+{"text": "no board wipes", "want": {"avoid": ["board_wipes"]}}
+{"text": "no wraths or stax pieces", "want": {"avoid": ["board_wipes", "stax"]}}
+{"text": "no two card combos and no tutors", "want": {"avoid": ["combos", "tutors"]}}
+{"text": "skip mass land destruction and extra turns", "want": {"avoid": ["mld", "extra_turns"]}}
+{"text": "no game changers", "want": {"nogc": true}}
+{"text": "leave out the Game Changer list cards", "want": {"nogc": true}}
+{"text": "game changers are fine", "want": {}}
+{"text": "I don't mind tutors", "want": {}}
+{"text": "keep at least 10 interaction", "want": {"min_interaction": 10}}
+{"text": "I want at least twelve pieces of removal", "want": {"min_interaction": 12}}
+{"text": "more interaction", "want": {"min_interaction_delta": 2}}
+{"text": "it needs more removal", "want": {"min_interaction_delta": 2}}
+{"text": "only change 5 cards", "want": {"max_swaps": 5}}
+{"text": "max 3 swaps", "want": {"max_swaps": 3}}
+{"text": "don't change more than ten cards", "want": {"max_swaps": 10}}
+{"text": "just small tweaks", "want": {"max_swaps": 3}}
+{"text": "overhaul it completely", "want": {"max_swaps": 20}}
+{"text": "lean into tokens", "want": {"focus": ["tokens"]}}
+{"text": "more go-wide token stuff", "want": {"focus": ["tokens"]}}
+{"text": "I want it to be a +1/+1 counters deck", "want": {"focus": ["counters"]}}
+{"text": "push the aristocrats plan", "want": {"focus": ["sacrifice"]}}
+{"text": "more sacrifice synergy", "want": {"focus": ["sacrifice"]}}
+{"text": "focus on the graveyard", "want": {"focus": ["graveyard"]}}
+{"text": "make it more of a reanimator deck", "want": {"focus": ["graveyard"]}}
+{"text": "spellslinger please", "want": {"focus": ["spells"]}}
+{"text": "more instants and sorceries matter", "want": {"focus": ["spells"]}}
+{"text": "artifacts deck", "want": {"focus": ["artifacts"]}}
+{"text": "lean into enchantments", "want": {"focus": ["enchantments"]}}
+{"text": "enchantress", "want": {"focus": ["enchantments"]}}
+{"text": "landfall!", "want": {"focus": ["landfall"]}}
+{"text": "lands matter", "want": {"focus": ["landfall"]}}
+{"text": "lifegain theme", "want": {"focus": ["lifegain"]}}
+{"text": "gain life and drain people", "want": {"focus": ["lifegain"]}}
+{"text": "card draw focus", "want": {"focus": ["draw"]}}
+{"text": "more blink / flicker effects", "want": {"focus": ["blink"]}}
+{"text": "voltron with equipment and auras", "want": {"focus": ["voltron"]}}
+{"text": "I want to win with commander damage", "want": {"focus": ["voltron"]}}
+{"text": "tokens and sacrifice", "want": {"focus": ["tokens", "sacrifice"]}}
+{"text": "less graveyard stuff", "want": {"drop": ["graveyard"]}}
+{"text": "get rid of the lifegain subtheme", "want": {"drop": ["lifegain"]}}
+{"text": "I don't want artifacts focus", "want": {"drop": ["artifacts"]}}
+{"text": "casual, under $150, no tutors", "want": {"bracket": 2, "deck_budget": 150, "avoid": ["tutors"]}}
+{"text": "bracket 3 with no game changers and at most 6 swaps", "want": {"bracket": 3, "nogc": true, "max_swaps": 6}}
+{"text": "high power tokens, cards under $20", "want": {"bracket": 4, "focus": ["tokens"], "card_budget": 20}}
+{"text": "make it cheaper and more casual", "want": {"card_budget": 5, "bracket_delta": -1}}
+{"text": "cEDH but no stax", "want": {"bracket": 5, "avoid": ["stax"]}}
+{"text": "budget reanimator, no extra turns", "want": {"card_budget": 5, "focus": ["graveyard"], "avoid": ["extra_turns"]}}
+{"text": "Can you make my deck better at winning through combat? Keep it under 200 bucks", "want": {"focus": ["voltron"], "deck_budget": 200}}
+{"text": "My friends say it's too strong. No combos, no tutors, keep it fun", "want": {"bracket_delta": -1, "avoid": ["combos", "tutors"]}}
+{"text": "I play at a bracket 2 table and nobody likes counterspells", "want": {"bracket": 2, "avoid": ["counterspells"]}}
+{"text": "upgrade it, budget of $75", "want": {"bracket_delta": 1, "deck_budget": 75}}
+{"text": "more removal and fewer than 4 changes", "want": {"min_interaction_delta": 2, "max_swaps": 3}}
+{"text": "spells matter, no wipes, $10 max per card", "want": {"focus": ["spells"], "avoid": ["board_wipes"], "card_budget": 10}}
+{"text": "optimize it", "want": {}}
+{"text": "what do you think?", "want": {}}
+{"text": "make it better", "want": {}}
+{"text": "hello", "want": {}}
+{"text": "thanks!", "want": {}}
+{"text": "is this deck good", "want": {}}
+{"text": "I love this commander", "want": {}}
+{"text": "keep the theme the same", "want": {}}
+{"text": "bracket 4 please, keep counterspells", "want": {"bracket": 4}}
+{"text": "Make it B2. No MLD. No extra turns. No infinites.", "want": {"bracket": 2, "avoid": ["mld", "extra_turns", "combos"]}}
+{"text": "go wide with tokens but I hate stax", "want": {"focus": ["tokens"], "avoid": ["stax"]}}
+{"text": "no cards above 1 dollar, pauper-ish budget", "want": {"card_budget": 1}}
+{"text": "more card advantage", "want": {"focus": ["draw"]}}
+{"text": "reduce the number of tutors", "want": {"avoid": ["tutors"]}}
+{"text": "dont want any land destruction", "want": {"avoid": ["mld"]}}
+{"text": "no armageddon effects", "want": {"avoid": ["mld"]}}
+{"text": "less control, no counters", "want": {"avoid": ["counterspells"]}}
+{"text": "play more +1/+1 counters, not counterspells", "want": {"focus": ["counters"], "avoid": ["counterspells"]}}
+{"text": "make it a little stronger but still bracket 3", "want": {"bracket": 3}}
+{"text": "cap the deck at three hundred dollars", "want": {"deck_budget": 300}}
+{"text": "ETB and flicker shenanigans", "want": {"focus": ["blink"]}}
+{"text": "equipment voltron", "want": {"focus": ["voltron"]}}
+{"text": "self mill and recursion", "want": {"focus": ["graveyard"]}}
+{"text": "drain the table with sac outlets", "want": {"focus": ["sacrifice"]}}
+{"text": "more lands matter stuff and fewer artifacts", "want": {"focus": ["landfall"], "drop": ["artifacts"]}}
+{"text": "keep interaction at 8 minimum and bracket 3", "want": {"min_interaction": 8, "bracket": 3}}
+{"text": "at least 15 removal spells, no board wipes", "want": {"min_interaction": 15, "avoid": ["board_wipes"]}}
+{"text": "turn it down for a newer player", "want": {"bracket_delta": -1}}
+{"text": "my group is all cEDH players", "want": {"bracket": 5}}
+{"text": "swap at most two cards", "want": {"max_swaps": 2}}
+{"text": "no tutors, no stax, no extra turns, no MLD, no combos", "want": {"avoid": ["tutors", "stax", "extra_turns", "mld", "combos"]}}
+{"text": "cheaper", "want": {"card_budget": 5}}
+{"text": "spend whatever you need to make it high power", "want": {"bracket": 4}}

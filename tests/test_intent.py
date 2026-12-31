@@ -1,0 +1,72 @@
+import json
+import os
+import unittest
+
+from goldfish import battle, deckai, intent
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+
+
+class TestIntent(unittest.TestCase):
+    def test_parses_common_requests(self):
+        self.assertEqual(intent.parse("casual, under $150, no tutors"), {"bracket": 2, "deck_budget": 150.0, "avoid": ["tutors"]})
+        self.assertEqual(intent.parse("no card over $5"), {"card_budget": 5.0})
+        self.assertEqual(intent.parse("bracket 3 with no game changers and at most 6 swaps"), {"bracket": 3, "nogc": True, "max_swaps": 6})
+        self.assertEqual(intent.parse("cap the deck at three hundred dollars"), {"deck_budget": 300.0})
+
+    def test_negation_and_permission(self):
+        self.assertEqual(intent.parse("I don't mind tutors"), {})
+        self.assertEqual(intent.parse("play more +1/+1 counters, not counterspells")["avoid"], ["counterspells"])
+        self.assertEqual(intent.parse("less graveyard stuff"), {"drop": ["graveyard"]})
+
+    def test_nothing_from_chatter(self):
+        for t in ("hello", "make it better", "what do you think?"):
+            self.assertEqual(intent.parse(t), {})
+
+    def test_model_answers_are_cleaned(self):
+        d = intent.clean('sure! {"bracket": 9, "focus": ["tokens", "dragons"], "avoid": ["tutors"], "hack": 1, "max_swaps": "4"}')
+        self.assertEqual(d, {"focus": ["tokens"], "avoid": ["tutors"], "max_swaps": 4})
+        self.assertEqual(intent.clean("no json here"), {})
+        self.assertEqual(intent.merge({"bracket": 2}, {"bracket": 4, "focus": ["draw"]}), {"bracket": 2, "focus": ["draw"]})
+
+    def test_benchmark_files_are_valid(self):
+        for f in ("requests.jsonl", "requests_heldout.jsonl"):
+            for line in open(os.path.join(ROOT, "bench", f)):
+                r = json.loads(line)
+                self.assertEqual(intent.clean(r["want"]), {k: (float(v) if k.endswith("budget") else v) for k, v in r["want"].items()}, r["text"])
+
+
+class _C:
+    def __init__(self, name, oracle, type_line="Sorcery", mv=2):
+        self.name, self.oracle, self.type_line, self.mv = name, oracle, type_line, mv
+        self.power = self.toughness = None
+        self.keywords, self.mana_cost, self.produced = (), "", ""
+        self.edhrec_rank = None
+        self.is_land = False
+
+
+class TestAvoidAndPatterns(unittest.TestCase):
+    def test_avoid_categories(self):
+        self.assertIn("extra_turns", deckai.avoided(_C("Time Warp", "Target player takes an extra turn after this one.")))
+        self.assertIn("mld", deckai.avoided(_C("Armageddon", "Destroy all lands.")))
+        self.assertNotIn("tutors", deckai.avoided(_C("Rampant Growth", "Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")))
+
+    def test_pattern_table(self):
+        import re
+        pats = [(re.compile(r"create (a|one|two|three|\d+) 1/1 red officer creature tokens?"), {"tokens": [["now", "$1", 1, 1, {}]]})]
+        e = battle.apply_patterns({}, "landfall — whenever a land you control enters, create two 1/1 red officer creature tokens.", pats)
+        self.assertEqual(e["tokens"][0][1], 2)
+        self.assertEqual(battle.apply_patterns({"tokens": "kept"}, "create a 1/1 red officer creature token", pats), {"tokens": "kept"})
+
+    def test_card_vectors(self):
+        import base64
+        names = ["A", "B", "C"]
+        raw = bytes([127, 0, 120, 10, 0, 127])     # A ~ B, C orthogonal
+        v = deckai.CardVecs({"dim": 2, "names": names, "vec": base64.b64encode(raw).decode()})
+        self.assertEqual(v.neighbours("A", 1), ["B"])
+        self.assertGreater(v.sim("B", ["A", "C"], top=1), 0.9)
+        self.assertEqual(v.sim("Z", ["A"]), 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

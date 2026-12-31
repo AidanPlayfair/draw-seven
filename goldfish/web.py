@@ -58,6 +58,52 @@ def _coplay():
     return _COPLAY["c"]
 
 
+def _vecs():
+    """data/cardvec.json (tools/cardvec.py) once per worker; None if it can't be had."""
+    import os
+    from . import deckai
+    if "v" not in _COPLAY:
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cardvec.json")
+        data = None
+        try:
+            if os.path.exists(p):
+                data = json.load(open(p))
+            elif os.environ.get("GOLDFISH_SITE"):
+                from .net import fetch_json
+                data = fetch_json(os.environ["GOLDFISH_SITE"] + "data/cardvec.json")
+            _COPLAY["v"] = deckai.CardVecs(data) if data else None
+        except Exception as e:                       # noqa: BLE001
+            print(f"(card similarity unavailable: {type(e).__name__})")
+            _COPLAY["v"] = None
+    return _COPLAY["v"]
+
+
+def _intent(req: dict) -> dict:
+    """A plain-English request -> settings, with "one bracket lower" / "more removal" resolved against this deck."""
+    from . import cli, deckai, intent
+    s = intent.parse(req.get("text") or "")
+    if req.get("model"):                              # an on-device model's answer, only used for what the rules missed
+        s = intent.merge(s, intent.clean(req["model"]))
+    out = {"settings": s, "labels": intent.describe(s), "leftover": intent.leftover(req.get("text") or "", s),
+           "prompt": intent.model_prompt(req.get("text") or "")}
+    if ("bracket_delta" in s or "min_interaction_delta" in s) and (req.get("deck") or "").strip():
+        args = cli.build_parser().parse_args(["wincons", "/tmp/deck.txt"])
+        deck = cli._load(args)
+        db = cli._db(args)
+        db.ensure(list(deck.main) + list(deck.commanders))
+        v = deckai.DeckView(deck.commanders, dict(deck.main), db, None)
+        if "bracket_delta" in s:
+            out["bracket"] = max(1, min(5, (v.bracket or 3) + s["bracket_delta"]))
+            out["from_bracket"] = v.bracket
+        if "min_interaction_delta" in s:
+            have = v.roles["removal"] + v.roles["counterspell"] + v.roles["board wipe"]
+            out["min_interaction"] = have + s["min_interaction_delta"]
+            out["have_interaction"] = have
+    if "deck_budget" in s and "card_budget" not in s:
+        out["card_budget"] = max(1.0, round(s["deck_budget"] / 40, 2))   # about twice an even share per slot
+    return out
+
+
 def _advice(req: dict) -> dict:
     """Deck-specific gaps, fills and cuts (goldfish/deckai.py)."""
     from . import cli, deckai
@@ -117,8 +163,10 @@ def _advice(req: dict) -> dict:
                 protect.add(n)
     except BaseException as e:
         print(f"(couldn't read the winning lines to protect them: {type(e).__name__}: {e})")
+    deckai.VECS = _vecs()
     res = deckai.advise(v, db, edh, _coplay(), budget, search=lambda q: db.search(q, limit=60),
-                        nogc=bool(req.get("nogc")), protect=protect, values=req.get("values"))
+                        nogc=bool(req.get("nogc")), protect=protect, values=req.get("values"), request=req.get("request"))
+    res["similarity"] = deckai.VECS is not None
     res["system"] = deckai.SYSTEM
     return res
 
@@ -153,6 +201,8 @@ def handle(req: dict) -> str:
         return _analysis(req)
     if req["command"] in ("advice", "hand"):
         return _json_cmd(_advice if req["command"] == "advice" else _hand, req)
+    if req["command"] == "intent":
+        return _json_cmd(_intent, req)
     if req["command"] in ("llm_prompt", "llm_merge", "ai_gaps", "ai_check"):
         from . import autoprofile
         out, log = io.StringIO(), io.StringIO()

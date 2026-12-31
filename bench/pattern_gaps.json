@@ -1,0 +1,195 @@
+[
+ {
+  "name": "The City on the Edge of Forever",
+  "text": " \n i \u2014 all artifacts and creatures phase out. create a 0/1 white human creature token with \"permanents can't phase in.\"  \n ii \u2014 you draw two cards and each player loses 2 life. \n iii \u2014 sacrifice a creature token. if you do, you gain 5 life.",
+  "type": "Enchantment \u2014 Saga",
+  "label": {
+   "burn": [
+    2,
+    "each"
+   ]
+  },
+  "missing": [
+   "burn"
+  ]
+ },
+ {
+  "name": "Hallway Heckler // Vicious Verse",
+  "text": "~ enters prepared.  \n {t}, discard a card: draw a card. // vicious verse deals 1 damage to target opponent.",
+  "type": "Creature \u2014 Elemental Sorcerer // Sorcery",
+  "label": {
+   "burn": [
+    1,
+    "one"
+   ]
+  },
+  "missing": [
+   "burn"
+  ]
+ },
+ {
+  "name": "Captain Jonathan Archer",
+  "text": "when captain archer enters, create porthos, a legendary 1/1 green dog creature token. \n federation \u2014 {g}, {t}: target creature you control gets +x/+x until end of turn, where x is the number of creature types among non-borg creatures you control. activate only as a sorcery.",
+  "type": "Legendary Creature \u2014 Human Officer",
+  "label": {
+   "tokens": [
+    [
+     "now",
+     1,
+     1,
+     1,
+     {
+      "types": "green dog"
+     }
+    ]
+   ]
+  },
+  "missing": [
+   "tokens"
+  ]
+ },
+ {
+  "name": "Worf, Still Not Merry",
+  "text": "whenever ~ attacks, for each attacking non-faerie creature, create a tapped and attacking 1/1 blue faerie creature token with flying.",
+  "type": "Legendary Creature \u2014 Klingon Warrior Officer",
+  "label": {
+   "tokens": [
+    [
+     "attack",
+     1,
+     1.0,
+     1.0,
+     {
+      "types": "blue faerie"
+     }
+    ]
+   ]
+  },
+  "missing": [
+   "tokens"
+  ]
+ },
+ {
+  "name": "M'Ress, Crew Coordinator",
+  "text": "landfall \u2014 whenever a land you control enters, create two 1/1 red officer creature tokens.",
+  "type": "Legendary Creature \u2014 Caitian Officer",
+  "label": {
+   "tokens": [
+    [
+     "landfall",
+     2,
+     1.0,
+     1.0,
+     {
+      "types": "red officer"
+     }
+    ]
+   ]
+  },
+  "missing": [
+   "tokens"
+  ]
+ },
+ {
+  "name": "Captain Janeway, Endgame",
+  "text": "whenever one or more officers you control deal combat damage to a player, you draw a card and create a 1/1 red officer creature token. \n {2}, tap an untapped creature you control: ~ can't be blocked this turn.",
+  "type": "Legendary Creature \u2014 Human Officer",
+  "label": {
+   "tokens": [
+    [
+     "hit",
+     1,
+     1.0,
+     1.0,
+     {
+      "types": "red officer"
+     }
+    ]
+   ]
+  },
+  "missing": [
+   "tokens"
+  ]
+ },
+ {
+  "name": "Thickest in the Thicket",
+  "text": "when ~ enters, put x +1/+1 counters on target creature, where x is that creature's power. \n at the beginning of your end step, draw two cards if you control the creature with the greatest power or tied for the greatest power.",
+  "type": "Enchantment",
+  "label": {
+   "counters": [
+    {
+     "when": "now",
+     "n": 3,
+     "on": "one"
+    }
+   ]
+  },
+  "missing": [
+   "counters"
+  ]
+ },
+ {
+  "name": "Dominion Supervisor",
+  "text": "when ~ enters, put a +1/+1 counter on target creature. \n creatures you control with counters on them have trample.",
+  "type": "Creature \u2014 Vorta Doctor",
+  "label": {
+   "counters": [
+    {
+     "when": "now",
+     "n": 1,
+     "on": "one"
+    }
+   ]
+  },
+  "missing": [
+   "counters"
+  ]
+ },
+ {
+  "name": "Captain James T. Kirk",
+  "text": "whenever captain kirk enters or attacks, choose one. if you have no cards in hand, choose one or more instead. \n \u2022 discard a card, then draw a card. \n \u2022 create a 1/1 red officer creature token. \n \u2022 creatures you control get +1/+0 until end of turn.",
+  "type": "Legendary Creature \u2014 Human Officer",
+  "label": {
+   "tokens": [
+    [
+     "now",
+     1,
+     1,
+     1,
+     {
+      "types": "red officer"
+     }
+    ],
+    [
+     "attack",
+     1,
+     1,
+     1,
+     {
+      "types": "red officer"
+     }
+    ]
+   ]
+  },
+  "missing": [
+   "tokens"
+  ]
+ },
+ {
+  "name": "Janice Rand, Essential Aide",
+  "text": "whenever a commander you control enters or attacks, put a +1/+1 counter on it, then reveal cards from the top of your library until you reveal a land card. put that card onto the battlefield tapped and the rest on the bottom of your library in a random order.",
+  "type": "Legendary Creature \u2014 Human Advisor",
+  "label": {
+   "counters": [
+    {
+     "when": "attack",
+     "n": 1,
+     "on": "one"
+    }
+   ]
+  },
+  "missing": [
+   "counters"
+  ]
+ }
+]
