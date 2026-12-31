@@ -459,7 +459,7 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
                                "nonlegendary": bool(m.group(7))}
         m = re.search(r"whenever a nontoken creature you control enters, you may pay ((\{[^}]+\})+)\. if you do, create a token that'?s a copy of that creature", o)
         if m:
-            e["hasty_copy"] = {"when": "etb", "cost": _cost_mv(m.group(1)), "n": 1, "nonlegendary": False}
+            e["hasty_copy"] = {"when": "etb", "cost": _cost_mv(m.group(1)), "n": 1, "nonlegendary": True}
         # ------------------------------------------------------------ myriad (copies attack every other opponent)
         m = re.search(r"(nonlegendary )?([a-z ]*?)creatures you control have myriad", s)
         if m:
@@ -482,6 +482,84 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         m = re.search(r"exile the top (two|three|four|five|\d+) cards of your library\. put all (permanent|creature) cards exiled this way onto the battlefield", o)
         if m:
             e["top_to_battlefield"] = {"n": num(m.group(1)), "upkeep": "beginning of your upkeep" in o}
+        # ------------------------------------------------------------ end the turn (Sundial, Obeka, Time Stop): end-step triggers never resolve
+        if "end the turn" in o and "end_turn" not in e:
+            m = re.search(r"((?:\{[^}]+\}, )*)\{t\}: (?:the player whose turn it is may )?end the turn", o)
+            if m:
+                e["end_turn"] = {"cost": _cost_mv(m.group(1)), "tap": True}
+            elif oneshot:
+                cost = mv
+                m2 = re.search(r"during your turn, ~ costs ((\{[^}]+\})+) less", o)
+                if m2:
+                    cost = max(0, mv - _cost_mv(m2.group(1)))
+                e["end_turn"] = {"cost": cost, "spell": True}
+        # ------------------------------------------------------------ treasure tokens from combat and triggers
+        m = re.search(r"whenever ~ attacks[^.]*create (a|one|two|three|\d+) treasure tokens?", s)
+        if m:
+            e["treasure"] = {"when": "attack", "n": num(m.group(1))}
+        m = re.search(r"whenever (?:you attack|one or more creatures you control attack)[^.]*create (a|one|two|three|\d+) treasure tokens?", s)
+        if m:
+            e["treasure"] = {"when": "attack_any", "n": num(m.group(1))}
+        m = re.search(r"whenever ~ deals combat damage to a player[^.]*create (a|one|two|three|\d+) treasure tokens?", s)
+        if m:
+            e["treasure"] = {"when": "hit", "n": num(m.group(1))}
+        if re.search(r"deals combat damage to a player, roll a d20\. you create a number of treasure tokens equal to the result", o):
+            e["treasure"] = {"when": "hit", "n": 10.5}                       # Ancient Copper Dragon
+        if re.search(r"deals combat damage to a player, sacrifice it and create that many treasure tokens", o):
+            e["treasure"] = {"when": "hit", "n": "damage", "sacrifice": True}  # RMS Titanic
+        m = re.search(r"whenever (a|one or more) (nontoken )?creatures? you control deals? combat damage to a player[^.]*create (a|one|\d+) treasure", s)
+        if m:
+            e["treasure"] = {"when": "hit_any", "n": num(m.group(3))}
+        if re.search(r"at the beginning of your upkeep[^.]*create (a|one) treasure", s):
+            e["treasure"] = {"when": "upkeep", "n": 1}
+        if re.search(r"whenever an opponent draws a card[^\n]*create a treasure", o):
+            e["treasure"] = {"when": "opp_draw", "n": 0.5}                   # Smothering Tithe (some pay)
+        m = re.search(r"treasures you control have \"\{t\}, sacrifice (?:this artifact|~): add (two|three) mana", o)
+        if m:
+            e["treasure_value"] = num(m.group(1))
+        # ------------------------------------------------------------ mana after combat (Neheb), flash for everything (Orrery)
+        if re.search(r"postcombat main phases?, add \{[wubrgc]\} for each 1 life your opponents have lost this turn", o):
+            e["post_combat_mana"] = True
+        if re.search(r"you may cast (spells|creature spells|nonland cards)[^.]*as though they had flash", s):
+            e["flash_all"] = True
+        # ------------------------------------------------------------ casting from exile
+        m = re.search(r"(once (?:during )?each (?:of your )?turns?, )?you may pay \{0\} rather than pay the mana cost for a spell you cast from exile", o)
+        if m:
+            e["free_cast"] = {"kind": "exile", "per_turn": 1}
+        if re.search(r"the first spell you cast from exile each turn has cascade", o):
+            e["exile_cascade"] = True
+        # ------------------------------------------------------------ more enter/attack effects
+        m = re.search(r"whenever ~ enters or attacks, it deals (\d+) damage to any target", s)
+        if m:
+            e["burn"] = (int(m.group(1)), "one")
+            e.setdefault("attack_burn", int(m.group(1)))
+        if re.search(r"whenever another creature you control enters, ~ deals damage equal to that creature's power to", s):
+            e["etb_power_burn"] = True                                        # Terror of the Peaks
+        if re.search(r"creatures attacking your opponents have double strike", s):
+            e["team_double_strike_attack"] = True
+        m = re.search(r"when ~ enters, if you cast it, create (two|three|a) tokens? that are copies of it", s)
+        if m:
+            e["cast_copies"] = num(m.group(1))                                # Skitterbeam Battalion (warp counts as cast)
+        m = re.search(r"remove an? indestructible counter from ~: it deals (\d+) damage to each of up to (three|two) targets", s)
+        if m:
+            e["burn"] = (int(m.group(1)), "each")                             # Myojin: 7 to each of three
+            e["burn_from_hand"] = "if you cast it from your hand" in o
+        if re.search(r"add \{[wubrg]\} for each card in target opponent's hand", o):
+            e["ritual_opp_hand"] = True
+        m = re.search(r"exile the top (two|three|four|\d+) cards of your library\. (?:until end of turn, )?you may play (them|those cards) this turn", o)
+        if m and "beginning of your upkeep, exile the top" not in o:
+            e["impulse"] = num(m.group(1))
+        if re.search(r"at the beginning of your upkeep, exile the top card of your library\. you may play it this turn", o):
+            e["impulse_upkeep"] = 1
+        m = re.search(r"at the beginning of your end step, discover (\d+)", s)
+        if m:
+            e["end_discover"] = int(m.group(1))
+            e.pop("discover", None)
+        if re.search(r"at the beginning of your end step, if ~ attacked this turn, return it to its owner's hand\. if you do, create a number of 1/1", o):
+            e["end_bounce_tokens"] = True                                    # Riders of the Mark
+        m = re.search(r"whenever ~ attacks while saddled, choose a nonlegendary creature that saddled it[^.]*create a tapped and attacking token that'?s a copy of it", o)
+        if m:
+            e["hasty_copy"] = {"when": "activated", "cost": 0, "n": 2 if "repeat this process once" in o else 1, "nonlegendary": True}
         # ------------------------------------------------------------ warp (cast for less, exiled at end step)
         m = re.search(r"(?:^|\n)\s*warp ((\{[^}]+\})+)", o)
         if m:

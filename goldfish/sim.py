@@ -986,11 +986,14 @@ class Simulator:
         lands_before = 0
         alt_hit = None
         warp_used = set()     # cards cast for warp once: they come back from exile at full cost
+        treasures = 0.0       # Treasure tokens waiting to be spent
+        carry_mana = 0.0      # mana from last turn usable now: Neheb after combat, flash spells at the opponents' end step
 
         def fx(n):
             return bcmd if n == "__cmd__" else B.get(n, {})
 
         st_cache = {}
+        nonlocal_burn = [0.0]  # damage from creature-enters triggers (Terror of the Peaks), folded into dealt each step
 
         def statics():
             """Effects of everything in play, merged (cached until the board changes)."""
@@ -1009,7 +1012,8 @@ class Simulator:
                   "landfall_drain": [], "slug": [], "prolif": [], "self_pump": [], "death_mult": 1,
                   "gear_tutor": set(), "mill_tap": False, "tapgroup": [], "grant_cascade": [], "blink": [],
                   "etb_power": [], "token_drain": [], "ds_one": False, "mill_on_loss": False, "dmg_to_mill": False,
-                  "burn_mult": 1, "double_loss": False, "warp": [], "free": [], "myriad": []}
+                  "burn_mult": 1, "double_loss": False, "warp": [], "free": [], "myriad": [], "tval": 1,
+                  "etb_power_burn": 0, "exile_cascade": False, "flash_all": False, "post_mana": False, "end_turn": []}
             srcs = [(x.name, x) for x in perms] + ([("__cmd__", cmd)] if cast["__cmd__"] else [])
             for n, _c in srcs:
                 e = fx(n)
@@ -1031,6 +1035,14 @@ class Simulator:
                     st["free"].append(e["free_cast"])
                 if e.get("grant_myriad"):
                     st["myriad"].append(e["grant_myriad"])
+                st["tval"] = max(st["tval"], e.get("treasure_value", 1))
+                st["etb_power_burn"] += 1 if e.get("etb_power_burn") else 0
+                st["exile_cascade"] |= bool(e.get("exile_cascade"))
+                st["flash_all"] |= bool(e.get("flash_all"))
+                st["post_mana"] |= bool(e.get("post_combat_mana"))
+                st["ds"] |= bool(e.get("team_double_strike_attack"))
+                if e.get("end_turn") and e["end_turn"].get("tap"):
+                    st["end_turn"].append((n, e["end_turn"]))
                 st["infect"] |= bool(e.get("team_infect"))
                 st["tough"] = st["tough"] or e.get("toughness_damage")
                 st["exalted"] += e.get("exalted", 0)
@@ -1154,6 +1166,8 @@ class Simulator:
                 n = X_GUESS if ec == -1 else ec
                 x["ctr"] += n * st["ctr"][0] + st["ctr"][1]
             creatures.append(x)
+            if st["etb_power_burn"] and not e.get("etb_power_burn"):   # Terror of the Peaks
+                nonlocal_burn[0] += st["etb_power_burn"] * float(p or 0) * st["dmg_mult"]
             # creature-enters triggers in play: lifegain (Soul Warden), counters on each (Cathars' Crusade)
             if st["gain_pc"]:
                 lifegain(st["gain_pc"], st)
@@ -1252,8 +1266,9 @@ class Simulator:
                         make_tokens(spec, x.name, st2)
                 gain("now", only=x.name)
 
-        def free_top(ok, n=1, put=False):
-            """Cast (or put onto the battlefield) the next nonland card(s) off the top for free."""
+        def free_top(ok, n=1, put=False, until=False):
+            """Cast (or put onto the battlefield) the next nonland card(s) off the top for free.
+            until=True: discover, keep going until a card that qualifies."""
             nonlocal dealt, drawn
             lib = order[hsz + t_now + int(drawn):]
             got = 0
@@ -1264,9 +1279,11 @@ class Simulator:
                 if n3 in revealed or c3 is None or n3 == EMPTY:
                     continue
                 revealed.add(n3)
-                got += 1
                 if c3.is_land or not ok(c3):
+                    if not until:
+                        got += 1
                     continue
+                got += 1
                 cast[n3] += 1
                 dealt += etb_value(c3) + self.p.damage_cards.get(n3, 0) * opp
                 b3 = B.get(n3, {})
@@ -1409,6 +1426,19 @@ class Simulator:
             hand = order[: hsz + t + int(drawn)]
             pool = self.mana_by_turn(hand, t)
             mana = pool[-1]
+            st0 = statics()
+            for x in list(perms):                               # treasure each upkeep / from opponents' draws
+                tr = fx(x.name).get("treasure")
+                if tr and tr["when"] == "upkeep":
+                    treasures += tr["n"]
+                elif tr and tr["when"] == "opp_draw" and t > 1:
+                    treasures += tr["n"] * opp
+            base_mana = mana + carry_mana
+            treasures_at_start, tval_at_start = treasures, st0["tval"]
+            mana = base_mana + treasures * st0["tval"]
+            carry_mana = 0.0
+            if self._trace is not None and (treasures or base_mana != pool[-1]):
+                self._trace.append(f"T{t}: +{treasures:g} treasures, +{base_mana - pool[-1]:g} carried mana")
             lands_now = self._lands_played
             new_lands = max(0, lands_now - lands_before)
             left = T - t + 1
@@ -1531,9 +1561,12 @@ class Simulator:
                     return min(costs) if costs else None
                 warp_pending, warped_now = {}, set()
                 dash_pending, dashed_now = {}, set()
+                exile_casc_used = [False]
 
                 def free_ok(fc, c):
                     k = fc["kind"]
+                    if k == "exile":                            # Dragon's Smile, Warped Space: a card coming back from exile
+                        return c.name in warp_used or self._dn.get(c.name, c.name) in warp_used
                     return k == "any" or (k == "colorless" and not c.colors and not c.is_land) or (k in (c.type_line or "").lower())
                 free_left = sum(g["per_turn"] for g in st_w["free"])
                 watching = engines + [d for k, ds in by_card.items() if k in hand or k == "__cmd__" for d in ds]
@@ -1724,6 +1757,9 @@ class Simulator:
                     burn = self.p.damage_cards.get(n, 0) * opp if (n not in self._etb and "burn" not in e) else 0
                     pw = c.power if (c.power is not None and c.is_type("creature")) else 0
                     val = burn + etb_value(c) + value(n, c, e)
+                    if e.get("ritual_opp_hand") or e.get("impulse") or e.get("impulse_upkeep") or e.get("end_turn") or \
+                            e.get("flash_all") or e.get("post_combat_mana") or e.get("treasure_value") or e.get("exile_cascade"):
+                        val += 2
                     if e.get("free_cast"):                      # Darksteel Monolith: the big colorless cards in hand
                         val += sum((self.card[h].power or 0) for h in set(hand) if self.card.get(h) is not None
                                    and self.card[h].is_type("creature") and free_ok(e["free_cast"], self.card[h]))
@@ -1850,6 +1886,8 @@ class Simulator:
                             if d["when"] == "opp_draw":
                                 dealt += opp * d["amount"] * self._odraw[n]
                     # one-shot effects
+                    if "burn" in e and e.get("burn_from_hand") and n in warp_used and warp_pending.get(n) != mv:
+                        e = {k_: v_ for k_, v_ in e.items() if k_ != "burn"}   # Myojin: no counter when cast from exile
                     if "burn" in e:
                         amt, who = e["burn"]
                         if amt == "x":
@@ -1911,6 +1949,18 @@ class Simulator:
                                 break
                     if e.get("blink", {}).get("when") == "now":
                         reetb(e["blink"]["all"])
+                    if e.get("ritual_opp_hand"):                # Jeska's Will: about five cards in an opponent's hand
+                        mana += 5
+                    if e.get("impulse"):
+                        drawn += e["impulse"]
+                    if e.get("impulse_upkeep"):
+                        draw_rate += e["impulse_upkeep"]
+                    if e.get("cast_copies") and c.is_type("creature"):   # Skitterbeam: the copies are tokens, so warp can't take them
+                        for _ in range(int(e["cast_copies"])):
+                            new_creature(n, c, c.power, c.toughness, t, haste=True, token=True)
+                    if st["exile_cascade"] and n in warp_used and not exile_casc_used[0] and warp_pending.get(n) != mv:
+                        exile_casc_used[0] = True
+                        e = dict(e, cascade=e.get("cascade", 0) + 1)
                     if e.get("top_to_battlefield"):
                         free_top(lambda c3: not (c3.is_type("instant") or c3.is_type("sorcery")), n=int(e["top_to_battlefield"]["n"]))
                     if "single_pump" in e and creatures:
@@ -2024,7 +2074,8 @@ class Simulator:
                                  and not (hc["nonlegendary"] and "legendary" in y["types"])]
                         uses = 1
                     else:
-                        pool_ = [y for y in creatures if not y["token"] and y["turn"] == t and self.card.get(y["name"]) is not None]
+                        pool_ = [y for y in creatures if not y["token"] and y["turn"] == t and self.card.get(y["name"]) is not None
+                                 and not (hc["nonlegendary"] and "legendary" in y["types"])]
                         uses = len(pool_)
                     pool_.sort(key=lambda y: -(etb_value(self.card[y["name"]]) * 2 + y["p"]))
                     for y in pool_[:uses]:
@@ -2081,8 +2132,18 @@ class Simulator:
                                     if y["name"] == n2 or (n2 == "__cmd__" and y["cmd"]):
                                         y["pump"] += a
                     for y in list(attack):                       # Etali: free spells off the top when it attacks
-                        for _ in range(fx(y["name"]).get("attack_free_cast", 0) if not y["token"] else 0):
+                        fy = fx("__cmd__" if y["cmd"] else y["name"])
+                        for _ in range(fy.get("attack_free_cast", 0)):
                             free_top(lambda c3: True)
+                        if fy.get("attack_burn"):
+                            dealt += fy["attack_burn"] * st["dmg_mult"]
+                        tr = fy.get("treasure")
+                        if tr and tr["when"] == "attack":
+                            treasures += tr["n"]
+                    for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
+                        tr = fx(n2).get("treasure")
+                        if tr and tr["when"] == "attack_any" and attack:
+                            treasures += tr["n"]
                     for src, ad in st["attack_drain"]:
                         k = len(attack) if ad["per"] == "attacker" else 1
                         dealt += ad["amount"] * k * (opp if ad["each"] else 1)
@@ -2166,6 +2227,16 @@ class Simulator:
                     for src_, bl in st["blink"]:
                         if bl["when"] == "hit" and any(z["name"] == src_ or (src_ == "__cmd__" and z["cmd"]) for z in hitters):
                             reetb(bl["all"])
+                    for z in hitters:                            # treasure when it connects (Ragavan, Ancient Copper Dragon, Titanic)
+                        tr = fx("__cmd__" if z["cmd"] else z["name"]).get("treasure")
+                        if tr and tr["when"] == "hit":
+                            treasures += power_of(z, st)[0] if tr["n"] == "damage" else tr["n"]
+                            if tr.get("sacrifice") and z in creatures:
+                                creatures.remove(z)
+                    for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
+                        tr = fx(n2).get("treasure")
+                        if tr and tr["when"] == "hit_any":
+                            treasures += tr["n"] * len(hitters)
                     for n2 in [z.name for z in perms] + (["__cmd__"] if cast["__cmd__"] else []):
                         for hd in fx(n2).get("hit_drain", ()):
                             who = [z for z in hitters if (hd["who"] == "any" or (hd["who"] == "self" and (z["name"] == n2 or (n2 == "__cmd__" and z["cmd"])))
@@ -2210,11 +2281,24 @@ class Simulator:
                     for ce in e.get("counters", ()):
                         if ce["when"] == "activated" and ready:
                             add_counters(ce, n2, st)
+                # ------------------------------------------------ after combat: Neheb's mana (spent in the second main phase)
+                dealt += nonlocal_burn[0]
+                nonlocal_burn[0] = 0.0
+                if st["post_mana"]:
+                    carry_mana += max(0.0, dealt - dealt_at_start)
                 # ------------------------------------------------ end step
                 for d in engines:
                     if d["when"] == "end":
                         dealt += opp * (d["amount"] or count(d.get("count") or "permanent"))
                 gain("end")
+                for x in list(perms) + ([cmd] if cast["__cmd__"] else []):     # Chimil: discover at end step
+                    ed = fx("__cmd__" if (x is cmd and cast["__cmd__"]) else x.name).get("end_discover")
+                    if ed:
+                        free_top(lambda c3, ed=ed: c3.mv <= ed, until=True)
+                for y in list(creatures):                       # Riders of the Mark: back to hand, leaves Humans behind
+                    if not y["token"] and fx(y["name"]).get("end_bounce_tokens") and (y["turn"] < t or y["haste"] or st["haste"]):
+                        make_tokens(("now", max(1, int(y["tg"])), 1, 1, {}), y["name"], st)
+                        y["temp"], y["src"] = "hand", y["name"]
                 # creatures that leave at end step (warp, dash, Sneak Attack, Ilharg). A blink first makes them
                 # new objects, so the trigger loses them and they stay (Conjurer's Closet, Ephemerate, Worldgorger)
                 temps = []
@@ -2228,6 +2312,37 @@ class Simulator:
                             self._trace.append(f"T{t}: leaving at end step: {y['name']} ({k})")
                 closets = [bl for _, bl in st["blink"] if bl["when"] == "end"]
                 saves = min(len(closets), len(temps))
+                # end the turn with the triggers on the stack (Sundial, Obeka, Time Stop): they never resolve,
+                # so warped/sneaked creatures and hasty token copies stay
+                temp_toks = [y for y in creatures if y.get("temp_token")]
+                if temps or temp_toks:
+                    ender = None
+                    for n_e, et in st["end_turn"]:
+                        if n_e == "__cmd__":                    # Obeka: a tap ability, so not the turn it arrives (without haste)
+                            src_ok = any(z["cmd"] and (z["turn"] < t or z["haste"]) for z in creatures)
+                        else:
+                            src_ok = not self.card.get(n_e) or not self.card[n_e].is_type("creature") or \
+                                any(z["name"] == n_e and (z["turn"] < t or z["haste"] or st["haste"]) for z in creatures)
+                        if src_ok and et["cost"] <= mana:
+                            ender = (n_e, et["cost"])
+                            break
+                    if ender is None:
+                        for h in list(dict.fromkeys(hand)):
+                            et = B.get(h, {}).get("end_turn")
+                            if et and et.get("spell") and cast[h] < hand.count(h) and et["cost"] <= mana:
+                                cast[h] += 1
+                                ender = (h, et["cost"])
+                                break
+                    if ender is not None:
+                        mana -= ender[1]
+                        for y in temp_toks:
+                            y.pop("temp_token", None)
+                        for y, k in temps:
+                            y["sneak"] = False
+                            y.pop("temp", None)
+                        if self._trace is not None:
+                            self._trace.append(f"T{t}: {cmd.name if ender[0] == '__cmd__' else ender[0]} ends the turn: {', '.join(y['name'] for y, _ in temps + [(z, 0) for z in temp_toks])} stay")
+                        temps = []
                 if len(temps) > saves:
                     for h in list(dict.fromkeys(hand)):
                         ch_, bl_ = self.card.get(h), B.get(h, {}).get("blink")
@@ -2312,6 +2427,15 @@ class Simulator:
                 self._trace.append(f"   hand left: {[n for n in hand if not self.is_land.get(n) and cast[n] < hand.count(n)]}")
                 self._trace.append(f"T{t}: mana {pool[-1]}, {len(creatures)} creatures, power {power:.0f}, dealt {dealt:.0f}, "
                                    f"poison {poison:.0f}, milled {milled:.0f}, gained {gained:.0f}, burst {burst:.0f}")
+            dealt += nonlocal_burn[0]
+            nonlocal_burn[0] = 0.0
+            # pay with lands and rocks first, then Treasures; unspent land mana can be used at instant speed later
+            spent = max(0.0, base_mana + treasures_at_start * tval_at_start - mana)
+            from_base = min(base_mana, spent)
+            if spent > from_base and tval_at_start:
+                treasures = max(0.0, treasures - math.ceil((spent - from_base) / tval_at_start - 1e-9))
+            if statics()["flash_all"]:
+                carry_mana += max(0.0, min(base_mana, pool[-1]) - from_base)
             out["dealt"].append(dealt + burst)
             out["power"].append(power)
             out["cmd"].append(cmd_dmg)

@@ -364,10 +364,10 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
         elif perm and tap and re.search(r"legendary (creature|creatures)", tap.group(0) + o[:200]) and mv == 0:
             p.commander_mox[n] = 1
             role = "mox (needs a legend)"
-        elif perm and tap and "spend this mana only" not in o and not re.search(r"activate (only|this ability only) if", o) \
-                and "sacrifice" not in tap.group(0) and c.mv <= 5:
+        elif perm and tap and ("spend this mana only" not in o or (len(ident) == 1 and "monocolored spells of that color" in o)) \
+                and not re.search(r"activate (only|this ability only) if", o) and "sacrifice" not in tap.group(0) and c.mv <= 6:
             gain = _mana_amount(tap.group(0))
-            if mv <= 3 or gain >= 2 or (c.mv <= 5 and gain >= 3):
+            if mv <= 3 or gain >= 2 or (c.mv <= 6 and gain >= 3):
                 p.rocks[n] = {"cost": mv, "gain": gain, "colors": colors}
                 role = f"mana +{gain}"
         elif perm and mv == 0 and re.search(r"(\{t\}, )?sacrifice ~: add", o):

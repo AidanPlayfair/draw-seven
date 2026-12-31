@@ -118,3 +118,18 @@ class TestCheatsAndBlinks(unittest.TestCase):
     def test_alias(self):
         from goldfish import decklist
         self.assertEqual(decklist.KNOWN_ALIASES["the transporter"], "Conjurer's Closet")
+
+
+class TestEndTurnAndTreasure(unittest.TestCase):
+    def r(self, name, tl, oracle, mv=3):
+        return battle._read(name, tl, oracle, None, None, (), "", mv)
+
+    def test_end_turn(self):
+        self.assertEqual(self.r("Sundial of the Infinite", "Artifact", "{1}, {T}: End the turn. Activate only during your turn.", 2)["end_turn"], {"cost": 1, "tap": True})
+        self.assertEqual(self.r("Obeka, Brute Chronologist", "Legendary Creature — Ogre Wizard", "{T}: The player whose turn it is may end the turn.", 4)["end_turn"]["cost"], 0)
+        self.assertEqual(self.r("Discontinuity", "Instant", "During your turn, this spell costs {2}{U}{U} less to cast.\nEnd the turn.", 5)["end_turn"]["cost"], 1)
+
+    def test_treasure(self):
+        self.assertEqual(self.r("Ancient Copper Dragon", "Creature — Elder Dragon", "Flying\nWhenever this creature deals combat damage to a player, roll a d20. You create a number of Treasure tokens equal to the result.", 6)["treasure"]["n"], 10.5)
+        self.assertEqual(self.r("Goldspan Dragon", "Creature — Dragon", "Flying, haste\nWhenever this creature attacks or becomes the target of a spell, create a Treasure token.\nTreasures you control have \"{T}, Sacrifice this artifact: Add two mana of any one color.\"", 5)["treasure_value"], 2)
+        self.assertTrue(self.r("Neheb, the Eternal", "Legendary Creature — Zombie Minotaur Warrior", "At the beginning of each of your postcombat main phases, add {R} for each 1 life your opponents have lost this turn.", 5)["post_combat_mana"])
