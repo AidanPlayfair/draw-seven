@@ -147,7 +147,7 @@ python -m goldfish profile my-deck.txt --prompt                  # prompt for an
 python -m goldfish profile my-deck.txt --llm ollama:qwen2.5:14b  # ask a local open model (Ollama) for extra lines
 ```
 
-On the web page, the profile is **written automatically on Run** when none is picked (shown as "Generated from this deck"), or with **Generate profile from deck**. **Add lines with on-device AI** runs the biggest open-source model your device can handle, in your browser (WebLLM: Auto picks the largest instruct model that fits, about 8B on a computer and 3B on a phone, and steps down if it won't load; downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
+On the web page, the profile is **written automatically on Run** when none is picked (shown as "Generated from this deck"), or with **Generate profile from deck**. No AI is involved: the rules engine reads the cards, and in our benchmarks it reads them more accurately than the models did (84% vs 76% on 50 cards newer than any training data, with no invented effects against 13%). Under **On-device AI (optional)**, **Add lines with on-device AI** runs the biggest open-source model your device can handle, in your browser (WebLLM: Auto picks the largest instruct model that fits, about 8B on a computer and 3B on a phone, and steps down if it won't load; downloaded once and cached; needs WebGPU: Chrome or Edge on a computer, Safari 26+ on Apple devices). The model follows [docs/PROFILE_GUIDE.md](docs/PROFILE_GUIDE.md); every line it writes is parsed and checked (card names matched to your deck, made-up cards dropped) before it's added, named "AI: …".
 
 ## EDH Top 16 (cEDH tournament lists)
 
@@ -384,9 +384,18 @@ Optimize step has run its measured value of each card is used too.
 **Keep or mulligan?** (Mulligan tab) plays a specific seven, dealt at random or typed in, against a
 fresh seven and says which finishes faster.
 
-With the on-device AI chosen, **Re-rank with the on-device AI** asks the model to pick from each
-shortlist and say why; it can't add cards that aren't on the list. How it was trained and how it's
-benchmarked: [docs/ADVICE.md](docs/ADVICE.md); results in `bench/`.
+**What do you want from this deck?** (Analyze tab) takes a request in your own words, such as
+"casual, under $150, no tutors" or "more tokens, no board wipes", and turns it into settings: bracket,
+price cap, no Game Changers, minimum interaction, max swaps, themes to lean into or away from, and
+categories to avoid (stax, tutors, extra turns, land destruction, combos, counterspells, board wipes).
+The fills skip avoided cards, cards in the list that go against the request are listed first to cut,
+and with a price cap each card over it gets the closest cheaper cards that do the same job.
+
+Card similarity: every card has 64 numbers worked out from its rules text (`data/cardvec.json`, made by
+`tools/cardvec.py` with TF-IDF, no model), so cards that do similar jobs sit close together. The ranker
+uses it as one more input, and it finds the cheaper swaps.
+
+How the AI parts were tested, and why most of the tool doesn't use one: [docs/ADVICE.md](docs/ADVICE.md).
 
 ## What the model does and doesn't do
 

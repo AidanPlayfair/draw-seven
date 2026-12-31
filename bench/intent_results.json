@@ -1,0 +1,221 @@
+{
+ "model": "Qwen/Qwen3-1.7B (stock, CPU, greedy)",
+ "note": "rules = goldfish.intent.parse; rules+model asks the model only when the rules found nothing (as the page does). The dev set was written before the parser but by the same author; the held-out set was written after and never used to tune it.",
+ "zero_shot": {
+  "dev": {
+   "n": 116,
+   "rules": 0.974,
+   "model": 0.095,
+   "rules+model": 0.974,
+   "secs": 1444
+  },
+  "heldout": {
+   "n": 50,
+   "rules": 0.54,
+   "model": 0.12,
+   "rules+model": 0.52,
+   "secs": 567
+  }
+ },
+ "few_shot": {
+  "dev": {
+   "n": 116,
+   "rules": 0.974,
+   "model": 0.353,
+   "rules+model": 0.974,
+   "secs": 718
+  },
+  "heldout": {
+   "n": 50,
+   "rules": 0.54,
+   "model": 0.34,
+   "rules+model": 0.62,
+   "secs": 321
+  }
+ },
+ "rules_misses_heldout": [
+  {
+   "text": "Could you dial the power back a notch?",
+   "want": {
+    "bracket_delta": -1
+   },
+   "rules": {}
+  },
+  {
+   "text": "I'm taking this to a tournament",
+   "want": {
+    "bracket": 5
+   },
+   "rules": {}
+  },
+  {
+   "text": "this is for game night with my kids",
+   "want": {
+    "bracket_delta": -1
+   },
+   "rules": {}
+  },
+  {
+   "text": "power level 4",
+   "want": {
+    "bracket": 4
+   },
+   "rules": {}
+  },
+  {
+   "text": "make it scarier",
+   "want": {
+    "bracket_delta": 1
+   },
+   "rules": {}
+  },
+  {
+   "text": "I can only spend about sixty dollars",
+   "want": {
+    "deck_budget": 60
+   },
+   "rules": {}
+  },
+  {
+   "text": "single cards no more than $3",
+   "want": {
+    "card_budget": 3
+   },
+   "rules": {
+    "deck_budget": 3.0
+   }
+  },
+  {
+   "text": "keep it affordable",
+   "want": {
+    "card_budget": 5
+   },
+   "rules": {}
+  },
+  {
+   "text": "no pricey staples",
+   "want": {
+    "card_budget": 5
+   },
+   "rules": {}
+  },
+  {
+   "text": "please don't add any tutors",
+   "want": {
+    "avoid": [
+     "tutors"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "stax makes people leave the table, so none of that",
+   "want": {
+    "avoid": [
+     "stax"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "take out the infinite combos",
+   "want": {
+    "avoid": [
+     "combos"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "no time walk effects",
+   "want": {
+    "avoid": [
+     "extra_turns"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "no mass removal",
+   "want": {
+    "avoid": [
+     "board_wipes"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "my group bans counterspells",
+   "want": {
+    "avoid": [
+     "counterspells"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "exclude game changer cards",
+   "want": {
+    "nogc": true
+   },
+   "rules": {}
+  },
+  {
+   "text": "I need 10+ removal spells",
+   "want": {
+    "min_interaction": 10
+   },
+   "rules": {}
+  },
+  {
+   "text": "only four changes",
+   "want": {
+    "max_swaps": 4
+   },
+   "rules": {}
+  },
+  {
+   "text": "keep most of the deck, change a handful of cards",
+   "want": {
+    "max_swaps": 5
+   },
+   "rules": {}
+  },
+  {
+   "text": "storm-ish spells deck",
+   "want": {
+    "focus": [
+     "spells"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "lifelink and soul sisters",
+   "want": {
+    "focus": [
+     "lifegain"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "draw a lot of cards",
+   "want": {
+    "focus": [
+     "draw"
+    ]
+   },
+   "rules": {}
+  },
+  {
+   "text": "suit up my commander and swing",
+   "want": {
+    "focus": [
+     "voltron"
+    ]
+   },
+   "rules": {}
+  }
+ ]
+}

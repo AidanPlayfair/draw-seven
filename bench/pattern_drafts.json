@@ -1,0 +1,759 @@
+{
+ "drafts": 32,
+ "unique": 29,
+ "proposed": 4,
+ "results": [
+  {
+   "id": "p0",
+   "for": "The City on the Edge of Forever",
+   "re": "i \u2014 all artifacts and creatures phase out\\. create a 0/1 white human creature token with \"permanents can't phase in\\.\n\\s*ii \u2014 you draw two cards and each player loses 2 life\\.\n\\s*iii \u2014 sacrifice a creature token\\. if you do, you gain 5 life\\.",
+   "set": {
+    "burn": [
+     2,
+     "each"
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p1",
+   "for": "The City on the Edge of Forever",
+   "re": "i \u2014 (all [^\\n]* phase out\\. create a [^\\n]* token with \"permanents can't phase in\\.\").*ii \u2014 (you draw [^\\n]* cards and each player loses [^\\n]* life\\.)",
+   "set": {
+    "burn": [
+     2,
+     "each"
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p2",
+   "for": "The City on the Edge of Forever",
+   "re": "i \u2014 all artifacts and creatures phase out\\. create a 0/1 white human creature token with \"permanents can't phase in\\.\nii \u2014 you draw two cards and each player loses 2 life\\.\niii \u2014 sacrifice a creature token\\. if you do, you gain 5 life\\.",
+   "set": {
+    "burn": [
+     2,
+     "each"
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p3",
+   "for": "The City on the Edge of Forever",
+   "re": "i \u2014 all [^\\n]*phase out\\. create a 0\\/1 white human creature token with \"permanents can't phase in\\.\nii \u2014 you draw two cards and each player loses 2 life\\.\niii \u2014 sacrifice a creature token\\. if you do, you gain 5 life\\.",
+   "set": {
+    "burn": [
+     2,
+     "each"
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p4",
+   "for": "Hallway Heckler // Vicious Verse",
+   "re": ".*~ enters [^,]*\\.\\s*\\{t\\},\\s*discard\\s+a\\s*card:\\s*draw\\s+a\\s*card\\.\\s*//\\s*vicious\\s*verse\\s*deals\\s+\\d+\\s*damage\\s+to\\s+target\\s+opponent\\..*",
+   "set": {
+    "burn": [
+     1,
+     "one"
+    ]
+   },
+   "ok": true,
+   "hits": 1,
+   "sample": [
+    "Hallway Heckler // Vicious Verse"
+   ],
+   "fixes": [
+    "Hallway Heckler // Vicious Verse"
+   ],
+   "breaks": [],
+   "generalises": false
+  },
+  {
+   "id": "p5",
+   "for": "Hallway Heckler // Vicious Verse",
+   "re": ".*~ enters prepared\\.\\s*\\{t\\},\\s*discard\\s+a\\s+card:\\s*draw\\s+a\\s+card\\.//\\s*[^{]*?\\s*deals\\s+\\d+|x|a|one|two|three\\s+damage\\s+to\\s+target\\s+opponent\\.",
+   "set": {
+    "burn": [
+     1,
+     "one"
+    ]
+   },
+   "ok": false,
+   "hits": 30607,
+   "sample": [
+    "Nissa, Worldsoul Speaker",
+    "Static Orb",
+    "Sensory Deprivation",
+    "Road of Return",
+    "Walking Sponge",
+    "Ravnica at War",
+    "Munitions Enthusiast",
+    "Greta, Sweettooth Scourge",
+    "Torrent of Fire",
+    "Pteramander",
+    "Nantuko Elder",
+    "Vedalken Heretic"
+   ],
+   "fixes": [
+    "Hallway Heckler // Vicious Verse"
+   ],
+   "breaks": [
+    "Way of the Deathbringer",
+    "Puppet Crafting",
+    "Obsidian Order Operative",
+    "Worf, Son of Mogh",
+    "The Everforger",
+    "Entrust the Spark",
+    "Tam, the Possibility",
+    "Reconnaissance Partition",
+    "Mass Polymorph",
+    "Pattern Buffer Preservation",
+    "Xenobotanist",
+    "Way of the Wildspeaker",
+    "Seven of Nine, Tertiary Adjunct",
+    "Chekov and McCoy",
+    "Captain Jonathan Archer",
+    "Worf, Still Not Merry",
+    "Captain Michael Burnham",
+    "M'Ress, Crew Coordinator",
+    "Kang, Suspicious Captain",
+    "Shatterwing Pegasus",
+    "Nissa, Leyline Tamer",
+    "T'Challa, the Black Panther",
+    "Prudent Fateseer // Peer Review",
+    "Avacyn, Angel of Horror",
+    "Captain Janeway, Endgame",
+    "Eardrum Rattler",
+    "Worf, Honor-Bound Warrior",
+    "Starfleet Security",
+    "Thickest in the Thicket",
+    "Identity Echo",
+    "Return to the Light Realms",
+    "Dominion Supervisor",
+    "Captain James T. Kirk",
+    "Tangleweave Armor",
+    "Way of the Pyromancer",
+    "Infinite Coursework",
+    "Awaken the Inferno",
+    "Assimilate the Wounded",
+    "Janice Rand, Essential Aide",
+    "Charge the Sanctum",
+    "K't'inga-Class Battle Cruiser",
+    "Theorix Metamage // Omit Variables",
+    "Theorix Charm",
+    "Conquest Mission",
+    "Way of the Paradox",
+    "Energize",
+    "Glava, Five-Advents Mage"
+   ],
+   "generalises": true,
+   "why": "too broad (30607 cards)"
+  },
+  {
+   "id": "p6",
+   "for": "Hallway Heckler // Vicious Verse",
+   "re": ".*~ enters (?:prepared|.*\\.\\.\\.).*\\{t\\}, discard a card: draw a card\\.\\.\\.//[^.]*deals (\\d+|x|a|one|two|three) damage to target opponent\\.\\.",
+   "set": {
+    "burn": [
+     1,
+     "one"
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p7",
+   "for": "Captain Jonathan Archer",
+   "re": "when ~ enters, create [^,]+, a [^,]+ [^,]+ [^,]+ creature token\\.+",
+   "set": {
+    "tokens": [
+     [
+      "now",
+      1,
+      "$1",
+      "$2",
+      {
+       "types": "$3"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "uses $N but captures nothing"
+  },
+  {
+   "id": "p8",
+   "for": "Captain Jonathan Archer",
+   "re": "when ~ enters, create $1, a $2 $3 $4 creature token",
+   "set": {
+    "tokens": [
+     [
+      "now",
+      "$1",
+      "$2",
+      "$3",
+      {
+       "types": "$2",
+       "haste": false,
+       "x": "$3"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "uses $N but captures nothing"
+  },
+  {
+   "id": "p9",
+   "for": "Worf, Still Not Merry",
+   "re": "whenever ~ attacks, for each attacking non-[^ ]+ creature, create a tapped and attacking (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) (?:[^ ]+ )?blue faerie creature token with flying",
+   "set": {
+    "tokens": [
+     [
+      "attack",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "blue faerie"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 1,
+   "sample": [
+    "Worf, Still Not Merry"
+   ],
+   "fixes": [],
+   "breaks": [],
+   "generalises": true,
+   "why": "fixes no labelled card"
+  },
+  {
+   "id": "p10",
+   "for": "Worf, Still Not Merry",
+   "re": "whenever ~ attacks, for each attacking non-[^ ]+ creature, create a tapped and attacking (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) (?:[a-zA-Z ]+|blue faerie) creature token with flying",
+   "set": {
+    "tokens": [
+     [
+      "attack",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "blue faerie"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 1,
+   "sample": [
+    "Worf, Still Not Merry"
+   ],
+   "fixes": [],
+   "breaks": [],
+   "generalises": true,
+   "why": "fixes no labelled card"
+  },
+  {
+   "id": "p11",
+   "for": "Worf, Still Not Merry",
+   "re": "whenever ~ attacks, for each attacking non-[^ ]+ creature, create a tapped and attacking (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) (?:[^ ]+ )?blue faerie creature token with flying",
+   "set": {
+    "tokens": [
+     [
+      "attack",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "blue faerie",
+       "haste": true,
+       "tapped": true
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 1,
+   "sample": [
+    "Worf, Still Not Merry"
+   ],
+   "fixes": [],
+   "breaks": [],
+   "generalises": true,
+   "why": "fixes no labelled card"
+  },
+  {
+   "id": "p12",
+   "for": "Worf, Still Not Merry",
+   "re": "whenever ~ attacks, for each attacking non-([^.]*), create a tapped and attacking (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) ([^.]*|blue faerie) creature token with flying",
+   "set": {
+    "tokens": [
+     [
+      "attack",
+      "$2",
+      "$1",
+      "$1",
+      {
+       "types": "$4",
+       "haste": true,
+       "x": "creature"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 1,
+   "sample": [
+    "Worf, Still Not Merry"
+   ],
+   "fixes": [],
+   "breaks": [],
+   "generalises": true,
+   "why": "fixes no labelled card"
+  },
+  {
+   "id": "p13",
+   "for": "M'Ress, Crew Coordinator",
+   "re": "landfall \u2014 whenever a land you control enters, create (\\d+|x|a|one|two|three) (\\d+|x|a|one|two|three)/([\\d.x]+|one|two|three) ([^.]*?) creature tokens",
+   "set": {
+    "tokens": [
+     [
+      "landfall",
+      "$1",
+      "$2",
+      "$3",
+      {
+       "types": "$4",
+       "haste": false,
+       "x": "creature"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 1,
+   "sample": [
+    "M'Ress, Crew Coordinator"
+   ],
+   "fixes": [],
+   "breaks": [],
+   "generalises": true,
+   "why": "fixes no labelled card"
+  },
+  {
+   "id": "p14",
+   "for": "M'Ress, Crew Coordinator",
+   "re": "landfall \u2014 whenever a land you control enters, create (\\d+|x|a|one|two|three) (\\d+|x|a|one|two|three)/([\\d.x]+|one|two|three) ([^ ]+) creature tokens",
+   "set": {
+    "tokens": [
+     [
+      "landfall",
+      "$1",
+      "$2",
+      "$3",
+      {
+       "types": "$4",
+       "haste": false,
+       "x": "creature"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p15",
+   "for": "M'Ress, Crew Coordinator",
+   "re": "landfall \u2014 whenever a land you control enters, create (\\d+|x|a|one|two|three) (\\d+|x|a|one|two|three)/([\\d.]+|x|a|one|two|three) [^ ]+ creature tokens",
+   "set": {
+    "tokens": [
+     [
+      "landfall",
+      "$1",
+      "$2",
+      "$3",
+      {
+       "types": "creature"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p17",
+   "for": "Captain Janeway, Endgame",
+   "re": "whenever (one or more) [^\\{]*? (officers you control) deal combat damage to a player, you (draw a card and create a (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) (red officer) creature token)",
+   "set": {
+    "tokens": [
+     [
+      "hit",
+      "$1",
+      "$2",
+      "$3",
+      {
+       "types": "red officer"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p18",
+   "for": "Captain Janeway, Endgame",
+   "re": "whenever (one or more) (?:[a-z ]+ you control) deal (?:combat )?damage to a player, you (?:draw a card and )?create a (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) (?:[a-z ]+ creature )?token(?:\\.\\s*{\\d+},\\s*tap an untapped creature you control: ~ can't be blocked this turn\\.)?",
+   "set": {
+    "tokens": [
+     [
+      "hit",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "officer",
+       "haste": true
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "hits": 2,
+   "sample": [
+    "Captain Janeway, Endgame",
+    "Feywild Visitor"
+   ],
+   "fixes": [],
+   "breaks": [],
+   "generalises": true,
+   "why": "fixes no labelled card"
+  },
+  {
+   "id": "p19",
+   "for": "Captain Janeway, Endgame",
+   "re": "whenever (one or more) (?:[a-zA-Z ]+ you control) deal combat damage to a player, you (draw a card and create a (\\d+|x|a|one|two|three)/(\\d+|x|a|one|two|three) (?:[a-zA-Z ]+ creature token\\.?)?",
+   "set": {
+    "tokens": [
+     [
+      "hit",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "red officer"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "bad regex: missing ), unterminated subpattern at position 86"
+  },
+  {
+   "id": "p20",
+   "for": "Thickest in the Thicket",
+   "re": "when ~ enters, put (\\d+|x) \\+1/\\+1 counters on target creature, where x is that creature's power\\.\\s*at the beginning of your end step, draw (\\d+|a|two|three) cards if you control the creature with the greatest power or tied for the greatest power\\.",
+   "set": {
+    "counters": [
+     {
+      "when": "now",
+      "n": "$1",
+      "on": "one"
+     }
+    ]
+   },
+   "ok": true,
+   "hits": 1,
+   "sample": [
+    "Thickest in the Thicket"
+   ],
+   "fixes": [
+    "Thickest in the Thicket"
+   ],
+   "breaks": [],
+   "generalises": false
+  },
+  {
+   "id": "p22",
+   "for": "Thickest in the Thicket",
+   "re": "when ~ enters, put (\\d+|x|a|one|two|three) \\+1/\\+1 counters on target creature, where x is that creature's power.",
+   "set": {
+    "counters": [
+     {
+      "when": "now",
+      "n": "$1",
+      "on": "one"
+     }
+    ]
+   },
+   "ok": true,
+   "hits": 1,
+   "sample": [
+    "Thickest in the Thicket"
+   ],
+   "fixes": [
+    "Thickest in the Thicket"
+   ],
+   "breaks": [],
+   "generalises": false
+  },
+  {
+   "id": "p23",
+   "for": "Thickest in the Thicket",
+   "re": "when ~ enters, put (\\d+|x|a|one|two|three) \\+1/\\+1 counters on target creature, where x is that creature's power\\.\\s*at the beginning of your end step, draw (\\d+|x|a|one|two|three) cards if you control the creature with the greatest power or tied for the greatest power\\.",
+   "set": {
+    "counters": [
+     {
+      "when": "now",
+      "n": "$1",
+      "on": "one"
+     }
+    ]
+   },
+   "ok": true,
+   "hits": 1,
+   "sample": [
+    "Thickest in the Thicket"
+   ],
+   "fixes": [
+    "Thickest in the Thicket"
+   ],
+   "breaks": [],
+   "generalises": false
+  },
+  {
+   "id": "p24",
+   "for": "Captain James T. Kirk",
+   "re": "whenever [^,]+ enters or attacks, choose one\\. if you have no cards in hand, choose one or more instead\\.\\s*\\n\\s*\u2022\\s*discard a card, then draw a card\\.\\s*\\n\\s*\u2022\\s*create a \\d+/\\d+ [^ ]+ creature token\\.\\s*\\n\\s*\u2022\\s*creatures you control get \\+\\d+/\\d+ until end of turn\\.",
+   "set": {
+    "tokens": [
+     [
+      "now",
+      1,
+      "$1",
+      "$2",
+      {
+       "types": "$3"
+      }
+     ],
+     [
+      "attack",
+      1,
+      "$1",
+      "$2",
+      {
+       "types": "$3"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "uses $N but captures nothing"
+  },
+  {
+   "id": "p25",
+   "for": "Captain James T. Kirk",
+   "re": "whenever [^,]+ enters or attacks, choose one\\. if you have no cards in hand, choose one or more instead\\.\\s*\\n\\s*\u2022\\s*discard a card, then draw a card\\.\\s*\\n\\s*\u2022\\s*create a \\1/\\1 \\2 creature token\\.\\s*\\n\\s*\u2022\\s*creatures you control get \\+\\d+/\\d+ until end of turn\\.",
+   "set": {
+    "tokens": [
+     [
+      "now",
+      1,
+      "$1",
+      "$1",
+      {
+       "types": "$2"
+      }
+     ],
+     [
+      "attack",
+      1,
+      "$1",
+      "$1",
+      {
+       "types": "$2"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "bad regex: invalid group reference 1 at position 173"
+  },
+  {
+   "id": "p26",
+   "for": "Captain James T. Kirk",
+   "re": "whenever [^$]* enters or attacks, choose one\\. if you have no cards in hand, choose one or more instead\\.\\s*\\n\\s*\u2022\\s*discard a card, then draw a card\\.\\s*\\n\\s*\u2022\\s*create a \\1/\\2 red officer creature token\\.\\s*\\n\\s*\u2022\\s*creatures you control get \\+\\d+/\\d+ until end of turn\\.",
+   "set": {
+    "tokens": [
+     [
+      "now",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "red officer"
+      }
+     ],
+     [
+      "attack",
+      "$1",
+      "$2",
+      "$2",
+      {
+       "types": "red officer"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "bad regex: invalid group reference 1 at position 173"
+  },
+  {
+   "id": "p27",
+   "for": "Captain James T. Kirk",
+   "re": "whenever [^$]* enters or attacks, choose one\\. if you have no cards in hand, choose one or more instead\\.\\s*\\n\\s*\u2022\\s*discard a card, then draw a card\\.\\s*\\n\\s*\u2022\\s*create a \\d+/\\d+ [^$]* creature token\\.\\s*\\n\\s*\u2022\\s*creatures you control get \\+\\d+/\\d+ until end of turn\\.",
+   "set": {
+    "tokens": [
+     [
+      "now",
+      1,
+      "$1",
+      "$2",
+      {
+       "types": "red officer"
+      }
+     ],
+     [
+      "attack",
+      1,
+      "$1",
+      "$2",
+      {
+       "types": "red officer"
+      }
+     ]
+    ]
+   },
+   "ok": false,
+   "why": "uses $N but captures nothing"
+  },
+  {
+   "id": "p28",
+   "for": "Janice Rand, Essential Aide",
+   "re": "whenever a [^,]+ you control enters or attacks, put a +1/+1 counter on it, then reveal cards from the top of your library until you reveal a land card\\. put that card onto the battlefield tapped and the rest on the bottom of your library in a random order",
+   "set": {
+    "counters": [
+     {
+      "when": "attack",
+      "n": 1,
+      "on": "one"
+     }
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p29",
+   "for": "Janice Rand, Essential Aide",
+   "re": "whenever a [^ ]+ you control enters or attacks, put a +1/+1 counter on it, then reveal cards from the top of your library until you reveal a land card\\. put that card onto the battlefield tapped and the rest on the bottom of your library in a random order\\.",
+   "set": {
+    "counters": [
+     {
+      "when": "attack",
+      "n": 1,
+      "on": "one"
+     }
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  },
+  {
+   "id": "p30",
+   "for": "Janice Rand, Essential Aide",
+   "re": "whenever a [^ ]+ you control enters or attacks, put a +1/+1 counter on it, then reveal cards from the top of your library until you reveal a land card\\. put that card onto the battlefield tapped and the rest on the bottom of your library in a random order",
+   "set": {
+    "counters": [
+     {
+      "when": "attack",
+      "n": 1,
+      "on": "one"
+     }
+    ]
+   },
+   "ok": false,
+   "hits": 0,
+   "sample": [],
+   "fixes": [],
+   "breaks": [],
+   "generalises": false,
+   "why": "matches no card"
+  }
+ ]
+}

@@ -80,3 +80,24 @@ of the rest by hash. Co-play statistics and tuned weights come only from trainin
 
 A goldfish only measures speed, so the speed benchmark is reported next to the ones built from what
 real players did, never folded into one score.
+
+## Where an AI is and isn't used (December 2026 review)
+
+After the 4B v2 benchmarks, every AI job was compared against the best no-model version:
+
+| Job | Best version | AI on the page? |
+|---|---|---|
+| Reading cards / writing profiles | Rules engine (84% on new cards, 0 invented effects; tuned 4B 76%, 13% invented) | Optional button only |
+| Ranking fills for a gap | No-model ranker (52% vs v2 18% on the same decks) | No |
+| Cuts, mulligans, explanations, role counts | Simulator and templates (the model's wins were within a few points) | No |
+| Similar cards / cheaper swaps | TF-IDF vectors; a neural embedding was no better | No model at run time |
+| Plain-English requests | Rules, plus a model when the rules understand nothing (54% → 62% on held-out wording) | Yes, on request |
+| New-set rules patterns | Rules written by hand; Qwen3-14B drafts only fit their own card | Developer tool, nothing merged |
+
+So the tool runs without any model. The on-device AI stays under **On-device AI (optional)** and in the
+"let the on-device AI read it" link for requests the rules don't understand.
+
+Request settings (`goldfish/intent.py`): `bracket`, `bracket_delta`, `deck_budget`, `card_budget`, `nogc`,
+`min_interaction`, `min_interaction_delta`, `max_swaps`, `focus`, `drop`, `avoid`. A deck budget becomes a
+per-card cap of budget/40 (about twice an even share per slot). `avoid` categories are read from card text
+and roles (`deckai.avoided`); "combos" uses the simulator's winning lines.
