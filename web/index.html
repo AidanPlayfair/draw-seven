@@ -381,6 +381,7 @@ async function loadProfile() {
   if (f === "imported") { const t = store("impprofile"); if (t) { $("profile").value = t; profileLoaded = t; } return; }
   if (!f) { $("profile").value = ""; profileLoaded = ""; return; }
   const d = await call(0, { file: f });
+  if ($("profileSel").value !== f) return;     // picked or imported something else while this was loading
   $("profile").value = d.text; profileLoaded = d.text;
 }
 $("profileSel").onchange = loadProfile;
@@ -392,24 +393,28 @@ async function generateProfile() {
   const d = await one(0, "profile", fmt);
   if (!d) { pstat("Couldn't write a profile: " + lastErr()); return null; }
   $("profile").value = d.toml; profileLoaded = d.toml; store("genprofile", d.toml); store("gendeck", $("deck").value);
-  $("profileSel").value = "generated";
+  $("profileSel").value = "generated"; store("profileSel", "generated");
   document.querySelector("#profile").closest("details").open = true;
   pstat(`Profile written (${(d.toml.match(/\[\[kit\]\]/g) || []).length} lines, plus mana, tutors and draw). Edit it, or add lines with the AI button.`);
   return d.toml;
 }
 $("genprof").onclick = () => { LOG = []; generateProfile(); };
-$("impprof").onclick = () => { $("impfile").value = ""; $("impfile").click(); };
-$("impfile").onchange = async () => {
-  const f = $("impfile").files[0];
+$("impprof").onclick = () => $("impfile").click();
+async function importProfile() {
+  const f = $("impfile").files && $("impfile").files[0];
   if (!f) return;
-  const t = await f.text();
+  let t;
+  try { t = f.text ? await f.text() : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsText(f); }); }
+  catch (e) { pstat(`Couldn't read ${f.name}: ${e.message || e}`); return; }
+  $("impfile").value = "";
   if (!/^\s*(name|commander|max_turn|\[)/m.test(t)) { pstat(`${f.name} doesn't look like a profile (TOML with name =, [mulligan], [[kit]] ...).`); return; }
   $("profile").value = t; profileLoaded = t; store("impprofile", t);
-  $("profileSel").value = "imported";
+  $("profileSel").value = "imported"; store("profileSel", "imported");
   document.querySelector("#profile").closest("details").open = true;
   const name = (t.match(/^name\s*=\s*"([^"]*)"/m) || [])[1];
   pstat(`Imported ${f.name}${name ? ` (${name})` : ""}: ${(t.match(/\[\[kit\]\]/g) || []).length} win lines. It's used on Run; edit it under Edit profile.`);
-};
+}
+$("impfile").addEventListener("change", importProfile);
 $("expprof").onclick = () => {
   const t = $("profile").value;
   if (!t.trim()) { pstat("No profile to download yet: pick one or press Generate."); return; }
@@ -585,6 +590,12 @@ for (const id of FIELDS) {
   $(id).addEventListener("input", () => store(id, $(id).value));
 }
 if (!["auto", "1", "2", "3", "4", "5"].includes($("bracket").value)) $("bracket").value = "auto";
+{ // remember which profile was picked (and an imported one's edits) across reloads
+  const ps = store("profileSel");
+  if (ps !== null && [...$("profileSel").options].some((o) => o.value === ps)) $("profileSel").value = ps;
+  $("profileSel").addEventListener("change", () => store("profileSel", $("profileSel").value));
+  $("profile").addEventListener("input", () => { if ($("profileSel").value === "imported") store("impprofile", $("profile").value); });
+}
 for (const id of CHECKS) {
   const v = store(id); if (v !== null) $(id).checked = v === "1";
   $(id).addEventListener("change", () => store(id, $(id).checked ? "1" : "0"));
