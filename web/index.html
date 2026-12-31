@@ -147,9 +147,13 @@
       <option value="profiles/template.toml">Template (start your own)</option>
       <option value="">None (everything found automatically)</option>
       <option value="generated">Generated from this deck</option>
+      <option value="imported">Imported from a file</option>
     </select>
     <div class="row tight">
       <button class="ghost" id="genprof" type="button">Generate profile from deck</button>
+      <button class="ghost" id="impprof" type="button">Import profile</button>
+      <button class="ghost" id="expprof" type="button">Download profile</button>
+      <input type="file" id="impfile" accept=".toml,.txt,text/plain" hidden>
     </div>
     <p class="hint" id="profstatus">Generate writes everything the engine detects into an editable profile: win lines, combos, tutors and mana, read from the cards with no AI. It also happens automatically on Run when no profile is picked.</p>
     <details id="aibox">
@@ -374,6 +378,7 @@ const CSV = {};                       // per results tab
 async function loadProfile() {
   const f = $("profileSel").value;
   if (f === "generated") { const t = store("genprofile"); if (t) { $("profile").value = t; profileLoaded = t; } return; }
+  if (f === "imported") { const t = store("impprofile"); if (t) { $("profile").value = t; profileLoaded = t; } return; }
   if (!f) { $("profile").value = ""; profileLoaded = ""; return; }
   const d = await call(0, { file: f });
   $("profile").value = d.text; profileLoaded = d.text;
@@ -393,6 +398,28 @@ async function generateProfile() {
   return d.toml;
 }
 $("genprof").onclick = () => { LOG = []; generateProfile(); };
+$("impprof").onclick = () => { $("impfile").value = ""; $("impfile").click(); };
+$("impfile").onchange = async () => {
+  const f = $("impfile").files[0];
+  if (!f) return;
+  const t = await f.text();
+  if (!/^\s*(name|commander|max_turn|\[)/m.test(t)) { pstat(`${f.name} doesn't look like a profile (TOML with name =, [mulligan], [[kit]] ...).`); return; }
+  $("profile").value = t; profileLoaded = t; store("impprofile", t);
+  $("profileSel").value = "imported";
+  document.querySelector("#profile").closest("details").open = true;
+  const name = (t.match(/^name\s*=\s*"([^"]*)"/m) || [])[1];
+  pstat(`Imported ${f.name}${name ? ` (${name})` : ""}: ${(t.match(/\[\[kit\]\]/g) || []).length} win lines. It's used on Run; edit it under Edit profile.`);
+};
+$("expprof").onclick = () => {
+  const t = $("profile").value;
+  if (!t.trim()) { pstat("No profile to download yet: pick one or press Generate."); return; }
+  const nm = ((t.match(/^name\s*=\s*"([^"]*)"/m) || [])[1] || "profile").split(",")[0].trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "profile";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
+  a.download = nm + ".toml";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 let llm = null, llmModel = "";
 // ---------- on-device AI: the biggest open model that fits ----------
 const WEBLLM = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm";
@@ -1076,7 +1103,7 @@ $("share").onclick = async () => {
   const st = { v: 2, mode, sel: $("profileSel").value, f: {}, c: {} };
   for (const id of FIELDS) st.f[id] = $(id).value;
   for (const id of CHECKS) st.c[id] = $(id).checked;
-  if ($("profile").value !== profileLoaded) st.profile = $("profile").value;
+  if ($("profile").value !== profileLoaded || ["generated", "imported"].includes(st.sel)) st.profile = $("profile").value;
   const url = location.href.split("#")[0] + "#s=" + await pack(st);
   $("sharebox").style.display = "block"; $("shareurl").value = url; $("shareurl").select();
   try { await navigator.clipboard.writeText(url); $("status").textContent = "Link copied: it holds your deck and settings (nothing is uploaded)."; }

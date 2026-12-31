@@ -210,7 +210,7 @@ goldfish sim examples/druid-combo-60.txt --profile druid-combo --draw
 
 ## Profiles
 
-A profile (TOML) tells the simulator what your deck is trying to do. `profiles/uugguu.toml` is a
+A profile (TOML) tells the simulator what your deck is trying to do. On the web page, **Import profile** loads a .toml file from your device (it's remembered as "Imported from a file" and goes into share links) and **Download profile** saves whatever is in Edit profile. `profiles/uugguu.toml` is a
 full example; `profiles/template.toml` is a starting point. Cards a profile mentions that aren't
 in your deck are ignored, so it's fine to leave lines in for cards you're only considering.
 
