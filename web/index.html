@@ -398,8 +398,8 @@ function memoryBudgetMB() {
 const HF = "https://huggingface.co/Skelletunes/";
 const TUNED = [
   { id: "draw-seven-qwen3-8b-MLC", base: /^Qwen3-8B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 8B (advice)" },
-  { id: "draw-seven-qwen3-4b-v2-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B (advice)" },
-  { id: "draw-seven-qwen3-4b-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B" },
+  { id: "draw-seven-qwen3-4b-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B" },      // best at reading cards
+  { id: "draw-seven-qwen3-4b-v2-MLC", base: /^Qwen3-4B-q4f16_1-MLC$/i, label: "Magic-tuned Qwen3 4B v2 (advice)" },
 ];
 const TUNED_ID = "draw-seven-qwen3-4b-MLC";        // card readings were trained into every tuned build
 const isTuned = (id) => TUNED.some((t) => t.id === id);
