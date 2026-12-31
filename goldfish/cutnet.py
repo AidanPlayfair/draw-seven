@@ -170,7 +170,10 @@ def load(path: str | None = None):
                 data = fetch_json(os.environ["GOLDFISH_SITE"] + "data/cutnet.json")
         except Exception:                                # noqa: BLE001  no model: the formula is used
             data = None
-        _MODEL[p] = CutNet(data) if data else None
+        try:
+            _MODEL[p] = CutNet(data) if data else None
+        except ImportError:                              # no numpy: the formula is used
+            _MODEL[p] = None
     return _MODEL[p]
 
 
