@@ -78,7 +78,7 @@ def role_tags(c: Card) -> set[str]:
             re.search(r"deals? (\d+|x|damage equal to [^.]*) (damage )?to (target|any target|another target|up to one target)( creature| planeswalker| attacking)?", o) or \
             re.search(r"target creature (an opponent controls |you don't control )?gets -(\d+|x)/-(\d+|x)", o) or \
             re.search(r"\bfights? (another )?(target|up to one target)", o) or \
-            re.search(r"(target player|target opponent|each opponent) sacrifices (a|an|that many|two)", o) or \
+            re.search(r"(target player|target opponent|each opponent) sacrifices (a|an|that many|two|three)", o) or \
             re.search(r"return (target|up to one target) (nonland permanent|creature|permanent|artifact|enchantment)[^.]* to (its|their) owner's hand", o) or \
             re.search(r"(put|shuffle)s? (target|it) (nonland permanent|creature|permanent)?[^.]*into (its|their) owner's library", o) or \
             re.search(r"gain control of target (creature|artifact|permanent)", o) or \

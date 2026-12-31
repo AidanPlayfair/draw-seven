@@ -569,6 +569,66 @@ def _score(c, gap, v: DeckView, coplay, deck_names, edh: dict | None = None) -> 
             "text": re.sub(r"\s+", " ", (c.oracle or ""))[:220], "why": why, "coplay": round(co, 2), "f": f}
 
 
+# --------------------------------------------------------------------------- what a card does for the plan
+_RAMP_KEYS = ("treasure", "treasure_value", "power_mana", "post_combat_mana", "ritual_opp_hand", "free_cast")
+_CARDS_KEYS = ("impulse", "impulse_upkeep", "end_discover", "cascade", "discover", "grant_cascade", "exile_cascade",
+               "top_to_battlefield", "attack_free_cast")
+_CHEAT_KEYS = ("cheat", "grant_warp", "warp", "hasty_copy", "cast_copies", "end_turn", "team_haste", "blink", "mass_blink",
+               "flash_all", "dash", "free_cast", "grant_myriad")
+_DAMAGE_KEYS = ("burn", "attack_burn", "etb_power_burn", "extra_combat", "team_double_strike_attack", "myriad", "grant_myriad",
+                "combat_untap_all", "damage_mult", "double_loss", "drain", "attack_drain", "hit_drain", "pinger", "poison",
+                "infect", "toxic", "token_drain", "death_drain", "etb_drain", "mill")
+
+
+def plan_roles(c) -> set[str]:
+    """Jobs the simulator's card reading finds that the generic role tags miss: mana from treasure, cost
+    reducers and the like; extra cards from cascade, discover and impulse draw; cheating things in, copies,
+    haste and ending the turn; damage engines and big threats; temporary theft; redirect spells."""
+    from . import battle
+    try:
+        e = battle.read(c)
+    except Exception:                                    # noqa: BLE001
+        e = {}
+    o = (c.oracle or "").lower()
+    out = set()
+    if any(e.get(k) for k in _RAMP_KEYS) or re.search(r"(?<!this )spells?\b[^.]*\bcosts? \{[^}]+\} less|"
+                                                       r"\{t\}: add (one|two|three|four|five|x|\w+) mana|\{t\}: add \{", o):
+        out.add("ramp")
+    if any(e.get(k) for k in _CARDS_KEYS) or re.search(r"exile the top [^.]*cards? of your library[^.]*\. (until end of turn, )?you may (play|cast)", o):
+        out.add("card advantage")
+    if any(e.get(k) for k in _CHEAT_KEYS) or (e.get("gear") and "haste" in e["gear"].get("grants", ())):
+        out.add("enabler")
+    if any(e.get(k) for k in _DAMAGE_KEYS) or e.get("double strike") or (c.is_type("creature") and (c.power or 0) >= 6):
+        out.add("threat")
+    if re.search(r"gain control of (up to one )?target creature[^.]*until end of turn|for each opponent, gain control", o):
+        out.add("steal")
+    if re.search(r"chooses? a permanent they control at random and sacrifices it|change the target of target spell or ability", o):
+        out.add("interaction")
+    if re.search(r"\b(has|have|gains?)\b[^.]*\b(hexproof|shroud|indestructible)\b|can't be sacrificed", o):
+        out.add("protection")
+    if re.search(r"search your library for (a|an|up to \w+) [^.]*land cards?", o):
+        out.add("tutor")                                 # land tutors (Expedition Map, Crop Rotation)
+    if re.search(r"\buntap (target|enchanted|another target|up to one target|a|all|each)\b[^.]*\b(creature|land|artifact|permanent)s?\b|"
+                 r"add an additional \{|tap an untapped creature you control: untap", o):
+        out.add("ramp")
+    if re.search(r"as though (it|they|those creatures) had haste|has all activated abilities|copy target activated", o):
+        out.add("enabler")
+    if re.search(r"you take the initiative|you become the monarch", o):
+        out.add("card advantage")
+    if re.search(r"(?:^|\n)\s*sacrifice (another|a|an) [^:.]*:", o):
+        out.add("sac outlet")
+    if re.search(r"loses all abilities|exile target spell|counter target", o):
+        out.add("interaction")
+    if re.search(r"can't cast (more than one|additional)|can't cast spells from anywhere|would search a library|while they're searching|"
+                 r"(spells|abilities) (your opponents cast |cast by your opponents )?[^.]*cost \{\d\} more|"
+                 r"(players|opponents|each player|each opponent) can't (cast|untap|search|draw more)|don't untap during|skip (their|your) untap", o):
+        out.add("stax")
+    if re.search(r"enters with (a|one|two|three|four|x|\w+) [^.]*counters?|put (a|one|two|x) \+1/\+1 counters? on (~|this creature|it)\b|"
+                 r"\bproliferate\b|\bendures? \w+", o):
+        out.add("counters")
+    return out
+
+
 # --------------------------------------------------------------------------- cuts
 def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = None,
                protect: set[str] | None = None, edh: dict | None = None) -> list[dict]:
@@ -584,6 +644,7 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         on_plan = [t for t in v.themes if t in h]
         roles = role_tags(c)
         protected = [r for r in roles if v.roles[r] <= (norms.get(r) or {}).get("low", 0)]
+        roles = roles | plan_roles(c)
         co = coplay.lift(c.name, [n for n in deck_names if n != c.name]) if coplay else 0.0
         pop = -math.log(c.edhrec_rank or 30000) / 4 + 2.5 if c.edhrec_rank else -0.5
         inc = ((edh or {}).get(c.name) or {}).get("inclusion", 0.0)
@@ -604,6 +665,10 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
             why.append("interaction: judged by fit and popularity, since a goldfish can't value it")
         if not roles:
             why.append("fills no role")
+        else:
+            extra = sorted(plan_roles(c) - role_tags(c))
+            if extra and not on_plan:
+                why.append("does: " + ", ".join(extra))
         out.append({"name": c.name, "score": round(s, 3), "keep_for": protected, "why": why, "mv": c.mv, "type": c.type_line,
                     "text": re.sub(r"\s+", " ", (c.oracle or ""))[:200]})
     out.sort(key=lambda x: x["score"])

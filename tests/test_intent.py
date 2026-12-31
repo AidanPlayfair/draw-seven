@@ -167,3 +167,17 @@ class TestJewelDraw(unittest.TestCase):
         p = Profile()
         auto_fill(p, ["Coveted Jewel"], DB(), "R")
         self.assertEqual(p.draw.get("Coveted Jewel", {}).get("cards"), 3)
+
+
+class TestPlanRoles(unittest.TestCase):
+    def test_roles_generic_tags_miss(self):
+        from goldfish.cards import Card
+        from goldfish.deckai import plan_roles
+        def r(name, tl, oracle, mv=2, power=None):
+            return plan_roles(Card(name, mv, tl, oracle=oracle, power=power))
+        self.assertIn("ramp", r("Ruby Medallion", "Artifact", "Red spells you cast cost {1} less to cast."))
+        self.assertNotIn("ramp", r("Bolt Bend", "Instant", "This spell costs {3} less to cast if you control a creature with power 4 or greater.\nChange the target of target spell or ability with a single target.", 4))
+        self.assertIn("interaction", r("Bolt Bend", "Instant", "Change the target of target spell or ability with a single target.", 4))
+        self.assertIn("enabler", r("Sundial of the Infinite", "Artifact", "{1}, {T}: End the turn. Activate only during your turn."))
+        self.assertIn("stax", r("Eidolon of Rhetoric", "Enchantment Creature", "Each player can't cast more than one spell each turn.", 3))
+        self.assertIn("tutor", r("Expedition Map", "Artifact", "{2}, {T}, Sacrifice Expedition Map: Search your library for a land card, reveal it, put it into your hand, then shuffle.", 1))
