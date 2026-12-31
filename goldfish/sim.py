@@ -1553,8 +1553,17 @@ class Simulator:
 
                 def warp_cost(n, c):
                     """Warp cost if the card can be warped from hand now (its own warp, or one a permanent grants)."""
-                    if n in warp_used or not (c.is_type("creature") or B.get(n, {}).get("free_cast")):
+                    if n in warp_used:
                         return None
+                    if not c.is_type("creature"):
+                        # a noncreature artifact is only worth warping for what it does the turn it's out (cascade,
+                        # Deep Space 9, Chimil, Darksteel Monolith, enter triggers); rocks stay in the mana model
+                        ee = B.get(n, {})
+                        if not c.is_type("artifact") or n in self.p.rocks or n in self.p.oneshot or n in self.p.reducers:
+                            return None
+                        if not (any(ee.get(k) for k in ("free_cast", "top_to_battlefield", "cascade", "discover", "end_discover",
+                                                         "cast_copies", "burn")) or self._etb.get(n) or n in self.p.draw):
+                            return None
                     costs = [B.get(n, {}).get("warp")]
                     for g in st_w["warp"]:
                         for k in g["kinds"]:
@@ -1566,6 +1575,7 @@ class Simulator:
                     costs = [x for x in costs if x is not None and x < c.mv]
                     return min(costs) if costs else None
                 warp_pending, warped_now = {}, set()
+                warp_perm = []        # noncreature artifacts warped this turn: exiled at end step
                 dash_pending, dashed_now = {}, set()
                 exile_casc_used = [False]
 
@@ -1735,6 +1745,11 @@ class Simulator:
                         v += 4 * (e.get("cascade", 0) or 1)
                     if e.get("grant_cascade"):
                         v += 3 * max(0, left - 1)
+                    tb = e.get("top_to_battlefield")
+                    if tb:                                      # Deep Space 9: ~40% of the deck are permanents worth ~4 each
+                        v += tb["n"] * 0.4 * 4 * (1 + (max(0, left - 1) if tb["upkeep"] else 0))
+                    if e.get("end_discover"):                   # Chimil: a free spell (mv <= 5) every end step
+                        v += 4 * max(1, left)
                     if e.get("initiative"):
                         v += 6 + (0 if initiative else 5 * max(0, left - 1))
                     if e.get("monarch") and left > 1:
@@ -1879,7 +1894,10 @@ class Simulator:
                         pending_temp = ("hand", n, len(creatures))
                     if warp_pending.get(n) == mv and not is_cmd:
                         warped_now.add(n)
-                        pending_temp = ("exile", n, len(creatures))
+                        if c.is_type("creature"):
+                            pending_temp = ("exile", n, len(creatures))
+                        else:
+                            warp_perm.append(n)
                         warp_used.add(n)
                         if self._trace is not None:
                             self._trace.append(f"T{t}: warp {n} ({mv})")
@@ -2350,7 +2368,7 @@ class Simulator:
                 # end the turn with the triggers on the stack (Sundial, Obeka, Time Stop): they never resolve,
                 # so warped/sneaked creatures and hasty token copies stay
                 temp_toks = [y for y in creatures if y.get("temp_token")]
-                if temps or temp_toks:
+                if temps or temp_toks or warp_perm:
                     ender = None
                     for n_e, et in st["end_turn"]:
                         if n_e == "__cmd__":                    # Obeka: a tap ability, so not the turn it arrives (without haste)
@@ -2372,12 +2390,20 @@ class Simulator:
                         mana -= ender[1]
                         for y in temp_toks:
                             y.pop("temp_token", None)
+                        warp_perm.clear()
                         for y, k in temps:
                             y["sneak"] = False
                             y.pop("temp", None)
                         if self._trace is not None:
                             self._trace.append(f"T{t}: {cmd.name if ender[0] == '__cmd__' else ender[0]} ends the turn: {', '.join(y['name'] for y, _ in temps + [(z, 0) for z in temp_toks])} stay")
                         temps = []
+                for wn in warp_perm:                            # warped artifacts go to exile (castable again later)
+                    for x in [x for x in perms if x.name == wn][:1]:
+                        perms.remove(x)
+                        cast[wn] -= 1
+                        if self._trace is not None:
+                            self._trace.append(f"T{t}: leaving at end step: {wn} (exile)")
+                warp_perm.clear()
                 if len(temps) > saves:
                     for h in list(dict.fromkeys(hand)):
                         ch_, bl_ = self.card.get(h), B.get(h, {}).get("blink")

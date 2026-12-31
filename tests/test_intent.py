@@ -149,3 +149,9 @@ class TestInfiniteCombat(unittest.TestCase):
         self.assertTrue(c["saddle_copy"])
         k = battle._read("Kiki-Jiki, Mirror Breaker", "Legendary Creature — Goblin Shaman", "Haste\n{T}: Create a token that's a copy of target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.", 2, 2, ("Haste",), "{2}{R}{R}{R}", 5)
         self.assertTrue(k["hasty_copy"]["instant"])
+
+
+class TestDeepSpaceRead(unittest.TestCase):
+    def test_ds9(self):
+        e = battle._read("Deep Space 9", "Legendary Artifact — Spacecraft", "When Deep Space 9 enters and at the beginning of your upkeep, exile the top four cards of your library. Put all permanent cards exiled this way onto the battlefield.", None, None, (), "{9}", 9)
+        self.assertEqual(e["top_to_battlefield"], {"n": 4, "upkeep": True})
