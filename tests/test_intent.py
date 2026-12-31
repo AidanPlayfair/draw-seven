@@ -181,3 +181,11 @@ class TestPlanRoles(unittest.TestCase):
         self.assertIn("enabler", r("Sundial of the Infinite", "Artifact", "{1}, {T}: End the turn. Activate only during your turn."))
         self.assertIn("stax", r("Eidolon of Rhetoric", "Enchantment Creature", "Each player can't cast more than one spell each turn.", 3))
         self.assertIn("tutor", r("Expedition Map", "Artifact", "{2}, {T}, Sacrifice Expedition Map: Search your library for a land card, reveal it, put it into your hand, then shuffle.", 1))
+
+
+class TestRemovalFalsePositive(unittest.TestCase):
+    def test_colossus_shuffle_isnt_removal(self):
+        from goldfish.cards import Card
+        from goldfish.suggest import role_tags
+        c = Card("Darksteel Colossus", 11, "Artifact Creature — Golem", oracle="Trample, indestructible\nIf Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel Colossus and shuffle it into its owner's library instead.", power=11)
+        self.assertNotIn("removal", role_tags(c))

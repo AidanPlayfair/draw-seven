@@ -596,9 +596,10 @@ def plan_roles(c) -> set[str]:
         out.add("ramp")
     if any(e.get(k) for k in _CARDS_KEYS) or re.search(r"exile the top [^.]*cards? of your library[^.]*\. (until end of turn, )?you may (play|cast)", o):
         out.add("card advantage")
-    if any(e.get(k) for k in _CHEAT_KEYS) or (e.get("gear") and "haste" in e["gear"].get("grants", ())):
+    if any(e.get(k) for k in _CHEAT_KEYS) or e.get("top_to_battlefield") or (e.get("gear") and "haste" in e["gear"].get("grants", ())):
         out.add("enabler")
-    if any(e.get(k) for k in _DAMAGE_KEYS) or e.get("double strike") or (c.is_type("creature") and (c.power or 0) >= 6):
+    if any(e.get(k) for k in _DAMAGE_KEYS) or e.get("double strike") or (c.is_type("creature") and (c.power or 0) >= 6) or \
+            re.search(r"creatures you control get \+\d+/\+\d+", o):
         out.add("threat")
     if re.search(r"gain control of (up to one )?target creature[^.]*until end of turn|for each opponent, gain control", o):
         out.add("steal")
@@ -637,6 +638,28 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
     norms = bracket_norms().get(str(v.bracket or 3)) or {}
     deck_names = list(v.cards) + v.commanders
     out = []
+    from . import battle
+    grants = []                                          # warp the commander gives (Tannuk: artifacts and red creatures for 3)
+    for cn in v.commanders:
+        cc = v.db.get(cn) if hasattr(v, "db") else None
+        g = battle.read(cc).get("grant_warp") if cc else None
+        if g:
+            grants.append(g)
+
+    def eff_mv(c):
+        """What the card really costs in this deck: the commander's warp cost, or nothing extra for a big payoff
+        in a deck built to cheat things in (Sneak Attack, Monolith, warp)."""
+        m = c.mv
+        tl = (c.type_line or "").lower()
+        for g in grants:
+            for k in g["kinds"]:
+                ws = [w for w in k.split() if w != "card"]
+                col = {"red": "R", "blue": "U", "black": "B", "white": "W", "green": "G"}
+                if all((col[w] in (c.colors or ())) if w in col else (w in tl) for w in ws):
+                    m = min(m, g["cost"])
+        if "cheat" in v.themes and v.hits.get(c.name, {}).get("cheat") in ("payoff", "both"):
+            m = min(m, 4)
+        return m
     for c, q in v.nonland:
         if protect and c.name in protect:
             continue                                     # a piece of one of the deck's winning lines
@@ -648,7 +671,8 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         co = coplay.lift(c.name, [n for n in deck_names if n != c.name]) if coplay else 0.0
         pop = -math.log(c.edhrec_rank or 30000) / 4 + 2.5 if c.edhrec_rank else -0.5
         inc = ((edh or {}).get(c.name) or {}).get("inclusion", 0.0)
-        s = 0.6 * len(on_plan) + 1.2 * len(roles) + 1.4 * co - 0.2 * max(0, c.mv - 4) + 0.8 * pop + 3.0 * inc
+        em = eff_mv(c)
+        s = 0.6 * len(on_plan) + 1.2 * len(roles) + 1.4 * co - 0.2 * max(0, em - 4) + 0.8 * pop + 3.0 * inc
         if c.game_changer:
             s += 1.0
         interaction = bool(roles & {"removal", "counterspell", "board wipe", "protection"})
@@ -659,7 +683,7 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
             why.append("does nothing for the deck's themes")
         if edh and inc < 0.05:
             why.append("rarely played with this commander")
-        if c.mv >= 6:
+        if em >= 6:
             why.append(f"costs {c.mv:g}")
         if interaction:
             why.append("interaction: judged by fit and popularity, since a goldfish can't value it")
