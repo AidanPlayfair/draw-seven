@@ -914,17 +914,32 @@ def cheaper_swaps(v: DeckView, db, budget: float, pool_names: list[str], avoid: 
     cands = [c for c in cands if c and not c.is_land and c.price and c.price <= budget and c.name not in v.cards
              and set(c.color_identity) <= v.ci and (c.legalities or {}).get("commander", "legal") == "legal"
              and not (avoid and avoided(c) & avoid)]
-    for c in sorted(pricey, key=lambda c: -c.price)[:10]:
-        roles, themes = roles_of(c), set(v.hits.get(c.name, {}))
+    def kind(x):
+        t = (x.type_line or "").lower()
+        if "creature" in t:
+            return "creature"
+        if "instant" in t or "sorcery" in t:
+            return "spell"
+        for k in ("planeswalker", "artifact", "enchantment", "battle"):
+            if k in t:
+                return k
+        return t
+    for c in sorted(pricey, key=lambda c: -c.price):
+        if avoid and avoided(c) & avoid:
+            continue                                     # already listed as against the request
+        roles = roles_of(c)
         scored = []
         for d in cands:
-            same = (roles & roles_of(d)) or (themes & set(theme_hits(d, v.tribe)))
-            if not same:
-                continue
+            if kind(d) != kind(c) or not roles <= roles_of(d):
+                continue                                 # same kind of card, and it does every job this one does
             sim = VECS.pair(c.name, d.name) if VECS is not None else 0.0
-            scored.append((sim + 0.15 * len(roles & roles_of(d)), d))
+            if VECS is not None and sim < 0.2:
+                continue
+            scored.append((sim - 0.15 * abs((d.mv or 0) - (c.mv or 0)), d))
         scored.sort(key=lambda x: -x[0])
         if scored:
             out.append({"name": c.name, "price": c.price,
                         "options": [{"name": d.name, "price": d.price, "mv": d.mv, "type": d.type_line} for _, d in scored[:k]]})
+        if len(out) >= 10:
+            break
     return out
