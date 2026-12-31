@@ -63,6 +63,14 @@ class TestSim(unittest.TestCase):
         self.assertTrue(finds_match("instant mv<=2 | sorcery mv<=2", c))
         self.assertFalse(finds_match("green creature", c))
 
+    def test_no_key_cards_keeps_on_lands(self):
+        import random
+        db = _db()
+        cards = ["Forest"] * 38 + ["Filler"] * 61
+        sim = Simulator(cards, db.get("Uugguu, the Omniplasm"), db, Profile())
+        sizes = [sim.deal(random.Random(i))[1] for i in range(200)]
+        self.assertGreater(sum(s == 7 for s in sizes), 120)   # most 7s have 2-4 lands and are kept
+
     def test_two_card_combo_runs(self):
         db = _db()
         cards = ["Forest"] * 12 + ["Island"] * 12 + ["Swamp"] * 12 + ["Combo A", "Combo B", "Tutor"] + ["Filler"] * 60

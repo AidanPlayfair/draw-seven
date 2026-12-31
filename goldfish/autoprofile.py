@@ -137,6 +137,10 @@ def build(deck, db, args=None) -> Profile:
     keep = {t.name for t in prof.tutors if t.cost <= 3} | set(prof.enablers) | set(prof.free_enablers)
     keep |= {n for n in pieces if db.get(n) and db.get(n).mv <= 3 and not db.get(n).is_land}
     prof.keep_if_any = {n for n in keep if n in deck.main}
+    lands = sum(q for n, q in deck.main.items() if db.get(n) is not None and db.get(n).is_land)
+    total = max(1, sum(deck.main.values()))
+    if lands / total >= 0.36:                 # land-heavy, top-heavy lists keep 5-landers
+        prof.max_lands = 5
     prof.thresholds = []                      # the damage race is on by default anyway
     prof.copy_engines = []
     return prof

@@ -326,6 +326,8 @@ Wins found by digging are labelled, e.g. "… (dug 2x with Tayam)" or "… (mill
 Devoted Druid)". A line's `earlier = [...]` marks pieces that must already be in play because they
 tap: Devoted Druid has to tap for mana, so it can't be summoning sick.
 
+`profiles/tannuk.toml` and `examples/tannuk.txt` are a mono-red warp/cheat example: rocks, a mulligan for a 33-land top-heavy list, and the Worldgorger (Kiki-Jiki or Flameshadow + Terror/Overlord/Craterclaw) and Blightsteel + Cybermen lines; everything else is the damage race.
+
 `profiles/tayam.toml` and `examples/tayam.txt` (the EDHREC cEDH average list) are a worked example:
 
 ```bash

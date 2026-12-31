@@ -167,6 +167,10 @@ class Simulator:
         self.extra_hand: set[str] = set()   # always available (Oathbreaker signature spell)
         self.keep7 = profile.keep_score   # keep-score needed for a 7 (lands in range +1, key card +2)
         self.keep6 = min(2, self.keep7)
+        if not profile.keep_if_any and not profile.free_enablers:
+            # no key cards listed (damage decks, most auto profiles): judge the hand on lands alone,
+            # otherwise no hand could ever reach the score and every game mulligans to the limit
+            self.keep7 = self.keep6 = min(self.keep7, 1)
         self.cards = list(cards) + [EMPTY] * max(0, self.fmt.deck_size - len(cards))
         self._prep()
 
@@ -993,6 +997,7 @@ class Simulator:
             return bcmd if n == "__cmd__" else B.get(n, {})
 
         st_cache = {}
+        entered_pow = {}       # turn -> greatest power among creatures that entered (Alena, Kessig Trapper)
         nonlocal_burn = [0.0]  # damage from creature-enters triggers (Terror of the Peaks), folded into dealt each step
 
         def statics():
@@ -1166,6 +1171,7 @@ class Simulator:
                 n = X_GUESS if ec == -1 else ec
                 x["ctr"] += n * st["ctr"][0] + st["ctr"][1]
             creatures.append(x)
+            entered_pow[turn] = max(entered_pow.get(turn, 0.0), float(p or 0))
             if st["etb_power_burn"] and not e.get("etb_power_burn"):   # Terror of the Peaks
                 nonlocal_burn[0] += st["etb_power_burn"] * float(p or 0) * st["dmg_mult"]
             # creature-enters triggers in play: lifegain (Soul Warden), counters on each (Cathars' Crusade)
@@ -1840,6 +1846,15 @@ class Simulator:
                         mv = 0                                  # free cast (Darksteel Monolith)
                         free_left -= 1
                         warp_pending.pop(n, None)
+                    if mv > mana and entered_pow.get(t, 0) >= 2:   # Alena: tap for {R} equal to the biggest arrival
+                        for y in creatures:
+                            if not y["token"] and y.get("pm_used") != t and fx("__cmd__" if y["cmd"] else y["name"]).get("power_mana") \
+                                    and (y["turn"] < t or y["haste"] or statics()["haste"]):
+                                mana += entered_pow[t]
+                                y["pm_used"] = t
+                                if self._trace is not None:
+                                    self._trace.append(f"T{t}: {y['name']} adds {entered_pow[t]:g} mana")
+                                break
                     if mv > mana:
                         continue
                     c = cmd if is_cmd else self.card.get(n)

@@ -1,0 +1,121 @@
+# Profile for Tannuk, Steadfast Second (mono-red warp / cheat-it-in).
+#
+# Tailored to Aidan's list of 31 December 2026. Tannuk gives every other creature haste and gives
+# artifact cards and red creature cards in hand warp {2}{R}: any fatty comes down for 3, swings, and
+# is exiled at end step (then can be cast again later). Sneak Attack, Darksteel Monolith, Dragon's
+# Smile / Warped Space and the cascade/discover cards cheat the rest. Most games are won by damage
+# (read from the card text by the damage race); this file adds the mana, the mulligan and the
+# Worldgorger / Blightsteel lines the race can't see as one-turn kills.
+
+name = "Tannuk, Steadfast Second"
+commander = "Tannuk, Steadfast Second"
+max_turn = 8
+
+[mulligan]
+# 33 Mountains and a top-heavy curve: keep 3-5 lands, or 2 lands with a rock or Sneak Attack.
+keep_if_any = [
+  "Sol Ring", "Arcane Signet", "Ruby Medallion", "Cursed Mirror", "Sneak Attack",
+  "Darksteel Monolith", "Kiki-Jiki, Mirror Breaker", "Worldgorger Dragon", "Ragavan, Nimble Pilferer",
+]
+min_lands = 2
+max_lands = 5
+
+# --- mana ---------------------------------------------------------------------------------
+[mana.rocks]
+"Sol Ring"           = { cost = 1, gain = 2, colors = "C" }
+"Arcane Signet"      = { cost = 2, gain = 1, colors = "R" }
+"Cursed Mirror"      = { cost = 3, gain = 1, colors = "R" }
+"Solemn Simulacrum"  = { cost = 4, gain = 1, colors = "R" }   # the land it fetches
+"Throne of Eldraine" = { cost = 5, gain = 4, colors = "R" }   # mono-red: every spell is a red monocolored spell
+"Coveted Jewel"      = { cost = 6, gain = 3, colors = "R" }   # warp it for 3 and it taps for 3 the same turn
+
+[mana.reducers]
+"Ruby Medallion"     = { cost = 2, amount = 1, finds = "red" }
+"Defiler of Instinct" = { cost = 4, amount = 1, finds = "red" }   # pay 2 life: red permanents cost {R} less
+
+# --- card draw ----------------------------------------------------------------------------
+[draw]
+"Coveted Jewel" = { cost = 6, cards = 3 }
+
+# --- reusable slot groups -----------------------------------------------------------------
+[groups]
+# Payoffs already on the battlefield when the Worldgorger loop starts. Every loop re-enters them
+# (Overlord: 4 damage each time; Terror: damage equal to each other creature's power; Craterclaw:
+# +X/+0 and trample each time, then attack with hasty creatures).
+PAYOFF = { "Terror of the Peaks" = 5, "Overlord of the Boilerbilges" = 4, "Craterclaw Colossus" = 7 }
+
+# --- win lines ----------------------------------------------------------------------------
+# Kiki-Jiki + Worldgorger: Worldgorger enters, hold its trigger, Kiki copies it; the copy exiles
+# everything, the original's trigger exiles the copy, everything returns untapped: infinite blinks,
+# infinite enter triggers and infinite land mana.
+[[kit]]
+name = "Kiki-Jiki + Worldgorger + payoff"
+commander = false
+produces = ["etb", "mana"]
+payoff_slot = -1
+slots = [{ "Kiki-Jiki, Mirror Breaker" = 5 }, { "Worldgorger Dragon" = 6 }, "@PAYOFF"]
+setup = ["Kiki-Jiki, Mirror Breaker", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+[[kit]]
+name = "Kiki-Jiki + warped Worldgorger + payoff"
+produces = ["etb", "mana"]
+payoff_slot = -1
+slots = [{ "Kiki-Jiki, Mirror Breaker" = 3 }, { "Worldgorger Dragon" = 3 }, "@PAYOFF"]
+setup = ["Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+[[kit]]
+name = "Kiki-Jiki + sneaked Worldgorger + payoff"
+commander = false
+produces = ["etb", "mana"]
+payoff_slot = -1
+slots = [{ "Sneak Attack" = 4 }, { "Kiki-Jiki, Mirror Breaker" = 5 }, { "Worldgorger Dragon" = 1 }, "@PAYOFF"]
+setup = ["Sneak Attack", "Kiki-Jiki, Mirror Breaker", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+# Flameshadow Conjuring + Worldgorger: same loop, {R} a time from the returning lands.
+[[kit]]
+name = "Flameshadow + Worldgorger + payoff"
+commander = false
+produces = ["etb", "mana"]
+payoff_slot = -1
+extra = 1
+slots = [{ "Flameshadow Conjuring" = 4 }, { "Worldgorger Dragon" = 6 }, "@PAYOFF"]
+setup = ["Flameshadow Conjuring", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+[[kit]]
+name = "Flameshadow + warped Worldgorger + payoff"
+produces = ["etb", "mana"]
+payoff_slot = -1
+extra = 1
+slots = [{ "Flameshadow Conjuring" = 4 }, { "Worldgorger Dragon" = 3 }, "@PAYOFF"]
+setup = ["Flameshadow Conjuring", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+[[kit]]
+name = "Flameshadow + sneaked Worldgorger + payoff"
+commander = false
+produces = ["etb", "mana"]
+payoff_slot = -1
+extra = 1
+slots = [{ "Sneak Attack" = 4 }, { "Flameshadow Conjuring" = 4 }, { "Worldgorger Dragon" = 1 }, "@PAYOFF"]
+setup = ["Sneak Attack", "Flameshadow Conjuring", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+# Blightsteel Colossus with myriad from Cybermen Squadron: 11 infect at every opponent. Tannuk
+# gives both haste and warp {2}{R}; Sneak Attack or Darksteel Monolith also get Blightsteel in.
+[[kit]]
+name = "Blightsteel + Cybermen Squadron (warped)"
+slots = [{ "Cybermen Squadron" = 3 }, { "Blightsteel Colossus" = 3 }]   # both warped the same turn
+
+[[kit]]
+name = "Blightsteel + Cybermen Squadron (Sneak Attack)"
+commander = false
+slots = [{ "Sneak Attack" = 4 }, { "Cybermen Squadron" = 1 }, { "Blightsteel Colossus" = 1 }]
+setup = ["Sneak Attack"]
+
+[[kit]]
+name = "Blightsteel + Cybermen Squadron (Darksteel Monolith)"
+slots = [{ "Darksteel Monolith" = 8 }, { "Cybermen Squadron" = 3 }, { "Blightsteel Colossus" = 0 }]
+setup = ["Darksteel Monolith", "Cybermen Squadron"]
+
+# --- non-combo wins -----------------------------------------------------------------------
+[win_states]
+life = 40
+opponents = 3

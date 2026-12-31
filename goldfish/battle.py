@@ -482,6 +482,9 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         m = re.search(r"exile the top (two|three|four|five|\d+) cards of your library\. put all (permanent|creature) cards exiled this way onto the battlefield", o)
         if m:
             e["top_to_battlefield"] = {"n": num(m.group(1)), "upkeep": "beginning of your upkeep" in o}
+        # ------------------------------------------------------------ mana equal to the power of what came in this turn (Alena)
+        if re.search(r"\{t\}: add (?:an amount of \{r\}|x mana[^.]*|mana)[^.]*equal to the greatest power among creatures you control that entered (?:the battlefield )?this turn", o):
+            e["power_mana"] = True
         # ------------------------------------------------------------ end the turn (Sundial, Obeka, Time Stop): end-step triggers never resolve
         if "end the turn" in o and "end_turn" not in e:
             m = re.search(r"((?:\{[^}]+\}, )*)\{t\}: (?:the player whose turn it is may )?end the turn", o)
