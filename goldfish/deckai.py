@@ -47,6 +47,10 @@ THEMES = {
     "blink": (r"exile (up to (one|two) )?(another )?target [^.]*(creature|permanent)s? you (control|own)[^.]*\. return|exile [^.]*, then return (it|them|that card)|"
               r"return (it|them|that card|those cards) to the battlefield under (its|their) owner'?s?'? control",
               r"^when ~ enters|whenever (a|another) [^.]*creature (you control )?enters, [^.]*?(if it|that creature's)? ?(enters|abilities)? ?trigger"),
+    "cheat": (r"(put|puts) (a|an|any number of|up to (one|two))( [a-z]+)? (creature|artifact|permanent|dragon) cards? [^.]*from your hand onto the battlefield|"
+              r"\bwarp\b|cast (it|that card|them|those cards|a creature spell|[a-z ]*creature[a-z ]* cards?) without paying|pay \{0\} rather than pay|"
+              r"creature spells you cast cost \{\d\} less|\bdash\b|\bdiscover\b",
+              r"^$"),
     "voltron": (r"\bequip\b|^enchant creature|equipped creature gets|enchanted creature gets|\breconfigure\b",
                 r"whenever ~ (attacks|deals combat damage)|for each (aura|equipment) attached|equipped creatures? you control|whenever an equipment|equipment you control"),
 }
@@ -115,6 +119,10 @@ def _theme_hits(c, tribe: str | None = None) -> dict[str, str]:
         elif k == "blink":
             en = en and "exile" in t
         pay = bool(p.search(t))
+        if k == "cheat":                                 # what gets cheated in: big creatures and big artifacts
+            en = en and "counter target spell" not in t
+            mv = getattr(c, "mv", 0) or 0
+            pay = mv >= 6 and ("Creature" in tl or ("Artifact" in tl and re.search(r"^when ~ enters", t, re.M) is not None))
         if k == "blink":
             pay = bool(re.search(r"^when ~ enters", t, re.M)) and "Creature" in tl
         if en or pay:
@@ -224,7 +232,8 @@ def theme_label(k: str) -> str:
         return _plural(k[6:]).capitalize()
     return {"tokens": "tokens", "counters": "+1/+1 counters", "sacrifice": "sacrifice", "graveyard": "graveyard",
             "spells": "instants and sorceries", "artifacts": "artifacts", "enchantments": "enchantments", "landfall": "landfall",
-            "lifegain": "lifegain", "draw": "card draw", "blink": "blink", "voltron": "voltron"}.get(k, k)
+            "lifegain": "lifegain", "draw": "card draw", "blink": "blink", "voltron": "voltron",
+            "cheat": "cheating big things into play"}.get(k, k)
 
 
 # --------------------------------------------------------------------------- gaps
@@ -310,6 +319,15 @@ def find_gaps(v: DeckView, bottleneck: dict | None = None) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- candidates
+_COLOUR = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def _colour_ok(c, v) -> bool:
+    """A "red creature spells cost less" / "red creature cards have warp" card only helps a deck with red creatures."""
+    m = re.search(r"\b(white|blue|black|red|green) (creature )?(spells|cards?)", text_of(c))
+    return m is None or _COLOUR[m.group(1)] in v.ci
+
+
 def fits(c, gap: dict, v: DeckView) -> bool:
     """Does this card do the job the gap asks for?"""
     from .suggest import role_tags
@@ -323,6 +341,8 @@ def fits(c, gap: dict, v: DeckView) -> bool:
         if gap["kind"] == "enabler" and h not in ("enabler", "both"):
             return False
         if gap["kind"] == "cheap" and c.mv > 2:
+            return False
+        if k == "cheat" and not _colour_ok(c, v):
             return False
         return not c.is_land or k == "landfall"
     if gap["kind"] == "focus":
@@ -765,6 +785,8 @@ _SCRY_THEME = {
     ("draw", "payoff"): '(o:"whenever you draw a card" or o:"whenever you draw your second card")',
     ("blink", "payoff"): 'o:"when ~ enters" t:creature',
     ("blink", "enabler"): '(o:"then return it to the battlefield" or o:"return it to the battlefield" or o:"return that card to the battlefield")',
+    ("cheat", "payoff"): '(t:creature mv>=6 (o:"when ~ enters" or o:"whenever ~ attacks" or kw:annihilator or kw:trample))',
+    ("cheat", "enabler"): '(o:"from your hand onto the battlefield" or kw:warp or o:"creature spells you cast cost" or o:"rather than pay the mana cost for" or (o:"without paying" o:creature))',
     ("voltron", "payoff"): '(o:"equipped creature" or o:"enchanted creature" or o:"whenever ~ attacks")',
     ("voltron", "enabler"): '(t:equipment or (t:aura o:"enchanted creature gets"))',
 }

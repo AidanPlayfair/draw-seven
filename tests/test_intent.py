@@ -70,3 +70,28 @@ class TestAvoidAndPatterns(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWarpAndCheat(unittest.TestCase):
+    def _c(self, name, oracle, tl="Legendary Creature — Human", mv=4, colors=("R",)):
+        c = _C(name, oracle, tl, mv)
+        c.colors = list(colors)
+        c.mana_cost = ""
+        return c
+
+    def test_reads_warp_grant_and_free_cast(self):
+        t = self._c("Tannuk, Steadfast Second", "Other creatures you control have haste.\nArtifact cards and red creature cards in your hand have warp {2}{R}. (You may cast a card from your hand for its warp cost.)")
+        e = battle._read(t.name, t.type_line, t.oracle, None, None, (), "", 4)
+        self.assertEqual(e["grant_warp"], {"cost": 3, "kinds": ["artifact", "red creature"]})
+        self.assertTrue(e["team_haste"])
+        m = battle._read("Darksteel Monolith", "Artifact", "Indestructible\nOnce each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand.", None, None, (), "", 8)
+        self.assertEqual(m["free_cast"], {"kind": "colorless", "per_turn": 1})
+        sa = battle._read("Sneak Attack", "Enchantment", "{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.", None, None, (), "", 4)
+        self.assertTrue(sa["cheat"]["repeat"])
+
+    def test_cheat_theme(self):
+        deckai._HITS.clear()
+        big = self._c("Big", "Trample\nWhen ~ enters, it deals 6 damage to each opponent.", "Creature — Dragon", 8)
+        self.assertEqual(deckai.theme_hits(big).get("cheat"), "payoff")
+        sa = self._c("Sneak Attack", "{R}: You may put a creature card from your hand onto the battlefield.", "Enchantment", 4)
+        self.assertEqual(deckai.theme_hits(sa).get("cheat"), "enabler")

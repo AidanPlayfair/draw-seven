@@ -97,6 +97,7 @@ Cards your profile doesn't mention get a role from their rules text, so any deck
 
 - **Cost reducers:** Foundry Inspector, Goblin Electromancer, Baral, the Medallions, Helm of Awakening, Herald's Horn (counted for any creature): once one is out, matching win-line pieces cost less (never below their coloured mana).
 - **Extra land drops:** Exploration, Azusa (+2), Dryad of the Ilysian Grove, Oracle of Mul Daya, Burgeoning: more lands a turn while you have them in hand. Explore-style spells count as one extra land.
+- **Cheating big things in:** warp (a card's own warp cost, or one a commander grants, like Tannuk's {2}{R} for artifacts and red creatures: the creature attacks with haste, is exiled at end step and can be cast again later at full price), Sneak Attack every turn, free colorless spells once a turn (Darksteel Monolith). The deck advice also reads this as a plan ("cheating big things into play": enablers that cheat, payoffs that are big creatures), since EDHREC has no tag for it.
 - **Untap keys:** Voltaic Key and Manifold Key untap your best artifact rock each turn (Sol Ring + Key = one more mana a turn).
 
 ### Card names

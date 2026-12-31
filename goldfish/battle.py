@@ -434,8 +434,22 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         if re.search(r"search your library for (a|an) ([a-z ]+)?creature card[^.]*put (it|that card) onto the battlefield", s) and \
                 not re.search(r"mana value (less than|equal to|\d)|sacrifice (six|\w+) creatures named", s):
             e["cheat"] = {"from": "library", "repeat": False}
-        if re.search(r"may put an? (artifact, )?creature[^.]*card from (their|your) hand onto the battlefield", s):
+        if re.search(r"may put an? (artifact, )?creature[^.]*card from (their|your) hand onto the battlefield", s) and "cheat" not in e:
             e["cheat"] = {"from": "hand", "repeat": False}
+        # ------------------------------------------------------------ free spells (Darksteel Monolith, Omniscience)
+        m = re.search(r"(once each turn, )?you may pay \{0\} rather than pay the mana cost for (a|an) ([a-z ]+?) spells? you cast", s)
+        if m:
+            e["free_cast"] = {"kind": m.group(3), "per_turn": 1 if m.group(1) else 99}
+        elif re.search(r"you may cast spells from your hand without paying their mana costs", s):
+            e["free_cast"] = {"kind": "any", "per_turn": 99}
+        # ------------------------------------------------------------ warp (cast for less, exiled at end step)
+        m = re.search(r"^warp ((\{[^}]+\})+)", o.lower(), re.M)
+        if m:
+            e["warp"] = _cost_mv(m.group(1))
+        m = re.search(r"([a-z ,]+?) cards?(?: and ([a-z ]+?) cards?)? in your hand have warp ((\{[^}]+\})+)", s)
+        if m:
+            kinds = [k.strip() for k in re.split(r",| and | or ", (m.group(1) or "") + "," + (m.group(2) or "")) if k.strip()]
+            e["grant_warp"] = {"cost": _cost_mv(m.group(3)), "kinds": kinds}
         if re.search(r"search your library for an? (aura|equipment) card[^.]*put (it|that card) onto the battlefield( attached to [^.]*)?", s):
             e["gear_tutor"] = "aura" if "aura card" in s else "equipment"
         if re.search(r"whenever an opponent casts a spell[^.]*(you may )?draw a card", s):
@@ -782,6 +796,13 @@ def apply_patterns(e: dict, live: str, pats: list | None = None) -> dict:
                 if k not in e:
                     e[k] = _fill(v, m)
     return e
+
+
+def _cost_mv(cost: str) -> int:
+    n = 0
+    for sym in re.findall(r"\{([^}]+)\}", cost):
+        n += int(sym) if sym.isdigit() else (0 if sym.lower() == "x" else 1)
+    return n
 
 
 def read(c) -> dict:

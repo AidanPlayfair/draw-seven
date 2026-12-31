@@ -985,6 +985,7 @@ class Simulator:
         died = 0              # creatures sacrificed (a creature in the graveyard to reanimate)
         lands_before = 0
         alt_hit = None
+        warp_used = set()     # cards cast for warp once: they come back from exile at full cost
 
         def fx(n):
             return bcmd if n == "__cmd__" else B.get(n, {})
@@ -1008,7 +1009,7 @@ class Simulator:
                   "landfall_drain": [], "slug": [], "prolif": [], "self_pump": [], "death_mult": 1,
                   "gear_tutor": set(), "mill_tap": False, "tapgroup": [], "grant_cascade": [], "blink": [],
                   "etb_power": [], "token_drain": [], "ds_one": False, "mill_on_loss": False, "dmg_to_mill": False,
-                  "burn_mult": 1, "double_loss": False}
+                  "burn_mult": 1, "double_loss": False, "warp": [], "free": []}
             srcs = [(x.name, x) for x in perms] + ([("__cmd__", cmd)] if cast["__cmd__"] else [])
             for n, _c in srcs:
                 e = fx(n)
@@ -1024,6 +1025,10 @@ class Simulator:
                 st["dmg_plus"] += e.get("damage_plus", 0)
                 st["ds"] |= bool(e.get("team_double_strike")) and not self.card.get(n, cmd).is_type("instant")
                 st["haste"] |= bool(e.get("team_haste"))
+                if e.get("grant_warp"):
+                    st["warp"].append(e["grant_warp"])
+                if e.get("free_cast"):
+                    st["free"].append(e["free_cast"])
                 st["infect"] |= bool(e.get("team_infect"))
                 st["tough"] = st["tough"] or e.get("toughness_damage")
                 st["exalted"] += e.get("exalted", 0)
@@ -1475,6 +1480,28 @@ class Simulator:
                 att_power = sum(power_of(y, st)[0] for y in attackers_next)
                 combats = 1 + st["combats"]
                 options = []
+                st_w = statics()
+
+                def warp_cost(n, c):
+                    """Warp cost if the card can be warped from hand now (its own warp, or one a permanent grants)."""
+                    if n in warp_used or not (c.is_type("creature") or B.get(n, {}).get("free_cast")):
+                        return None
+                    costs = [B.get(n, {}).get("warp")]
+                    for g in st_w["warp"]:
+                        for k in g["kinds"]:
+                            words = k.split()
+                            if all((w in (c.type_line or "").lower()) if w not in ("red", "blue", "black", "white", "green")
+                                   else ({"red": "R", "blue": "U", "black": "B", "white": "W", "green": "G"}[w] in (c.colors or ()))
+                                   for w in words if w not in ("card",)):
+                                costs.append(g["cost"])
+                    costs = [x for x in costs if x is not None and x < c.mv]
+                    return min(costs) if costs else None
+                warp_pending, warped_now = {}, set()
+
+                def free_ok(fc, c):
+                    k = fc["kind"]
+                    return k == "any" or (k == "colorless" and not c.colors and not c.is_land) or (k in (c.type_line or "").lower())
+                free_left = sum(g["per_turn"] for g in st_w["free"])
                 watching = engines + [d for k, ds in by_card.items() if k in hand or k == "__cmd__" for d in ds]
                 avail = Counter(hand)
                 spells_now = 0
@@ -1663,6 +1690,9 @@ class Simulator:
                     burn = self.p.damage_cards.get(n, 0) * opp if (n not in self._etb and "burn" not in e) else 0
                     pw = c.power if (c.power is not None and c.is_type("creature")) else 0
                     val = burn + etb_value(c) + value(n, c, e)
+                    if e.get("free_cast"):                      # Darksteel Monolith: the big colorless cards in hand
+                        val += sum((self.card[h].power or 0) for h in set(hand) if self.card.get(h) is not None
+                                   and self.card[h].is_type("creature") and free_ok(e["free_cast"], self.card[h]))
                     if n in self._clones:                       # copies the best enter-the-battlefield drain out
                         bestv = max((etb_value(x) for x in perms + tokens if x.is_type("creature")), default=0)
                         val += bestv + max((y["p"] for y in creatures if not y["token"]), default=0) * max(0, left - 1)
@@ -1695,17 +1725,30 @@ class Simulator:
                         continue
                     late = "storm" in e or e.get("burn", (0,))[0] == "x" or "pump" in e or "single_pump" in e or \
                         (e.get("extra_combat", ("",))[0] == "now") or "extra_turn" in e
-                    options.append((n, int(c.mv), pw, burn, "Haste" in c.keywords, False, val, late))
+                    wc = warp_cost(n, c)
+                    if wc is not None and wc < c.mv:
+                        warp_pending[n] = wc
+                    options.append((n, int(wc if wc is not None else c.mv), pw, burn, "Haste" in c.keywords, False, val, late))
                 if cmd_any is not None and t >= cmd_any and not cast["__cmd__"]:
                     val = value("__cmd__", cmd, bcmd) + (cmd.power or 0) + sum(
                         opp * (d["amount"] or max(1, count(d.get("count") or "permanent"))) * left for d in by_card.get("__cmd__", ()))
+                    if bcmd.get("grant_warp") or bcmd.get("team_haste"):
+                        # an enabler commander (Tannuk): worth what it lets the creatures in hand do this game
+                        big = [self.card[h] for h in set(hand) if self.card.get(h) is not None and self.card[h].is_type("creature")]
+                        val += sum((x.power or 0) for x in big) * (2 if bcmd.get("grant_warp") else 1)
                     options.append(("__cmd__", int(cmd.mv), cmd.power or 0, 0, "Haste" in cmd.keywords, True, max(val, 1), False))
                 # drain engines first (everything cast after them adds to them), then damage per mana;
                 # storm, X spells, pumps and extra combats go last (they use what's already out)
-                options.sort(key=lambda o: (o[7], not by_card.get(o[0]), -(o[6] / max(1, o[1]))))
+                options.sort(key=lambda o: (o[7], not (o[5] and (bcmd.get("grant_warp") or bcmd.get("free_cast"))),
+                                            not by_card.get(o[0]), -(o[6] / max(1, o[1]))))
                 queue = [o for o in options for _ in range(1 if o[5] else avail[o[0]] - cast[o[0]])]
                 pump_now, ds_now, extra_combats_now, infect_now = 0.0, False, 0, False
                 for n, mv, pw, burn, haste, is_cmd, _, late in queue:
+                    if free_left and not is_cmd and self.card.get(n) is not None and mv > 0 and \
+                            any(free_ok(g, self.card[n]) for g in statics()["free"]):
+                        mv = 0                                  # free cast (Darksteel Monolith)
+                        free_left -= 1
+                        warp_pending.pop(n, None)
                     if mv > mana:
                         continue
                     c = cmd if is_cmd else self.card.get(n)
@@ -1715,6 +1758,13 @@ class Simulator:
                     mana -= mv
                     cast[n] += 1
                     cast_t.setdefault(n, t)
+                    if e_free := (B.get(n, {}).get("free_cast") if not is_cmd else None):
+                        free_left += e_free["per_turn"]
+                    if warp_pending.get(n) == mv and not is_cmd:
+                        warped_now.add(n)
+                        warp_used.add(n)
+                        if self._trace is not None:
+                            self._trace.append(f"T{t}: warp {n} ({mv})")
                     dd = self.p.draw.get(n)
                     if dd:
                         if dd.get("per_turn"):
@@ -2096,6 +2146,13 @@ class Simulator:
                 for y in [y for y in creatures if y["sneak"]]:
                     creatures.remove(y)
                     on_death()
+                # warp: exiled at end step (no death), castable again later from exile at full cost
+                for n in warped_now:
+                    for y in [y for y in creatures if y["name"] == n and y["turn"] == t and not y["token"]][:1]:
+                        creatures.remove(y)
+                    for x in [x for x in perms if x.name == n][:1]:
+                        perms.remove(x)
+                    cast[n] -= 1
                 if extra_turns and turns_here < 4:
                     turns_here += 1
                     extra_turns -= 1
