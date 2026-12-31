@@ -580,7 +580,17 @@ _DAMAGE_KEYS = ("burn", "attack_burn", "etb_power_burn", "extra_combat", "team_d
                 "infect", "toxic", "token_drain", "death_drain", "etb_drain", "mill")
 
 
+_PLAN_CACHE: dict = {}
+
+
 def plan_roles(c) -> set[str]:
+    hit = _PLAN_CACHE.get(c.name)
+    if hit is None:
+        hit = _PLAN_CACHE[c.name] = frozenset(_plan_roles(c))
+    return set(hit)
+
+
+def _plan_roles(c) -> set[str]:
     """Jobs the simulator's card reading finds that the generic role tags miss: mana from treasure, cost
     reducers and the like; extra cards from cascade, discover and impulse draw; cheating things in, copies,
     haste and ending the turn; damage engines and big threats; temporary theft; redirect spells."""
@@ -594,7 +604,8 @@ def plan_roles(c) -> set[str]:
     if any(e.get(k) for k in _RAMP_KEYS) or re.search(r"(?<!this )spells?\b[^.]*\bcosts? \{[^}]+\} less|"
                                                        r"\{t\}: add (one|two|three|four|five|x|\w+) mana|\{t\}: add \{", o):
         out.add("ramp")
-    if any(e.get(k) for k in _CARDS_KEYS) or re.search(r"exile the top [^.]*cards? of your library[^.]*\. (until end of turn, )?you may (play|cast)", o):
+    if any(e.get(k) for k in _CARDS_KEYS) or re.search(r"exile the top [^.]*cards? of your library[^.]*\. (until end of turn, )?you may (play|cast)|"
+                                                     r"look at the top \w+ cards of your library[^.]*put (up to )?(two|three|\w+) [^.]*onto the battlefield", o):
         out.add("card advantage")
     if any(e.get(k) for k in _CHEAT_KEYS) or e.get("top_to_battlefield") or (e.get("gear") and "haste" in e["gear"].get("grants", ())):
         out.add("enabler")
@@ -607,10 +618,10 @@ def plan_roles(c) -> set[str]:
         out.add("interaction")
     if re.search(r"\b(has|have|gains?)\b[^.]*\b(hexproof|shroud|indestructible)\b|can't be sacrificed", o):
         out.add("protection")
-    if re.search(r"search your library for (a|an|up to \w+) [^.]*land cards?", o):
+    if re.search(r"search your library for (a|an|up to \w+) (?!basic )[^.]*land cards?", o):
         out.add("tutor")                                 # land tutors (Expedition Map, Crop Rotation)
     if re.search(r"\buntap (target|enchanted|another target|up to one target|a|all|each)\b[^.]*\b(creature|land|artifact|permanent)s?\b|"
-                 r"add an additional \{|tap an untapped creature you control: untap", o):
+                 r"adds? an additional|tap an untapped creature you control: untap", o):
         out.add("ramp")
     if re.search(r"as though (it|they|those creatures) had haste|has all activated abilities|copy target activated", o):
         out.add("enabler")
@@ -630,36 +641,50 @@ def plan_roles(c) -> set[str]:
     return out
 
 
+def effective_mv(v, c) -> float:
+    """What the card really costs in this deck: the commander's warp cost, or nothing extra for a big payoff
+    in a deck built to cheat things in (Sneak Attack, Monolith, warp)."""
+    from . import battle
+    grants = getattr(v, "_grants", None)
+    if grants is None:
+        grants = []                                      # warp the commander gives (Tannuk: artifacts and red creatures for 3)
+        for cc in getattr(v, "cmd_cards", ()):
+            g = battle.read(cc).get("grant_warp") if cc else None
+            if g:
+                grants.append(g)
+        v._grants = grants
+    m = c.mv
+    tl = (c.type_line or "").lower()
+    col = {"red": "R", "blue": "U", "black": "B", "white": "W", "green": "G"}
+    for g in grants:
+        for k in g["kinds"]:
+            ws = [w for w in k.split() if w != "card"]
+            if all((col[w] in (c.colors or ())) if w in col else (w in tl) for w in ws):
+                m = min(m, g["cost"])
+    if "cheat" in v.themes and v.hits.get(c.name, {}).get("cheat") in ("payoff", "both"):
+        m = min(m, 4)
+    return m
+
+
 # --------------------------------------------------------------------------- cuts
 def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = None,
-               protect: set[str] | None = None, edh: dict | None = None) -> list[dict]:
+               protect: set[str] | None = None, edh: dict | None = None, use_model: bool = True) -> list[dict]:
     """Every nonland card, least useful to this list first. `values` = simulator leave-one-out deltas if known."""
     from .suggest import bracket_norms, role_tags
     norms = bracket_norms().get(str(v.bracket or 3)) or {}
     deck_names = list(v.cards) + v.commanders
     out = []
-    from . import battle
-    grants = []                                          # warp the commander gives (Tannuk: artifacts and red creatures for 3)
-    for cn in v.commanders:
-        cc = v.db.get(cn) if hasattr(v, "db") else None
-        g = battle.read(cc).get("grant_warp") if cc else None
-        if g:
-            grants.append(g)
+    keep = {}
+    if use_model:
+        try:
+            from . import cutnet
+            keep = cutnet.keep_scores(v, "commander" if v.commanders else "60", coplay, VECS)
+        except Exception as e:                           # noqa: BLE001  no numpy / no model: the formula alone
+            print(f"(cut model unavailable: {type(e).__name__}: {e})")
+            keep = {}
 
     def eff_mv(c):
-        """What the card really costs in this deck: the commander's warp cost, or nothing extra for a big payoff
-        in a deck built to cheat things in (Sneak Attack, Monolith, warp)."""
-        m = c.mv
-        tl = (c.type_line or "").lower()
-        for g in grants:
-            for k in g["kinds"]:
-                ws = [w for w in k.split() if w != "card"]
-                col = {"red": "R", "blue": "U", "black": "B", "white": "W", "green": "G"}
-                if all((col[w] in (c.colors or ())) if w in col else (w in tl) for w in ws):
-                    m = min(m, g["cost"])
-        if "cheat" in v.themes and v.hits.get(c.name, {}).get("cheat") in ("payoff", "both"):
-            m = min(m, 4)
-        return m
+        return effective_mv(v, c)
     for c, q in v.nonland:
         if protect and c.name in protect:
             continue                                     # a piece of one of the deck's winning lines
@@ -673,6 +698,8 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         inc = ((edh or {}).get(c.name) or {}).get("inclusion", 0.0)
         em = eff_mv(c)
         s = 0.6 * len(on_plan) + 1.2 * len(roles) + 1.4 * co - 0.2 * max(0, em - 4) + 0.8 * pop + 3.0 * inc
+        if keep.get(c.name):                             # the trained theme experts (goldfish/cutnet.py) decide the order
+            s = keep[c.name]["score"] + 1.0 * inc
         if c.game_changer:
             s += 1.0
         interaction = bool(roles & {"removal", "counterspell", "board wipe", "protection"})
@@ -686,7 +713,7 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         if em >= 6:
             why.append(f"costs {c.mv:g}")
         if interaction:
-            why.append("interaction: judged by fit and popularity, since a goldfish can't value it")
+            why.append("interaction: a goldfish can't value it, so it's judged by fit")
         if not roles:
             why.append("fills no role")
         else:
@@ -694,6 +721,7 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
             if extra and not on_plan:
                 why.append("does: " + ", ".join(extra))
         out.append({"name": c.name, "score": round(s, 3), "keep_for": protected, "why": why, "mv": c.mv, "type": c.type_line,
+                    "experts": keep[c.name]["experts"] if keep.get(c.name) else None,
                     "text": re.sub(r"\s+", " ", (c.oracle or ""))[:200]})
     out.sort(key=lambda x: x["score"])
     return out

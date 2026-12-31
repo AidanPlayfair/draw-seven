@@ -68,7 +68,7 @@ def role_tags(c: Card) -> set[str]:
     tags = set()
     if not c.is_land and c.produced and ("add {" in o or "add one mana" in o or "mana of any" in o):
         tags.add("ramp")
-    if not c.is_land and re.search(r"search your library for (a|an|up to)", o) and "land card" not in o:
+    if not c.is_land and re.search(r"search your library (and/or graveyard )?for (a|an|up to)", o) and "land card" not in o:
         tags.add("tutor")
     if re.search(r"\bdraw (a|two|three|x|\w+) cards?\b", o) or "draw a card" in o:
         tags.add("draw")
@@ -97,7 +97,7 @@ def role_tags(c: Card) -> set[str]:
         tags.add("board wipe")
     if re.search(r"return (target|up to \w+ target) [^.]*card[^.]* from your graveyard to your hand", o):
         tags.add("recursion")
-    if re.search(r"(gains?|have) (hexproof|indestructible|shroud)", o):
+    if re.search(r"(gains?|have) (hexproof|indestructible|shroud)|gains? protection from|ward \{", o):
         tags.add("protection")
     return tags
 

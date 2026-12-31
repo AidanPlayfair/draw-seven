@@ -1,0 +1,168 @@
+{
+ "commander": {
+  "decks": 1135,
+  "cut_precision": {
+   "shipped": 0.4439,
+   "model": 0.4483,
+   "model_no_coplay": 0.3865,
+   "formula": 0.2434,
+   "formula_no_coplay": 0.1987,
+   "popularity": 0.1149,
+   "random": 0.1121
+  },
+  "auc": {
+   "model": 0.8183,
+   "formula": 0.6668,
+   "popularity": 0.5285
+  },
+  "by_theme": {
+   "artifacts": {
+    "decks": 199,
+    "model": 0.421,
+    "formula": 0.258
+   },
+   "blink": {
+    "decks": 29,
+    "model": 0.375,
+    "formula": 0.198
+   },
+   "cheat": {
+    "decks": 203,
+    "model": 0.428,
+    "formula": 0.224
+   },
+   "counters": {
+    "decks": 271,
+    "model": 0.46,
+    "formula": 0.268
+   },
+   "draw": {
+    "decks": 274,
+    "model": 0.43,
+    "formula": 0.244
+   },
+   "enchantments": {
+    "decks": 64,
+    "model": 0.52,
+    "formula": 0.24
+   },
+   "graveyard": {
+    "decks": 405,
+    "model": 0.428,
+    "formula": 0.242
+   },
+   "landfall": {
+    "decks": 68,
+    "model": 0.469,
+    "formula": 0.219
+   },
+   "lifegain": {
+    "decks": 186,
+    "model": 0.44,
+    "formula": 0.243
+   },
+   "sacrifice": {
+    "decks": 86,
+    "model": 0.439,
+    "formula": 0.237
+   },
+   "spells": {
+    "decks": 142,
+    "model": 0.425,
+    "formula": 0.219
+   },
+   "tokens": {
+    "decks": 597,
+    "model": 0.449,
+    "formula": 0.251
+   },
+   "tribe": {
+    "decks": 492,
+    "model": 0.476,
+    "formula": 0.277
+   },
+   "voltron": {
+    "decks": 159,
+    "model": 0.454,
+    "formula": 0.258
+   }
+  }
+ },
+ "60": {
+  "decks": 1499,
+  "cut_precision": {
+   "shipped": 0.7787,
+   "model": 0.784,
+   "model_no_coplay": 0.5515,
+   "formula": 0.6693,
+   "formula_no_coplay": 0.25,
+   "popularity": 0.2348,
+   "random": 0.244
+  },
+  "auc": {
+   "model": 0.9257,
+   "formula": 0.8667,
+   "popularity": 0.5164
+  },
+  "by_theme": {
+   "artifacts": {
+    "decks": 81,
+    "model": 0.735,
+    "formula": 0.667
+   },
+   "cheat": {
+    "decks": 155,
+    "model": 0.863,
+    "formula": 0.679
+   },
+   "counters": {
+    "decks": 36,
+    "model": 0.736,
+    "formula": 0.646
+   },
+   "graveyard": {
+    "decks": 442,
+    "model": 0.79,
+    "formula": 0.692
+   },
+   "lifegain": {
+    "decks": 42,
+    "model": 0.833,
+    "formula": 0.738
+   },
+   "spells": {
+    "decks": 222,
+    "model": 0.801,
+    "formula": 0.702
+   },
+   "tokens": {
+    "decks": 114,
+    "model": 0.818,
+    "formula": 0.737
+   },
+   "tribe": {
+    "decks": 176,
+    "model": 0.835,
+    "formula": 0.656
+   }
+  }
+ },
+ "upgrade_cuts": {
+  "pairs": 165,
+  "cut_precision": {
+   "shipped": 0.3758,
+   "model": 0.3755,
+   "formula": 0.3213,
+   "popularity": 0.3809,
+   "random": 0.2342
+  }
+ },
+ "setup": {
+  "decoys": "8 per Commander deck, 4 per 60-card deck; popular nonland cards in the deck's colours (Commander) or format and colours (60-card) that the deck didn't play",
+  "metric": "cut precision = share of the K lowest-scored cards that are decoys (K = number of decoys); auc = chance a real card scores above a decoy",
+  "split": "Commander: by commander (test commanders never in training); 60-card: train Jan-Apr 2024, test May-Jun 2024",
+  "upgrade_cuts": "EDHREC average decks of held-out commanders: in each bracket's list, the cards the next bracket's list drops should rank lowest (K = number dropped)",
+  "formula": "goldfish.deckai.cut_scores with co-play from the training decks, no EDHREC data",
+  "train_decks": 10653
+ }
+}

@@ -65,3 +65,24 @@ wrong. 4 passed every check (compiles, fixes a labelled card, breaks none, not a
 match only the card they were written for, so they generalise no better than a hand-written override.
 11 matched no card at all and 7 were invalid. None were merged; the checker stays as the gate for any
 pattern, hand-written or drafted.
+
+## Keep-or-cut model (`cutnet.json`, tools/cutnet_train.py)
+
+A mixture of theme experts (goldfish/cutnet.py): one general scorer plus one per deck theme, each gated by
+how strongly the deck leans into that theme. Trained on 10,653 examples: Archidekt and EDHREC-average
+Commander decks, 4,500 MTGO Challenge decks (Jan-Apr 2024), and EDHREC upgrade pairs (what the next bracket's list drops).
+
+Cut precision = share of the K cards ranked lowest that really should go (K = how many there are).
+
+| Test | shipped model | model, no co-play data | old formula | popularity | random |
+|---|---|---|---|---|---|
+| Commander decks with 8 plausible cards they didn't play mixed in (1135 decks, unseen commanders) | 44.4% | 38.6% | 24.3% | 11.5% | 11.2% |
+| 60-card Challenge decks with 4 mixed in (1499 decks, May-Jun 2024) | 77.9% | 55.1% | 66.9% | 23.5% | 24.4% |
+| Real upgrade cuts: EDHREC bracket lists of unseen commanders (165 pairs) | 37.6% | | 32.1% | 38.1% | 23.4% |
+
+The mixed-in cards are matched in popularity to the deck's own cards, so the first two rows test fit, not
+fame. With the theme experts switched off (one general scorer) the same setup scored 2-6 points lower.
+The shipped scores add a small bonus for widely played cards and Game Changers (cost: under 1 point on
+the fit tests), because fit alone ranked off-theme staples like The One Ring among the weakest cards.
+Known gap: it can't see deck-specific engines (warping Coveted Jewel with Tannuk); the simulator's card
+test (Optimize) still overrides it for cards the winning lines need.

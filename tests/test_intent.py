@@ -189,3 +189,23 @@ class TestRemovalFalsePositive(unittest.TestCase):
         from goldfish.suggest import role_tags
         c = Card("Darksteel Colossus", 11, "Artifact Creature — Golem", oracle="Trample, indestructible\nIf Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel Colossus and shuffle it into its owner's library instead.", power=11)
         self.assertNotIn("removal", role_tags(c))
+
+
+class TestCutNet(unittest.TestCase):
+    def test_model_scores_a_deck(self):
+        import os
+        from goldfish import cutnet, deckai
+        from goldfish.cards import Card
+        if cutnet.load() is None:
+            self.skipTest("no data/cutnet.json")
+        cards = {"Sol Ring": Card("Sol Ring", 1, "Artifact", oracle="{T}: Add {C}{C}."),
+                 "Shock": Card("Shock", 1, "Instant", oracle="Shock deals 2 damage to any target.", colors="R"),
+                 "Ogre": Card("Ogre", 3, "Creature — Ogre", oracle="", power=3, toughness=3, colors="R"),
+                 "Mountain": Card("Mountain", 0, "Basic Land — Mountain", oracle="({T}: Add {R}.)")}
+        class DB:
+            def get(self, n):
+                return cards.get(n)
+        v = deckai.DeckView([], {"Sol Ring": 1, "Shock": 4, "Ogre": 4, "Mountain": 20}, DB(), None)
+        ks = cutnet.keep_scores(v, "60")
+        self.assertEqual(set(ks), {"Sol Ring", "Shock", "Ogre"})
+        self.assertEqual(len(cutnet.features(cutnet.DeckCtx(v, "60"), cards["Ogre"])), len(cutnet.load().mu))

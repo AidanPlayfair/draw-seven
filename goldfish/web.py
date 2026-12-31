@@ -40,22 +40,23 @@ def _json_cmd(fn, req) -> str:
 _COPLAY = {}
 
 
-def _coplay():
+def _coplay(name: str = "coplay.json"):
     import os
     from . import deckai
-    if "c" not in _COPLAY:
-        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "coplay.json")
+    key = "c" if name == "coplay.json" else name
+    if key not in _COPLAY:
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", name)
         data = None
         if os.path.exists(p):
             data = json.load(open(p))
         elif os.environ.get("GOLDFISH_SITE"):            # web page: fetched the first time advice runs
             try:
                 from .net import fetch_json
-                data = fetch_json(os.environ["GOLDFISH_SITE"] + "data/coplay.json")
+                data = fetch_json(os.environ["GOLDFISH_SITE"] + "data/" + name)
             except Exception:
                 data = None
-        _COPLAY["c"] = deckai.CoPlay(data=data) if data else None
-    return _COPLAY["c"]
+        _COPLAY[key] = deckai.CoPlay(data=data) if data else None
+    return _COPLAY[key]
 
 
 def _vecs():
@@ -164,7 +165,7 @@ def _advice(req: dict) -> dict:
     except BaseException as e:
         print(f"(couldn't read the winning lines to protect them: {type(e).__name__}: {e})")
     deckai.VECS = _vecs()
-    res = deckai.advise(v, db, edh, _coplay(), budget, search=lambda q: db.search(q, limit=60),
+    res = deckai.advise(v, db, edh, _coplay() if deck.commanders else _coplay("coplay60.json"), budget, search=lambda q: db.search(q, limit=60),
                         nogc=bool(req.get("nogc")), protect=protect, values=req.get("values"), request=req.get("request"))
     res["similarity"] = deckai.VECS is not None
     res["system"] = deckai.SYSTEM

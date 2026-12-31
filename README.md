@@ -13,6 +13,9 @@ A goldfish simulator and deck-tuning helper for combo decks: Commander (multipla
   and so on, how often you've seen at least one by turn 3 and turn 5, and how many on average.
 * **`suggest`**: compares your card types and mana curve with EDHREC decks for your commander (by
   bracket or theme), and suggests cards to add and cut, using EDHREC and Scryfall.
+  The cut list comes from a small keep-or-cut model (`goldfish/cutnet.py`): one expert per deck theme plus a
+  general one, trained on Commander and MTGO Challenge decks to tell the cards players chose from ones they
+  passed on. It beats the old hand-tuned formula on every held-out test (`bench/README.md`).
 * **`import`**: loads a deck from a paste, a file or a link and prints a clean list.
 
 Decks can come from a **pasted list**, a **file** (`.txt` or MTGO `.dek`), or a **link** to
