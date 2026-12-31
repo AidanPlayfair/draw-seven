@@ -25,6 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model")
     ap.add_argument("--out")
+    ap.add_argument("--sets", nargs="+", default=list(SETS))
     a = ap.parse_args()
     gen = None
     if a.model:
@@ -42,6 +43,8 @@ def main():
             return tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True)
     res = {}
     for name, path in SETS.items():
+        if name not in a.sets:
+            continue
         rows = [json.loads(l) for l in open(path)]
         score = {"rules": 0, "model": 0, "rules+model": 0}
         misses = []

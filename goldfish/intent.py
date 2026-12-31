@@ -223,7 +223,14 @@ def model_prompt(text: str) -> dict:
                       "Reply with JSON only, using only the keys the request asks for, from: " + SCHEMA
                       + ". themes: " + ", ".join(THEMES) + ". categories: " + ", ".join(AVOID)
                       + ". Brackets: 1 jank, 2 precon/casual, 3 upgraded, 4 high power/optimized, 5 cEDH. "
-                        "A vague 'budget' or 'cheap' means card_budget 5. If nothing applies reply {}.",
+                        "A vague 'budget' or 'cheap' means card_budget 5. Leave out every key the request doesn't mention. "
+                        "If nothing applies reply {}.\nExamples:\n"
+                        "it feels too oppressive for my friends -> {\"bracket_delta\": -1}\n"
+                        "the deck must cost under 80 -> {\"deck_budget\": 80}\n"
+                        "nothing over $2 a card, more aristocrats -> {\"card_budget\": 2, \"focus\": [\"sacrifice\"]}\n"
+                        "please take out the wraths and tutors -> {\"avoid\": [\"board_wipes\", \"tutors\"]}\n"
+                        "run at least 11 interaction -> {\"min_interaction\": 11}\n"
+                        "nice deck -> {}",
             "user": text}
 
 

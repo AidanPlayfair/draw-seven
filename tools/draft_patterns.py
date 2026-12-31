@@ -123,6 +123,12 @@ def cmd_draft(a):
                 out.append({"for": g["name"], "re": d["re"], "set": d["set"]})
         print(g["name"], sum(1 for x in out if x["for"] == g["name"]), "drafts", flush=True)
     json.dump(out, open(a.out, "w"), indent=1)
+    if a.upload_to:                                     # Kaggle: hand the drafts back through Hugging Face
+        from huggingface_hub import HfApi
+        from train_model import hf_token
+        HfApi(token=hf_token()).upload_file(path_or_fileobj=a.out, path_in_repo="bench/pattern_drafts_raw.json",
+                                            repo_id=a.upload_to)
+        print("uploaded to", a.upload_to)
 
 
 def cmd_check(a):
@@ -172,6 +178,7 @@ def cmd_check(a):
             if len(after["extra"]) > len(before["extra"]) or (len(after["missing"]) > len(before["missing"])):
                 breaks.append(n)
         r["fixes"], r["breaks"] = fixes, breaks
+        r["generalises"] = len(hits) > len(fixes)
         if "why" not in r:
             if not hits:
                 r["why"] = "matches no card"
@@ -216,6 +223,7 @@ def main():
     d.add_argument("--model", default="Qwen/Qwen3-14B")
     d.add_argument("--samples", type=int, default=3)
     d.add_argument("--four-bit", action="store_true")
+    d.add_argument("--upload-to", help="Hugging Face repo to put the drafts in (uses the Kaggle secret)")
     d.add_argument("--out", required=True)
     c = sub.add_parser("check")
     c.add_argument("--bulk", required=True)
