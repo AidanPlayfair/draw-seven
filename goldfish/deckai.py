@@ -648,7 +648,7 @@ def cut_scores(v: DeckView, coplay: CoPlay | None = None, values: dict | None = 
         co = coplay.lift(c.name, [n for n in deck_names if n != c.name]) if coplay else 0.0
         pop = -math.log(c.edhrec_rank or 30000) / 4 + 2.5 if c.edhrec_rank else -0.5
         inc = ((edh or {}).get(c.name) or {}).get("inclusion", 0.0)
-        s = 1.2 * len(on_plan) + 0.8 * len(roles) + 1.4 * co - 0.2 * max(0, c.mv - 4) + 0.8 * pop + 3.0 * inc
+        s = 0.6 * len(on_plan) + 1.2 * len(roles) + 1.4 * co - 0.2 * max(0, c.mv - 4) + 0.8 * pop + 3.0 * inc
         if c.game_changer:
             s += 1.0
         interaction = bool(roles & {"removal", "counterspell", "board wipe", "protection"})
