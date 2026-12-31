@@ -2134,6 +2134,16 @@ class Simulator:
                         if pu["when"] in ("combat", "activated"):
                             pump_now += pu["amount"] + (count(pu["each"]) if pu["each"] else 0)
                 n_comb = 1 + st["combats"] + extra_combats_now
+                # infinite combats: a copier that works every combat (Calamity saddled by it, or Kiki-Jiki at instant
+                # speed) plus a nonlegendary creature whose combat damage untaps everything and adds a combat (Port Razer)
+                loop_src = [y for y in creatures if not y["token"] and fx("__cmd__" if y["cmd"] else y["name"]).get("hasty_copy")
+                            and (fx("__cmd__" if y["cmd"] else y["name"]).get("saddle_copy") or fx("__cmd__" if y["cmd"] else y["name"])["hasty_copy"].get("instant"))
+                            and (y["turn"] < t or y["haste"] or st["haste"])]
+                loop_tgt = [y for y in creatures if not y["token"] and "legendary" not in y["types"] and fx(y["name"]).get("combat_untap_all")]
+                if loop_src and loop_tgt and not alt_hit:
+                    dealt += life * opp * 2
+                    if self._trace is not None:
+                        self._trace.append(f"T{t}: {loop_src[0]['name']} + {loop_tgt[0]['name']}: infinite combats")
                 power = 0.0
                 for ci in range(n_comb):
                     attack = [y for y in creatures if y["turn"] < t or y["haste"] or st["haste"] or y.get("attacking")]

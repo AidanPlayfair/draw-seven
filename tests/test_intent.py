@@ -139,3 +139,13 @@ class TestMyriad(unittest.TestCase):
     def test_cybermen(self):
         e = battle._read("Cybermen Squadron", "Artifact Creature — Cyberman", "Nonlegendary artifact creatures you control have myriad.", 5, 5, (), "{7}", 7)
         self.assertEqual(e["grant_myriad"], {"nonlegendary": True, "kind": "artifact"})
+
+
+class TestInfiniteCombat(unittest.TestCase):
+    def test_port_razer_and_calamity(self):
+        r = battle._read("Port Razer", "Creature — Orc Pirate", "Whenever Port Razer deals combat damage to a player, untap each creature you control. After this combat phase, there is an additional combat phase.\nPort Razer can't attack a player it has already attacked this turn.", 4, 4, (), "{3}{R}{R}", 5)
+        self.assertTrue(r["combat_untap_all"])
+        c = battle._read("Calamity, Galloping Inferno", "Legendary Creature — Horse Mount", "Haste\nWhenever Calamity attacks while saddled, choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it. Sacrifice that token at the beginning of the next end step. Repeat this process once.\nSaddle 1", 4, 6, ("Haste",), "{4}{R}{R}", 6)
+        self.assertTrue(c["saddle_copy"])
+        k = battle._read("Kiki-Jiki, Mirror Breaker", "Legendary Creature — Goblin Shaman", "Haste\n{T}: Create a token that's a copy of target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.", 2, 2, ("Haste",), "{2}{R}{R}{R}", 5)
+        self.assertTrue(k["hasty_copy"]["instant"])

@@ -456,7 +456,7 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         m = re.search(r"((\{[^}]+\})*),? ?\{t\}: create (a token|five tokens|two tokens) that'?s? (a )?cop(y|ies) of (another )?target (nonlegendary )?creature you control", s)
         if m:
             e["hasty_copy"] = {"when": "activated", "cost": _cost_mv(m.group(1) or ""), "n": {"a token": 1, "two tokens": 2, "five tokens": 5}[m.group(3)],
-                               "nonlegendary": bool(m.group(7))}
+                               "nonlegendary": bool(m.group(7)), "instant": "activate only as a sorcery" not in o}
         m = re.search(r"whenever a nontoken creature you control enters, you may pay ((\{[^}]+\})+)\. if you do, create a token that'?s a copy of that creature", o)
         if m:
             e["hasty_copy"] = {"when": "etb", "cost": _cost_mv(m.group(1)), "n": 1, "nonlegendary": True}
@@ -563,6 +563,10 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         m = re.search(r"whenever ~ attacks while saddled, choose a nonlegendary creature that saddled it[^.]*create a tapped and attacking token that'?s a copy of it", o)
         if m:
             e["hasty_copy"] = {"when": "activated", "cost": 0, "n": 2 if "repeat this process once" in o else 1, "nonlegendary": True}
+            e["saddle_copy"] = True                                          # Calamity: the copies come in attacking
+        # combat damage untaps the team and adds a combat (Port Razer): any copy of it each combat loops forever
+        if re.search(r"whenever ~ deals combat damage to a player, untap (?:each creature|all creatures) you control\. after this (?:combat )?phase, there is an additional combat phase", o):
+            e["combat_untap_all"] = True
         # ------------------------------------------------------------ warp (cast for less, exiled at end step)
         m = re.search(r"(?:^|\n)\s*warp ((\{[^}]+\})+)", o)
         if m:
