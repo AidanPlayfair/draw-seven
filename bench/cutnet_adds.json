@@ -1,0 +1,32 @@
+{
+ "cases": 777,
+ "k": 8,
+ "runs": {
+  "with EDHREC": {
+   "current": 0.4907,
+   "model": 0.2752,
+   "model+staples": 0.301,
+   "current+model0.5": 0.494,
+   "current+model1": 0.4755,
+   "current+model2": 0.4385,
+   "add model": 0.359,
+   "current+add0.5": 0.4932,
+   "current+add1": 0.4827,
+   "current+add2": 0.4582,
+   "cases": 769
+  },
+  "no EDHREC": {
+   "current": 0.3665,
+   "model": 0.277,
+   "model+staples": 0.3013,
+   "current+model0.5": 0.3709,
+   "current+model1": 0.3664,
+   "current+model2": 0.3529,
+   "add model": 0.356,
+   "current+add0.5": 0.3768,
+   "current+add1": 0.3801,
+   "current+add2": 0.3752,
+   "cases": 769
+  }
+ }
+}

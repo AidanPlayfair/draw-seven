@@ -103,3 +103,19 @@ standardised per deck. The simulator test is small (about 50 + 35 decks) and onl
 
 The model the page ships was then retrained on every deck, 2026 and test commanders included (`--final`), so it
 knows the newest cards; it has no held-out score of its own.
+
+### Picking cards to ADD (`cutnet_adds.json`, tools/cutnet_adds.py)
+
+The masked-deck benchmark (769 decks of held-out commanders, 3-6 cards that do one job removed; recall@8 = share of
+them in a ranker's top 8 of the page's candidates for that job).
+
+| | current ranker | cut model | cut model + staples | add model (`--task add`) | current + add model |
+|---|---|---|---|---|---|
+| with EDHREC | 49.1% | 27.5% | 30.1% | 35.9% | 49.3% |
+| no EDHREC | 36.6% | 27.7% | 30.1% | 35.6% | 38.0% |
+
+The cut model is the wrong tool for adds: it was trained with popularity neutralised, and the cards people really
+add are often popular staples. An add model trained for the job (hide 4 real cards, rank them above popular decoys,
+co-play counted on other decks) does about as well as the current ranker on its own but adds nothing once EDHREC
+data is there (+0.3 points), and about 1.4 points without it, which is close to the noise of 769 decks. The page
+keeps the current ranker; the tools stay for the next try.

@@ -141,6 +141,20 @@ class DecoyPool:
                     f[n] += 1
         self.lists = {k: [(n, x) for n, x in f.items() if x >= 3] for k, f in self.freq.items()}
 
+    def draw_free(self, k, deck, rng, n, ok, exclude=()):
+        """n plausible cards by popularity alone (for the add task, where popularity is a fair signal)."""
+        cand = [(name, x ** 0.5) for name, x in self.lists.get(k, []) if name not in deck["cards"] and name not in exclude
+                and ok(self.db.get(name))]
+        if not cand:
+            return []
+        names, w = zip(*cand)
+        out = set()
+        for _ in range(n * 6):
+            out.add(rng.choices(names, weights=w)[0])
+            if len(out) >= n:
+                break
+        return list(out)
+
     def draw(self, k, deck, rng, n, ok):
         """n decoys, each matched in popularity (EDHREC rank) to a random real card of the deck, so that
         popularity alone can't tell them apart: the test is about fit."""
@@ -186,6 +200,27 @@ def make_example(d, db, pool, rng, coplay, vecs, n_decoys):
     if sum(y) < 5 or sum(1 for t in y if t == 0) < 2:
         return None
     return {"id": d["id"], "fmt": fmt, "names": names, "X": X, "y": y, "gate": ctx.gate_input(), "v": v, "decoys": decoys}
+
+
+def add_example(d, db, pool, rng, coplay, vecs, n_hide=4, n_decoys=16):
+    """The add task: hide n_hide real nonland cards, judge the rest of the deck, and rank the hidden cards
+    above n_decoys popular cards in the deck's colours that it didn't play (same job as the page's fills)."""
+    real = [n for n in d["cards"] if db.get(n) and not db.get(n).is_land]
+    if len(real) < 20:
+        return None
+    hidden = rng.sample(real, n_hide)
+    ci = set("".join(db.get(c).color_identity for c in d["commanders"] if db.get(c)))
+    legal = lambda c: c is not None and set(c.color_identity) <= ci and (c.legalities or {}).get("commander") == "legal"  # noqa: E731
+    decoys = pool.draw_free("commander", d, rng, n_decoys, legal)
+    if len(decoys) < 4:
+        return None
+    cards = {n: q for n, q in d["cards"].items() if n not in hidden}
+    v = deckai.DeckView(d["commanders"], cards, db, d.get("bracket"))
+    ctx = cutnet.DeckCtx(v, "commander", coplay, vecs)
+    names = hidden + decoys
+    X = [cutnet.features(ctx, db.get(n)) for n in names]
+    return {"id": d["id"], "fmt": "commander", "names": names, "X": X, "y": [1.0] * len(hidden) + [0.0] * len(decoys),
+            "gate": ctx.gate_input(), "decoys": decoys}
 
 
 def version_examples(avg, db, coplay, vecs):
@@ -399,6 +434,7 @@ def main():
     ap.add_argument("--train-to", default=TRAIN_TO, help="60-card training decks end before this month (YYYY-MM)")
     ap.add_argument("--test-from", default=TEST_FROM, help="60-card test decks start at this month")
     ap.add_argument("--recent-from", default="", help="take every training deck from this month on before older ones")
+    ap.add_argument("--task", default="cut", choices=("cut", "add"), help="add: train the add ranker (Commander only)")
     ap.add_argument("--final", action="store_true", help="train on every deck, test months and test commanders included "
                     "(after the benchmark run); skips the evaluation")
     ap.add_argument("--save-coplay", default="", help="pickle the training co-play here (for tools/cutnet_loo scoring)")
@@ -455,6 +491,28 @@ def main():
     pool_c = DecoyPool(tr_c, db, lambda d: "commander")
     pool_6 = DecoyPool(tr_6, db, lambda d: d["fmt"])
     exs = {"train": [], "test": []}
+    if a.task == "add":                                # the add ranker: Commander decks, hidden real cards vs popular decoys
+        import numpy as np
+        tr = [d for d in cmd if not d["test"] and d.get("src") == "archidekt"]
+        rng.shuffle(tr)
+        half = len(tr) // 2                            # co-play from one half, examples from the other: a deck's own
+        cop_c = deckai.CoPlay(data=deckai.CoPlay([set(d["cards"]) | set(d["commanders"]) for d in tr[:half]]).compact())
+        tr = tr[half:]                                 # hidden cards must not be in the co-play counts
+        for i, d in enumerate(tr):
+            for _ in range(2):
+                ex = add_example(d, db, pool_c, rng, cop_c, vecs)
+                if ex:
+                    ex["X"] = np.asarray(ex["X"], dtype=np.float32)
+                    ex["gate"] = np.asarray(ex["gate"], dtype=np.float32)
+                    exs["train"].append(ex)
+            if i % 2000 == 0:
+                print(f"  add examples {i}/{len(tr)} [{time.time() - t0:.0f}s]", flush=True)
+        w = train(exs["train"], len(exs["train"][0]["X"][0]), a.epochs, a.seed, coplay_drop=0.0)
+        w["meta"] = {"features": feature_names(), "themes": cutnet.THEMES, "trained": time.strftime("%Y-%m-%d"),
+                     "task": "add", "train_examples": len(exs["train"]), "final": bool(a.final)}
+        json.dump(w, open(a.out, "w"))
+        print(f"wrote {a.out} [{time.time() - t0:.0f}s]")
+        return
     for i, d in enumerate(cmd + m60):
         is_c = d["fmt"] == "commander"
         ex = make_example(d, db, pool_c if is_c else pool_6, rng, cop_c if is_c else cop_6, vecs, 8 if is_c else 4)
