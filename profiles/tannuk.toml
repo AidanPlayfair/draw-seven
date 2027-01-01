@@ -1,21 +1,22 @@
 # Profile for Tannuk, Steadfast Second (mono-red warp / cheat-it-in).
 #
-# Tailored to Aidan's list of 31 December 2026. Tannuk gives every other creature haste and gives
-# artifact cards and red creature cards in hand warp {2}{R}: any fatty comes down for 3, swings, and
-# is exiled at end step (then can be cast again later). Sneak Attack, Darksteel Monolith, Dragon's
-# Smile / Warped Space and the cascade/discover cards cheat the rest. Most games are won by damage
-# (read from the card text by the damage race); this file adds the mana, the mulligan and the
-# Worldgorger / Blightsteel lines the race can't see as one-turn kills.
+# Tailored to Aidan's list of 1 January 2027. Tannuk gives every other creature haste and gives
+# artifact cards and red creature cards in hand warp {2}{R}: any fatty (even a 10-mana Memnarch)
+# comes down for 3, swings, and is exiled at end step (then can be cast again later). Sneak Attack,
+# Darksteel Monolith, Dragon's Smile / Warped Space and the cascade/discover cards cheat the rest.
+# Most games are won by damage (read from the card text by the damage race); this file adds the mana,
+# the mulligan and the combo lines the race can't see as one-turn kills: Worldgorger loops (Kiki-Jiki,
+# Flameshadow Conjuring or The Fire Crystal), Port Razer infinite combats, and Blightsteel + Cybermen.
 
 name = "Tannuk, Steadfast Second"
 commander = "Tannuk, Steadfast Second"
 max_turn = 8
 
 [mulligan]
-# 33 Mountains and a top-heavy curve: keep 3-5 lands, or 2 lands with a rock or Sneak Attack.
+# 33 Mountains and a top-heavy curve: keep 3-5 lands, or 2 lands with a rock, a reducer or Sneak Attack.
 keep_if_any = [
-  "Sol Ring", "Arcane Signet", "Ruby Medallion", "Cursed Mirror", "Sneak Attack",
-  "Darksteel Monolith", "Kiki-Jiki, Mirror Breaker", "Worldgorger Dragon", "Ragavan, Nimble Pilferer",
+  "Sol Ring", "Arcane Signet", "Ruby Medallion", "Cursed Mirror", "Hazoret's Monument", "The Fire Crystal",
+  "Sneak Attack", "Darksteel Monolith", "Kiki-Jiki, Mirror Breaker", "Worldgorger Dragon", "Ragavan, Nimble Pilferer",
 ]
 min_lands = 2
 max_lands = 5
@@ -26,16 +27,19 @@ max_lands = 5
 "Arcane Signet"      = { cost = 2, gain = 1, colors = "R" }
 "Cursed Mirror"      = { cost = 3, gain = 1, colors = "R" }
 "Solemn Simulacrum"  = { cost = 4, gain = 1, colors = "R" }   # the land it fetches
-"Throne of Eldraine" = { cost = 5, gain = 4, colors = "R" }   # mono-red: every spell is a red monocolored spell
 "Coveted Jewel"      = { cost = 6, gain = 3, colors = "R" }   # warp it for 3 and it taps for 3 the same turn
 
 [mana.reducers]
-"Ruby Medallion"     = { cost = 2, amount = 1, finds = "red" }
-"Defiler of Instinct" = { cost = 4, amount = 1, finds = "red" }   # pay 2 life: red permanents cost {R} less
+"Ruby Medallion"      = { cost = 2, amount = 1, finds = "red" }
+"The Fire Crystal"    = { cost = 3, amount = 1, finds = "red" }            # {2}{R}{R}, itself reduced by Medallion
+"Hazoret's Monument"  = { cost = 3, amount = 1, finds = "red creature" }   # and loots on every creature spell
+"Defiler of Instinct" = { cost = 4, amount = 1, finds = "red" }            # pay 2 life: red permanents cost {R} less
 
 # --- card draw ----------------------------------------------------------------------------
 [draw]
-"Coveted Jewel" = { cost = 6, cards = 3 }
+"Coveted Jewel"        = { cost = 6, cards = 3 }
+"Combustible Gearhulk" = { cost = 3, cards = 3 }   # warped; or the opponent takes the milled mana value instead
+"Memnarch, the Warden" = { cost = 3, cards = 4 }   # warped, hasty: draws one per artifact when it attacks
 
 # --- reusable slot groups -----------------------------------------------------------------
 [groups]
@@ -97,6 +101,40 @@ payoff_slot = -1
 extra = 1
 slots = [{ "Sneak Attack" = 4 }, { "Flameshadow Conjuring" = 4 }, { "Worldgorger Dragon" = 1 }, "@PAYOFF"]
 setup = ["Sneak Attack", "Flameshadow Conjuring", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+# The Fire Crystal + Worldgorger: the Crystal copies Worldgorger in response to its trigger, like
+# Kiki-Jiki, and comes back untapped with the lands; each loop costs {4}{R}{R} from the returning
+# Mountains, so it needs 6 lands (or rocks) out.
+[[kit]]
+name = "Fire Crystal + warped Worldgorger + payoff"
+produces = ["etb", "mana"]
+payoff_slot = -1
+extra = 6
+slots = [{ "The Fire Crystal" = 4 }, { "Worldgorger Dragon" = 3 }, "@PAYOFF"]
+setup = ["The Fire Crystal", "Terror of the Peaks", "Overlord of the Boilerbilges", "Craterclaw Colossus"]
+
+# Port Razer + a copier: the hasty token copy of Port Razer connects, untaps your creatures (the
+# copier too) and adds a combat; copy again: infinite combats. Tannuk gives everything haste, so both
+# can be warped in the same turn.
+[[kit]]
+name = "Kiki-Jiki + Port Razer (warped)"
+slots = [{ "Kiki-Jiki, Mirror Breaker" = 3 }, { "Port Razer" = 3 }]
+
+[[kit]]
+name = "Kiki-Jiki + Port Razer"
+commander = false
+slots = [{ "Kiki-Jiki, Mirror Breaker" = 5 }, { "Port Razer" = 5 }]
+setup = ["Kiki-Jiki, Mirror Breaker", "Port Razer"]
+
+[[kit]]
+name = "Calamity + Port Razer"
+commander = false
+slots = [{ "Calamity, Galloping Inferno" = 6 }, { "Port Razer" = 5 }]
+setup = ["Calamity, Galloping Inferno", "Port Razer"]
+
+[[kit]]
+name = "Calamity + Port Razer (warped)"
+slots = [{ "Calamity, Galloping Inferno" = 3 }, { "Port Razer" = 3 }]
 
 # Blightsteel Colossus with myriad from Cybermen Squadron: 11 infect at every opponent. Tannuk
 # gives both haste and warp {2}{R}; Sneak Attack or Darksteel Monolith also get Blightsteel in.
