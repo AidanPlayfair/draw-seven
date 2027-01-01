@@ -269,8 +269,11 @@ class GoldfishAI:
         me = g.me
         acts = 0
         tried = set()
+        import time as _t
         while acts < self.max_actions and not g.won and not g.lost:
             acts += 1
+            if getattr(g, "deadline", None) and _t.time() > g.deadline:
+                break
             if self.try_combos(g):
                 continue
             if g.lands_played < g.land_drops:

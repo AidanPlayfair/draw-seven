@@ -69,12 +69,13 @@ def _leylines(g: Game):
 
 
 def play_game(deck, commanders=(), turns=8, seed=0, opponents=3, life=40, on_play=True, draw_first=False, combos=None,
-              log=False, opp_library=None, cards=None, search=True, disruption=0.0, priors=None):
+              log=False, opp_library=None, cards=None, search=True, disruption=0.0, priors=None, game_seconds=None):
     ai = GoldfishAI(combos, search=search, priors=priors)
     g = Game(deck, commanders, opponents=opponents, life=life, seed=seed, ai=ai, on_play=on_play, draw_first=draw_first,
              max_turns=turns, cards=cards)
     g.opp_library = opp_library or (92 if commanders else 53)
     g.disruption = disruption
+    g.deadline = time.time() + game_seconds if game_seconds else None
     g.extra_main_after_combat = False
     g.logging = log
     _mulligan(g, ai, bool(commanders))
@@ -82,6 +83,9 @@ def play_game(deck, commanders=(), turns=8, seed=0, opponents=3, life=40, on_pla
     dmg, prog = [], []
     t = 0
     while t < turns and not g.won and not g.lost:
+        if g.deadline and time.time() > g.deadline:
+            g.flag("(game)", "stopped: took too long")
+            break
         take_turn(g)
         t = g.turn
         while g.extra_turns and not g.won and not g.lost and g.turn < turns:
@@ -113,7 +117,7 @@ def _progress(g: Game) -> float:
 
 
 def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life=40, on_play=True, draw_first=False,
-              combos=None, time_limit=None, logs=0, cards=None, search=True, progress=None, disruption=0.0, priors=None) -> EngineResult:
+              combos=None, time_limit=None, logs=0, cards=None, search=True, progress=None, disruption=0.0, priors=None, game_seconds=None) -> EngineResult:
     t0 = time.time()
     res = EngineResult(games=0, turns=turns)
     wins = [0] * turns
@@ -124,7 +128,7 @@ def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life
         if time_limit and time.time() - t0 > time_limit and i >= 10:
             break
         g, d, pg = play_game(deck, commanders, turns, seed * 100003 + i, opponents, life, on_play, draw_first, combos,
-                             log=i < logs, cards=cards, search=search, disruption=disruption, priors=priors)
+                             log=i < logs, cards=cards, search=search, disruption=disruption, priors=priors, game_seconds=game_seconds)
         if progress:
             progress(i + 1, games)
         res.games += 1

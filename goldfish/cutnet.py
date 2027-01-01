@@ -130,6 +130,9 @@ class CutNet:
         self.G = np.array(data["G"], dtype=np.float32)       # themes x 3
         self.gb = np.array(data["gb"], dtype=np.float32)     # themes
         self.meta = data.get("meta", {})
+        eh = data.get("engine_head")                      # what the rules engine measures (tools/cutnet_engine.py)
+        self.engine_w = np.array(eh["w"], dtype=np.float32) if eh else None
+        self.engine_blend = float(eh.get("blend", 0)) if eh else 0.0
 
     def scores(self, X, gate_in):
         np = self.np
@@ -208,6 +211,14 @@ def keep_scores(v, fmt: str = "commander", coplay=None, vecs=None, model=None) -
         return {}
     X = [features(ctx, c) for c in cards]
     s, g = m.scores(X, ctx.gate_input())
+    if getattr(m, "engine_w", None) is not None and m.engine_blend and len(cards) > 2:
+        import numpy as np
+        head = np.array([x + [1.0] for x in X], dtype=np.float32) @ m.engine_w
+        raw = [float(x) for x in s]
+        mu = sum(raw) / len(raw)
+        sd = (sum((x - mu) ** 2 for x in raw) / len(raw)) ** 0.5 or 1.0
+        comb = zs([a + m.engine_blend * b for a, b in zip(zs(raw), zs(list(head)))])
+        s = [mu + sd * z for z in comb]                  # back on the model's own scale for the staple blend
     s = staple_blend(s, cards, coplay)
     top = [THEMES[i] for i in sorted(range(len(THEMES)), key=lambda i: -g[i]) if g[i] > 0.5][:3]
     return {c.name: {"score": s[i], "experts": top} for i, c in enumerate(cards)}

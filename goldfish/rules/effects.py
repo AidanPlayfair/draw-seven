@@ -1016,7 +1016,7 @@ def _copy_permanent(g, p, ctx):
     else:
         objs = []
     n = g.amount(p.get("NumCopies", "1"), ctx)
-    if len(g.battlefield) > 600:
+    if len(g.battlefield) > 300:
         return []
     made = []
     for o in objs:

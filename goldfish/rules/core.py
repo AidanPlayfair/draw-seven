@@ -1664,8 +1664,8 @@ class Game:
             return []
         owner = owner or ctx["me"]
         n = self._replace_tokens(n, owner, td)
-        if len(self.battlefield) + n > 600:                 # a runaway loop: a real game would have been won long ago
-            n = max(0, 600 - len(self.battlefield))
+        if len(self.battlefield) + n > 300:                 # a runaway loop: a real game would have been won long ago
+            n = max(0, 300 - len(self.battlefield))
             self.flag(ctx["src"].name if ctx.get("src") else "?", "token cap")
         out = []
         for _ in range(n):
@@ -1717,6 +1717,11 @@ class Game:
         """Check every trigger for an event and queue the ones that fire (rule 603)."""
         if self.won:
             return
+        dl = getattr(self, "deadline", None)
+        if dl is not None:
+            import time as _t
+            if _t.time() > dl:
+                return                                     # out of time: the game is being stopped
         data["Mode"] = mode
         cands = list(self.battlefield)
         mover = data.get("Card")
@@ -1897,8 +1902,11 @@ class Game:
     def flush_triggers(self):
         """Put waiting triggers on the stack, then resolve everything: opponents always pass priority."""
         guard = 0
+        import time as _t
         while (self.pending or self.stack) and not self.won and guard < 3000:
             guard += 1
+            if guard % 100 == 0 and getattr(self, "deadline", None) and _t.time() > self.deadline:
+                break
             while self.pending:
                 it = self.pending.pop(0)
                 t = it.get("t") or {}

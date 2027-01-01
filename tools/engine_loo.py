@@ -31,8 +31,12 @@ def one_deck(job):
     d, games, seed = job
     main = [c["name"] for c in d["cards"] if not c.get("deleted") and c["name"] not in d["commanders"] for _ in range(c.get("q", 1))]
     cmd = d["commanders"]
-    kw = dict(games=games, turns=8, seed=seed, opponents=3, life=40, draw_first=True, disruption=DISRUPT, search=False)
+    kw = dict(games=games, turns=8, seed=seed, opponents=3, life=40, draw_first=True, disruption=DISRUPT, search=False,
+              time_limit=6.0, game_seconds=1.5)             # a variant stuck in long loops stops early (at least 10 games)
     t0 = time.time()
+    probe = run_games(main, cmd, **dict(kw, games=6))
+    if probe.seconds / 6 > 0.12:                       # too slow to label (long loops): skip
+        return {"id": d.get("id"), "commanders": cmd, "skipped": round(probe.seconds / 6, 2)}
     base = score(run_games(main, cmd, **kw))
     out = {}
     for n in sorted(set(main)):
@@ -60,6 +64,7 @@ def main():
     done = set()
     if os.path.exists(a.out):
         done = {json.loads(l)["id"] for l in open(a.out)}
+    skip_ids = set()
     decks = []
     for f in files:
         try:
@@ -73,6 +78,9 @@ def main():
             break
     with Pool(a.workers) as pool, open(a.out, "a") as f:
         for i, r in enumerate(pool.imap_unordered(one_deck, [(d, a.games, 7) for d in decks])):
+            if "skipped" in r:
+                print("skipped (slow)", r["commanders"], r["skipped"], flush=True)
+                continue
             f.write(json.dumps(r) + "\n")
             f.flush()
             print(f"{i + 1}/{len(decks)} {r['commanders']} {r['seconds']}s", flush=True)

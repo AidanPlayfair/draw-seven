@@ -188,3 +188,24 @@ time (Standard 60%, about three standard errors above a coin flip; the others ar
 from 4–8 rounds are themselves very noisy, so this is a floor, not a ceiling. Takeaway: use the tool to compare
 versions of your deck and to find cards that never do anything, with the opponents-interact setting on for
 anything interactive; don't read its numbers as predicted tournament results.
+
+## Keep-or-cut model trained on rules-engine results (`cutnet_engine.json`, tools/engine_loo.py, tools/cutnet_engine.py)
+
+Labels: the rules engine's leave-one-out value of every nonland card in 58 Archidekt Commander decks
+(brackets 2–4), 40 games per card on the same shuffles as the full list, opponents interacting (typical),
+scored by average progress toward lethal by turns 6 and 8 (`bench/loo/engine.jsonl`). A ridge "engine head"
+on the model's card features was fitted and blended into the keep score, judged by 5-fold deck-grouped
+cross-validation (mean within-deck rank correlation with the engine's values on unseen decks):
+
+| Keep score | Correlation with engine values |
+|---|---|
+| current model | 0.037 |
+| engine head alone | 0.050 |
+| model + head (best blend) | 0.054 |
+
+**Not shipped.** The labels are mostly noise at this size: playing six decks again on new shuffles, the
+two sets of card values correlated at 0.13 on average (−0.34 to 0.75). Taking out one card of 99 changes a
+goldfish by less than 40 games can measure. Labels good enough to learn from need roughly 10–20 times the
+games per card (days of compute here), or decks with fewer, higher-impact cards. The tools and the hook in
+`goldfish/cutnet.py` (an `engine_head` entry in `data/cutnet.json` is blended in when present) stay, so this
+can be rerun with more compute.
