@@ -152,6 +152,8 @@ def plan_payment(g, me: Player, mana: list[str], restrict_for: Obj | None = None
             colored.append(set("WUBRGC"))
         else:
             colored.append({s})
+    if any(True for _ in g.static_mode("ManaConvert", me)):
+        colored = [{"W", "U", "B", "R", "G", "C"} | (sh - {"W", "U", "B", "R", "G", "C"}) for sh in colored]
     colored.sort(key=len)
     pool_by = {}
     for i, (u, r, _) in enumerate(g.pool):
@@ -299,6 +301,8 @@ def spend_pool(g, me, mana: list[str], restrict_for) -> bool:
             need_col.append(set(s.split("/")))
         else:
             need_col.append({s})
+    if any(True for _ in g.static_mode("ManaConvert", me)):
+        need_col = [{"W", "U", "B", "R", "G", "C"} | (sh - {"W", "U", "B", "R", "G", "C"}) for sh in need_col]
     need_col.sort(key=len)
     pool = g.pool
     by = {}
@@ -578,11 +582,18 @@ def total_cost(g, me, o: Obj, how: str, x: int = 0, kick: bool = False, free=Fal
         raw = kw.split(":", 1)[1] if kw else ""
         raw = raw.replace("CardManaCost", " ".join(c.mana_cost))
         base = Cost(raw)
-    elif how in ("warp", "dash", "evoke", "surge", "spectacle", "emerge", "prowl", "blitz", "madness", "overload", "plot"):
+    elif how in ("plotted",):
+        base = Cost("")
+    elif how == "jumpstart":
+        base = Cost(" ".join(c.mana_cost) + " Discard<1/Card>")
+    elif how == "retrace":
+        base = Cost(" ".join(c.mana_cost) + " Discard<1/Land>")
+    elif how in ("warp", "dash", "evoke", "surge", "spectacle", "emerge", "prowl", "blitz", "madness", "overload", "plot",
+                 "foretell", "harmonize", "miracle"):
         kw = next((k for k in c.keywords if k.lower().startswith(how + ":")), None)
         if not kw:
             return None
-        base = Cost(kw.split(":", 1)[1])
+        base = Cost(kw.split(":")[1])
     else:
         if chain and chain[0].get("Cost"):
             base = Cost(chain[0]["Cost"])
@@ -607,6 +618,12 @@ def total_cost(g, me, o: Obj, how: str, x: int = 0, kick: bool = False, free=Fal
     if not free:
         red, by_col = cost_reduction(g, me, o, c)
         # affinity, improvise, convoke, delve are paid with permanents/cards: counted as reduction here
+        if "Delve" in c.keywords:
+            red += max(0, len([x for x in me.graveyard if x is not o]))
+        if any(k.startswith("Undaunted") for k in c.keywords):
+            red += len(g.alive_opps())
+        if "Improvise" in c.keywords:
+            red += sum(1 for p in g.battlefield if p.controller is me and not p.tapped and "artifact" in g.ch(p).types)
         for k in c.keywords:
             if k.startswith("Affinity:"):
                 spec = k.split(":", 1)[1]
@@ -664,6 +681,8 @@ def castable_zones(g, me, o: Obj) -> list[str]:
             hows.append("mayplay")
     elif o.zone == "Library" and o.owner.library and o.owner.library[0] is o and g.ch(o).may_play:
         hows.append("mayplay")
+    from .keywords import extra_cast_hows
+    hows += extra_cast_hows(g, o, c)
     return hows
 
 
@@ -749,10 +768,23 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
             return cast(g, o, how, free, x, False, from_effect)
         return False
     ctx = {"src": o, "me": me, "svars": c.svars, "x": x}
+    extra = _extra_costs(g, me, o, c, cost, how) if not free else {}
     chain = spell_chain(g, o)
     targets = None
     if chain and (chain[0].get("ValidTgts") or chain[0].get("TargetType")):
-        targets = choose_targets(g, chain[0], ctx)
+        if how == "overload":                              # overload: 'target' becomes 'each' (rule 702.96)
+            from .effects import _harmful
+            saved = g.ai
+            class _All:
+                def choose_targets(self, g, p, cands, mn, mx, ctx, harmful):
+                    return [t for t in cands if not harmful or (isinstance(t, Player) and not t.me) or (isinstance(t, Obj) and not t.controller.me)] or cands
+            g.ai = _All()
+            try:
+                targets = choose_targets(g, dict(chain[0], TargetMin="0", TargetMax="999"), ctx)
+            finally:
+                g.ai = saved
+        else:
+            targets = choose_targets(g, chain[0], ctx)
         if targets is None:
             return False
         if _is_harmful(chain[0]) and all((isinstance(t, Player) and t.me) or (isinstance(t, Obj) and t.controller is me) for t in targets) and \
@@ -779,13 +811,18 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
         g.bump()
         return False
     pay_parts(g, me, cost, o, ctx)
+    _pay_reductions(g, me, o, c, cost)
+    for k, v in extra.items():
+        o.chosen[k] = v
     o.paid_mana = cost.mana_value()
     o.xpaid = x
-    o.kicked = 1 if kick else 0
+    o.kicked = (1 if kick else 0) + extra.get("multikicker", 0)
     o.was_cast = True
     o.cast_by_me = True
     o.cast_turn = g.turn
-    o.flashback = how == "flashback"
+    o.flashback = how in ("flashback", "jumpstart")
+    if how == "blitz":
+        o.chosen["blitz"] = True
     o.escaped = how == "escape"
     o.casts += 1
     if o.commander and origin == "Command":
@@ -802,6 +839,65 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
     g.fire("SpellCast", Card=o, Activator=me)
     _cast_keywords(g, o, c, item)
     return True
+
+
+def _extra_costs(g, me, o, c, cost: Cost, how) -> dict:
+    """Optional and alternative additional costs the AI pays when it can: multikicker, buyback, bargain,
+    squad, offspring, gift, 'as an additional cost, X or Y'. Adds them to `cost`; returns what was chosen."""
+    out = {}
+    def afford(extra_mana):
+        return plan_payment(g, me, cost.mana + extra_mana, o) is not None
+    for k in c.keywords:
+        p = k.split(":")
+        name = p[0]
+        if name == "Gift":
+            out["gift"] = True
+        elif name == "AlternateAdditionalCost" and len(p) > 2:
+            ctx = {"src": o, "me": me}
+            for alt in p[1:]:
+                ac = Cost(alt)
+                if can_pay_parts(g, me, ac, o, ctx) and (not ac.mana or afford(ac.mana)):
+                    cost.parts += ac.parts
+                    cost.mana += ac.mana
+                    break
+        elif name == "Bargain":
+            tok = [x for x in g.battlefield if x.controller is me and (x.token or g.ch(x).types & {"artifact", "enchantment"})
+                   and (x.token or g.ai and g.ai.value(g, x) < 1)]
+            if tok:
+                cost.parts.append(("Sac", "1", "Card.token,Artifact,Enchantment", []))
+                out["bargain"] = True
+        elif name in ("Multikicker", "Squad") and len(p) > 1 and g.ai:
+            add = Cost(p[1])
+            n = 0
+            while n < 4 and afford(add.mana * (n + 1)):
+                n += 1
+            if n:
+                cost.mana += add.mana * n
+                out["multikicker" if name == "Multikicker" else "squad"] = n
+        elif name in ("Buyback", "Offspring") and len(p) > 1:
+            add = Cost(p[1])
+            if (not add.mana or afford(add.mana)) and can_pay_parts(g, me, add, o, {"src": o, "me": me}):
+                cost.mana += add.mana
+                cost.parts += add.parts
+                out[name.lower()] = 1
+    return out
+
+
+def _pay_reductions(g, me, o, c, cost):
+    """Delve and improvise pay with cards and artifacts: exile/tap as many as the reduction used."""
+    if "Delve" in c.keywords:
+        base_generic = sum(int(s) for s in c.mana_cost if s.isdigit())
+        paid_generic = sum(int(s) for s in cost.mana if s.isdigit())
+        n = max(0, base_generic - paid_generic)
+        pool = sorted([x for x in me.graveyard if x is not o], key=lambda x: g.ai.value(g, x) if g.ai else 0)
+        for x in pool[:n]:
+            g.move(x, "Exile")
+    if "Improvise" in c.keywords:
+        base_generic = sum(int(s) for s in c.mana_cost if s.isdigit())
+        paid_generic = sum(int(s) for s in cost.mana if s.isdigit())
+        n = max(0, base_generic - paid_generic)
+        for x in [x for x in g.battlefield if x.controller is me and not x.tapped and "artifact" in g.ch(x).types][:n]:
+            x.tapped = True
 
 
 def _cast_keywords(g, o, c, item):
@@ -882,7 +978,10 @@ def activatable(g, me):
                     n = k.split(":")[1]
                     out.append((o, [{"_kind": "AB", "_api": "Animate", "Defined": "Self", "Types": "Creature,Artifact",
                                      "_crew": True}], Cost(f"tapXType<{n}/Creature.Other>"), ("crew",)))
-        elif o.zone == "Hand":
+        from .keywords import keyword_abilities
+        for ch, raw, key in keyword_abilities(g, me, o, c):
+            out.append((o, ch, Cost(raw), key))
+        if o.zone == "Hand":
             for k in c.keywords:
                 if k.startswith("Cycling:"):
                     out.append((o, [{"_kind": "AB", "_api": "Draw", "NumCards": "1", "ActivationZone": "Hand", "_cycle": True}],

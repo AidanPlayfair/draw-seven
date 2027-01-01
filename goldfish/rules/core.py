@@ -60,7 +60,7 @@ class Obj:
                  "chosen", "exiled_with", "commander", "attacking", "defending", "lki", "cast_turn", "face",
                  "deathtouched", "temp", "was_cast", "paid_mana", "casts", "loyalty_used", "activations", "myriad",
                  "warped", "escaped", "flashback", "dashed", "evoked", "copied_spell", "face_down", "class_level",
-                 "monstrous", "cast_by_me", "died_at")
+                 "monstrous", "cast_by_me", "died_at", "last_counters")
 
     def __init__(self, game, cd: CardDef, owner: Player, zone: str, token: bool = False):
         self.id = game.next_id()
@@ -105,6 +105,7 @@ class Obj:
         self.class_level = 1
         self.monstrous = False
         self.died_at = -1
+        self.last_counters = {}
 
     @property
     def name(self):
@@ -152,7 +153,7 @@ def base_chars(o: Obj) -> Chars:
     if o.face_down:
         c.name, c.types, c.subtypes, c.supertypes, c.colors = "", {"creature"}, set(), set(), set()
         c.power = c.toughness = 2
-        c.keywords = c.abilities = c.triggers = c.statics = c.replacements = []
+        c.keywords, c.abilities, c.triggers, c.statics, c.replacements = [], [], [], [], []
         c.cmc, c.mana_cost = 0, []
     return c
 
@@ -591,6 +592,8 @@ class Game:
                     return False
                 if c == "Kicked" and not (ctx.get("host") or ctx["src"]).kicked:
                     return False
+                if c in _CONDS and c not in ("Kicked",) and not _CONDS[c](self, ctx):
+                    return False
                 if c == "Threshold" and len(me.graveyard) < 7:
                     return False
                 if c == "Metalcraft" and sum(1 for o in self.objects(player=me) if "artifact" in self.ch(o).types) < 3:
@@ -716,6 +719,26 @@ class Game:
     def _prop(self, x: Obj, c: Chars, q: str, ctx: dict) -> bool:
         me = ctx["me"]
         src = ctx.get("src")
+        if q.startswith("!") and len(q) > 1:
+            return not self._prop(x, c, q[1:], ctx)
+        if q in ("greatestPower", "greatestCMC"):
+            key = (lambda o: self.ch(o).power or 0) if q == "greatestPower" else (lambda o: self.ch(o).cmc)
+            pool = [o for o in self.battlefield if "creature" in self.ch(o).types] if q == "greatestPower" else list(self.battlefield)
+            return bool(pool) and key(x) >= max(key(o) for o in pool)
+        if q in ("attackedThisTurn", "attackedOrBlockedThisTurn"):
+            return x.attacking or x.chosen.get("attacked") == self.turn
+        if q == "faceDown":
+            return x.face_down
+        if q == "faceUp":
+            return not x.face_down
+        if q == "attackingAlone":
+            return x.attacking and self.attackers_declared == 1
+        if q == "wasCastFromYourGraveyard":
+            return x.was_cast and x.cast_from == "Graveyard"
+        if q == "wasCastFromTheirHand":
+            return x.was_cast and x.cast_from == "Hand"
+        if q == "doesNotShareNameWith":
+            return True
         if " " in q and not q.startswith("named"):
             head, _, rest = q.partition(" ")
             if head in ("AttachedTo", "Attached"):
@@ -1105,6 +1128,15 @@ class Game:
             return 0
         if r == "Monarch":
             return 0
+        if r == "TotalOppPoisonCounters":
+            return sum(p.poison for p in self.opps)
+        if r in ("LifeOppsLostThisTurn", "MaxOppDamageThisTurn", "OppLifeLostThisTurn"):
+            vals = [p.life_lost_turn for p in self.opps]
+            return max(vals, default=0) if r.startswith("Max") else sum(vals)
+        if r == "YouDrewThisTurn":
+            return me.drawn_turn
+        if r == "TotalCommanderCastFromCommandZone":
+            return sum(self.cmd_tax.values())
         if r == "YourCountersExperience" or r.startswith("YourCounters"):
             return me.counters.get(r.replace("YourCounters", "").upper(), 0)
         if r == "ResolvedThisTurn":
@@ -1271,6 +1303,16 @@ class Game:
                 out += [o for o in self.defined(base, ctx) if isinstance(o, Obj) and self.match(o, spec2, ctx)]
             elif d in ("DelayTriggerRememberedLKI", "DelayTriggerRemembered"):
                 out += list(ctx.get("remembered") or [])
+            elif d in ("Player.attackedBySourceThisCombat", "DefendingPlayer", "Player.DefendingPlayer"):
+                out += [src.defending] if src is not None and src.defending is not None else self.alive_opps()[:1]
+            elif d in ("ExiledWith",):
+                out += [o for o in self.objects(("Exile",)) if src is not None and o.exiled_with == src.id]
+            elif d in ("Player.IsRemembered", "Player.Opponent+IsRemembered"):
+                rem = list((ctx.get("remembered") if ctx.get("remembered") is not None else (src.remembered if src else [])))
+                out += [p for p in rem if isinstance(p, Player) and (d == "Player.IsRemembered" or not p.me)]
+            elif d == "TriggeredSourceController":
+                t = trig.get("Source") or trig.get("Card")
+                out += [t.controller] if t is not None else []
             elif d == "Parent":
                 out += [src] if src is not None else []
             elif d in ("Player.Other", "Player.NonActive"):
@@ -1321,6 +1363,9 @@ class Game:
                 o.counters["DEFENSE"] = int(o.cd.raw_face.get("defense") or 0)
             if "saga" in c.subtypes:
                 self.add_counters(o, "LORE", 1, None)
+            if not quiet:
+                from .keywords import on_etb
+                on_etb(self, o)
         elif dest == "Library":
             lib = o.owner.library
             if position == -1 or position >= len(lib):
@@ -1337,6 +1382,8 @@ class Game:
             self._after_leave(o, origin, dest)
         if dest != "Battlefield":
             o.tapped = False
+            if origin == "Battlefield":
+                o.last_counters = dict(o.counters)
             o.counters = {} if dest != "Stack" else o.counters
             o.attacking = False
             if dest not in ("Stack",):
@@ -1344,7 +1391,14 @@ class Game:
         if dest == "Graveyard" and origin == "Battlefield":
             o.died_at = self.turn
             self.died_log.append(o)
+            lki = o.lki
+            if lki is not None and any(k.split(":")[0] in ("Persist", "Undying", "Modular", "Afterlife") for k in lki.keywords):
+                from .keywords import on_dies
+                self.pending.append({"py": (lambda o=o, lki=lki: on_dies(self, o, lki)), "src": o, "me": o.owner,
+                                     "svars": {}, "chain": [], "desc": "dies keyword"})
         self.say("moved", o.name, origin, "->", dest)
+        if dest == "Exile" and not quiet:
+            self.fire("Exiled", Card=o)
         if not quiet:
             self.fire("ChangesZone", Card=o, Origin=origin, Destination=dest, cause=cause)
         return o
@@ -1459,6 +1513,9 @@ class Game:
             p.drawn_turn += 1
             self.bump()
             self.fire("Drawn", Card=o, Player=p, Number=p.drawn_turn)
+            if p.me and any(k.startswith("Miracle") for k in self._base_cached(o).keywords):
+                from .keywords import on_draw
+                on_draw(self, o, p.drawn_turn == 1)
 
     def _win_on_empty_draw(self) -> bool:
         for src in self.battlefield:
@@ -1650,6 +1707,8 @@ class Game:
             c = (src.lki if (src is mover and src.zone != "Battlefield" and src.lki is not None and data.get("Origin") == "Battlefield")
                  else self.ch(src) if src.zone == "Battlefield" else self._base_cached(src))
             for t in c.triggers:
+                if not isinstance(t, dict):
+                    continue
                 tz = t.get("TriggerZones", "Battlefield")
                 if src is mover and mode == "ChangesZone":
                     # a card's own zone-change triggers work from where it went (ETB) or came from (dies)
@@ -1676,14 +1735,16 @@ class Game:
         tm = t.get("Mode")
         if tm != mode and not (tm == "SpellCastOrCopy" and mode == "SpellCast") and \
                 not (tm == "DamageDoneOnce" and mode == "DamageDone") and not (tm == "ChangesZoneAll" and mode == "ChangesZone") \
-                and not (tm == "CounterAddedOnce" and mode == "CounterAdded") and not (tm == "AttackersDeclaredOneTarget" and mode == "AttackersDeclared"):
+                and not (tm == "CounterAddedOnce" and mode == "CounterAdded") and not (tm == "AttackersDeclaredOneTarget" and mode == "AttackersDeclared") \
+                and not (tm == "DiscardedAll" and mode == "Discarded") and not (tm == "DamageDealtOnce" and mode == "DamageDone") \
+                and not (tm == "LifeLostAll" and mode == "LifeLost") and not (tm == "TokenCreatedOnce" and mode == "TokenCreated") and not (tm == "RolledDieOnce" and mode == "RolledDie"):
             return
         svars = (eff or {}).get("svars") or t.get("_svars") or (c.svars if c else self._base_cached(src).svars)
         ctx = {"src": src, "me": src.controller, "svars": svars, "trig": data,
                "remembered": (eff or {}).get("remembered") if eff else None}
         if not self._trigger_matches(t, src, data, ctx):
             return
-        if tm == "ChangesZoneAll" or tm == "DamageDoneOnce" or tm == "CounterAddedOnce":
+        if tm in ("ChangesZoneAll", "DamageDoneOnce", "CounterAddedOnce", "DiscardedAll", "DamageDealtOnce", "LifeLostAll", "RolledDieOnce", "TokenCreatedOnce"):
             key = (id(t), src.id, self.ver_action)
             if key in self._once:
                 return
@@ -1765,11 +1826,14 @@ class Game:
                 return False
             if t.get("Number") and str(data.get("Number")) != t["Number"]:
                 return False
-        elif m in ("LifeGained", "LifeLost"):
+        elif m in ("LifeGained", "LifeLost", "LifeLostAll"):
             vp = t.get("ValidPlayer")
             if vp and not self.match(data.get("Player"), vp, ctx):
                 return False
-        elif m in ("Sacrificed", "Discarded", "TapsForMana", "Taps", "Untaps", "TokenCreated", "Cycled", "LandPlayed",
+        elif m in ("TurnFaceUp", "Scry", "Surveil", "ClassLevelGained", "Exiled", "RolledDie", "FlippedCoin"):
+            if vc and card is not None and not self.match(card, vc, ctx):
+                return False
+        elif m in ("Sacrificed", "Discarded", "TapsForMana", "Taps", "Untaps", "TokenCreated", "TokenCreatedOnce", "Cycled", "LandPlayed",
                    "CounterAdded", "CounterAddedOnce", "Exploited", "SearchedLibrary", "Transformed", "Milled"):
             if vc and card is not None and not self.match(card, vc, ctx):
                 return False
@@ -1828,6 +1892,10 @@ class Game:
         self.ver_action += 1
         if s["kind"] == "ability":
             it = s["item"]
+            if it.get("py"):
+                it["py"]()
+                self.bump()
+                return
             ctx = self._ctx_of(it)
             ctx["targets"] = it.get("targets")
             self.run_chain(it["chain"], ctx)
@@ -1874,6 +1942,9 @@ class Game:
                 o.chosen["adventure"] = True
             elif o.flashback or o.escaped or s.get("exile_after"):
                 self.move(o, "Exile")
+            elif o.chosen.get("buyback"):
+                o.chosen.pop("buyback")
+                self.move(o, "Hand")
             elif any(k == "Rebound" for k in c.keywords) and o.cast_from == "Hand":
                 self.move(o, "Exile")
                 self.delayed.append({"t": {"Mode": "Phase", "Phase": "Upkeep", "ValidPlayer": "You"}, "src": o, "me": o.controller,
@@ -1898,6 +1969,8 @@ class Game:
             changed = False
             for p in self.players:
                 if p.lost:
+                    continue
+                if p.me and self._cant_lose():
                     continue
                 if p.life <= 0 or p.poison >= 10 or any(v >= 21 for v in p.cmd_damage.values()) or (p.me and p.drew_from_empty):
                     p.lost = True
@@ -1955,6 +2028,22 @@ class Game:
             if changed:
                 self.bump()
 
+    def _cant_lose(self) -> bool:
+        """Platinum Angel and friends: 'You can't lose the game.'"""
+        for o in self.battlefield:
+            if o.controller is self.me:
+                for r in self.ch(o).replacements:
+                    if r.get("Event") == "GameLoss" and r.get("Layer") == "CantHappen" and "You" in r.get("ValidPlayer", "You"):
+                        return True
+        return False
+
+    def static_mode(self, mode: str, me=None):
+        for o in self.battlefield:
+            if me is None or o.controller is me:
+                for st in self.ch(o).statics:
+                    if st.get("Mode") == mode:
+                        yield o, st
+
     # ------------------------------------------------------------------ mana
     def add_mana(self, sym: str, n: int = 1, restrict=None, src=None):
         for _ in range(n):
@@ -1962,6 +2051,9 @@ class Game:
         self.bump()
 
     def empty_pool(self):
+        if self.pool and any(r.get("Event") == "LoseMana" for o in self.battlefield if o.controller is self.me
+                             for r in self.ch(o).replacements):
+            return                                          # Omnath, Kruphix, Upwelling: mana doesn't empty
         if self.pool and not any(st.get("Mode") == "UnspentMana" for o in self.battlefield for st in self.ch(o).statics):
             self.pool = []
 
@@ -1992,18 +2084,20 @@ _CONDS = {
     "wasCastFromHand": lambda g, ctx: bool(ctx.get("src") and ctx["src"].cast_from == "Hand"),
     "UrzaLands": lambda g, ctx: len({s for o in g.battlefield if o.controller is ctx["me"] for s in g.ch(o).subtypes
                                      if s in ("mine", "power-plant", "tower")}) >= 3,
-    "PromisedGift": lambda g, ctx: False,
+    "PromisedGift": lambda g, ctx: bool(ctx.get("src") and ctx["src"].chosen.get("gift")),
     "OptionalGenericCostPaid": lambda g, ctx: False,
     "Raid": lambda g, ctx: g.attackers_declared > 0,
     "Morbid": lambda g, ctx: g.died_turn,
     "Revolt": lambda g, ctx: False,
     "Ferocious": lambda g, ctx: any((g.ch(o).power or 0) >= 4 for o in g.battlefield if o.controller is ctx["me"] and "creature" in g.ch(o).types),
     "Domain": lambda g, ctx: True,
-    "Bargain": lambda g, ctx: False,
+    "Bargain": lambda g, ctx: bool(ctx.get("src") and ctx["src"].chosen.get("bargain")),
     "Adamant": lambda g, ctx: False,
     "Coven": lambda g, ctx: len({g.ch(o).power for o in g.battlefield if o.controller is ctx["me"] and "creature" in g.ch(o).types}) >= 3,
     "Descended": lambda g, ctx: False,
     "Celebration": lambda g, ctx: sum(1 for o in g.entered_log if o.controller is ctx["me"] and "land" not in g.ch(o).types) >= 2,
+    "Blessing": lambda g, ctx: sum(1 for o in g.battlefield if o.controller is ctx["me"]) >= 10,
+    "wasCastFromGraveyard": lambda g, ctx: bool(ctx.get("src") and ctx["src"].cast_from == "Graveyard"),
     "Landfall": lambda g, ctx: any("land" in g._base_cached(o).types for o in g.entered_log if o.controller is ctx["me"]),
 }
 

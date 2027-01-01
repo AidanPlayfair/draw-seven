@@ -640,6 +640,13 @@ class GoldfishAI:
         ranked = sorted(opts, key=lambda o: -mv(o))
         return [o for o in ranked if mv(o) > -9][:k] or ranked[:k]
 
+    def value_of_chain(self, g, ch, ctx):
+        c = g._base_cached(ctx["src"])
+        return sum(self._ability_value(g, q, c, g.turn <= 4, ctx["src"]) for q in ch)
+
+    def fabricate_counters(self, g, o, n):
+        return g.ch(o).power and kw_has(g.ch(o), "Haste") or len([x for x in g.battlefield if x.controller is g.me]) > 8
+
     def name_card(self, g, p, ctx):
         me = g.me
         winners = [o for o in list(me.hand) + list(g.battlefield) if self._wins_on_empty(g, o)]

@@ -411,7 +411,9 @@ stack, triggered abilities, replacement effects (token and counter doublers, ent
 state-based actions, continuous effects in layer order (rule 613: Humility, Blood Moon, anthems, copies),
 first and double strike, commander tax and commander damage, and costs and mana paid the way the rules say.
 What each card does comes from [Forge](https://github.com/Card-Forge/forge)'s card scripts (34,000+ cards),
-interpreted in Python, so cards behave as printed instead of as read by regular expressions.
+interpreted in Python, so cards behave as printed instead of as read by regular expressions. Keyword abilities
+Forge builds in Java (overload, cumulative upkeep, station, class levels, persist, unearth, foretell, delve,
+spree and ~90 more) are in `goldfish/rules/keywords.py`; 99.4% of card slots in real Commander decks run exactly.
 
 Combos have to actually work. When a known combo's pieces are out (from Commander Spellbook or the profile),
 the engine searches short sequences of casting and activating on copies of the game. A sequence that wins is

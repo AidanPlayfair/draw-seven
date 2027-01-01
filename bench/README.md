@@ -123,8 +123,12 @@ keeps the current ranker; the tools stay for the next try.
 ## Rules engine (`engine.json`, tools/engine_bench.py)
 
 **Coverage.** Across the 2,115,417 card slots of 31,599 distinct cards in the Archidekt Commander
-decks, **92.5%** are cards whose Forge script the engine runs in full, 7.3% have a
-part it skips, and 0.1% have no Forge script yet. The most common skipped parts: keyword Overload (0.3%), keyword Station (0.2%), keyword Cumulative upkeep (0.2%), keyword Class (0.2%), keyword Gift (0.2%), keyword Spree (0.2%), ability MultiplyCounter (0.1%), keyword AlternateAdditionalCost (0.1%).
+decks, **99.4%** are cards whose Forge script the engine runs in full (up from 92.5% in the first
+version, after adding ~100 keywords and ability types), 0.45% have a part it skips, and
+0.13% have no Forge script yet. The largest remaining skipped parts: ability SkipPhase (0.01%), ability Planeswalk (0.01%), ability UnlockDoor (0.01%), replacement CopySpell (0.01%), ability DayTime (0.01%), replacement DrawCards (0.01%).
+Some keywords are counted as covered because a goldfish never needs them, or the card is cast the normal way:
+deck-building rules (Companion), optional costs it never pays (Exploit, Casualty, Replicate, Dredge), and
+alternative forms (Mutate, Prototype, Bestow, Disturb are cast as the plain card).
 
 **Win rates next to the simulator** (50 engine games per deck, Commander: 3 opponents at 40 life,
 8 turns; the 60-card deck: 1 opponent at 20). "Sim" is the fast simulator with its automatic win lines.
@@ -132,21 +136,21 @@ part it skips, and 0.1% have no Forge script yet. The most common skipped parts:
 | Set | Deck | Sim T6 | Engine T6 | Sim T8 | Engine T8 | s/game |
 |---|---|---|---|---|---|---|
 | example | uugguu | 46% | 0% | 63% | 0% | 0.03 |
-| example | tayam | 68% | 0% | 84% | 0% | 0.53 |
-| example | tannuk | 7% | 4% | 53% | 24% | 0.03 |
-| example | druid-combo-60 | 84% | 36% | 93% | 68% | 0.32 |
+| example | tayam | 68% | 0% | 84% | 0% | 0.75 |
+| example | tannuk | 8% | 4% | 53% | 26% | 0.03 |
+| example | druid-combo-60 | 86% | 36% | 95% | 68% | 0.29 |
 | bracket 5 | K'rrik, Son of Yawgmoth | 18% | 0% | 33% | 0% | 0.03 |
 | bracket 5 | Ulalek, Fused Atrocity | 0% | 0% | 1% | 0% | 0.03 |
-| bracket 5 | Norin the Wary | 0% | 10% | 8% | 58% | 0.04 |
+| bracket 5 | Norin the Wary | 0% | 12% | 8% | 62% | 0.05 |
 | bracket 5 | Imodane, the Pyrohammer | 0% | 0% | 3% | 2% | 0.02 |
 | bracket 5 | Godo, Bandit Warlord | 1% | 50% | 11% | 74% | 0.06 |
-| bracket 5 | Kinnan, Bonder Prodigy | 3% | 0% | 9% | 0% | 2.22 |
+| bracket 5 | Kinnan, Bonder Prodigy | 3% | 0% | 9% | 2% | 2.01 |
 | bracket 5 | Raph & Mikey, Troublemakers | 2% | 16% | 14% | 24% | 0.02 |
-| bracket 5 | K'rrik, Son of Yawgmoth | 18% | 0% | 37% | 0% | 0.07 |
+| bracket 5 | K'rrik, Son of Yawgmoth | 18% | 0% | 37% | 0% | 0.04 |
 | bracket 5 | Yuna, Hope of Spira | 0% | 0% | 1% | 2% | 0.03 |
-| bracket 5 | Yuriko, the Tiger's Shadow | 10% | 42% | 41% | 72% | 0.03 |
+| bracket 5 | Yuriko, the Tiger's Shadow | 10% | 42% | 41% | 68% | 0.06 |
 | bracket 2-3 | The Tenth Doctor + Rose Tyler | 0% | 10% | 2% | 14% | 0.06 |
-| bracket 2-3 | Aunt May | 1% | 0% | 22% | 4% | 0.04 |
+| bracket 2-3 | Aunt May | 1% | 0% | 22% | 6% | 0.05 |
 | bracket 2-3 | Liesa, Shroud of Dusk | 0% | 0% | 12% | 2% | 0.04 |
 | bracket 2-3 | Atraxa, Grand Unifier | 0% | 6% | 14% | 14% | 0.03 |
 | bracket 2-3 | Stangg, Echo Warrior | 0% | 0% | 2% | 0% | 0.02 |

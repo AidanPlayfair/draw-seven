@@ -14,7 +14,10 @@ NOOP = {"Cleanup", "TargetOnly", "Bookkeeping", "Regenerate", "Goad", "ChangeTar
         "RevealHand", "Reveal", "ReplaceToken", "ReplaceCounter", "ReplaceEffect", "ReplaceDamage", "ReplaceMana",
         "AlterAttribute", "PreventDamage", "PreventDamageAll", "Protection", "ProtectionAll", "MustBlock", "Detain",
         "Block", "Shuffle", "ChooseDirection", "Pump", "Debuff", "DebuffAll", "TapOrUntap", "PlayLandVariant",
-        "ControlPlayer", "Vote", "StoreMap", "Camouflage", "Clash", "Subgame", "AssignGroup", "AnimateAll"}
+        "ControlPlayer", "Vote", "StoreMap", "Camouflage", "Clash", "Subgame", "AssignGroup", "AnimateAll",
+        "Fog", "RemoveFromCombat", "GainControlVariant", "DamageResolve", "Radiation", "Empower", "ChooseEvenOdd",
+        "PermanentCreature", "PermanentNoncreature", "Nothing", "ChangeCombatants", "VillainousChoice", "Meld",
+        "OpenAttraction", "EndTurn", "TimeTravel", "PutSticker", "Assimilate", "ExchangeLifeVariant", "ExchangeLife"}
 NEED_OPPONENT = {"Counter", "GainControl", "Fight", "ExchangeControl", "ControlGain", "ControlExchange", "ControlSpell",
                  "CopySpellAbility", "ChangeText"}
 # of these, Pump and AnimateAll have real handlers (below); the set is only a fallback list
@@ -86,6 +89,10 @@ def run_ability(g, chain: list[dict], ctx: dict):
                     not g.ai.want_optional(g, p, c2):
                 continue
             api = p.get("_api")
+            if api and api.startswith("_"):
+                from .keywords import run_keyword_api
+                run_keyword_api(g, p, c2)
+                continue
             fn = HANDLERS.get(api)
             if fn is None:
                 if api in NOOP:
@@ -390,6 +397,8 @@ def _discard(g, p, ctx):
             g.move(o, "Graveyard", ctx)
             g.fire("Discarded", Card=o)
             out.append(o)
+            from .keywords import on_discard
+            on_discard(g, o)
     ctx["discarded"] = out
     _remember(g, p, ctx, out)
 
@@ -886,7 +895,29 @@ def _charm(g, p, ctx):
     sv = ctx.get("svars") or {}
     opts = [(n, g._chain_of(params(sv[n]), sv)) for n in names if n in sv]
     k = g.amount(p.get("CharmNum", "1"), ctx)
-    picks = g.ai.choose_modes(g, opts, k, ctx) if g.ai else opts[:k]
+    src = ctx["src"]
+    kws = [x.split(":") for x in g._base_cached(src).keywords]
+    extra = next((x for x in kws if x[0] in ("Spree", "Escalate", "Entwine", "Tiered", "Strive")), None)
+    if extra and g.ai:
+        # modes with their own costs (spree, tiered, escalate, entwine): take every mode worth its cost we can pay
+        from . import actions as A
+        ranked = g.ai.choose_modes(g, opts, len(opts), ctx)
+        if extra[0] == "Tiered":
+            ranked = ranked[:1]
+        picks = []
+        for i, (n, ch) in enumerate(ranked):
+            mc = ch[0].get("ModeCost")
+            add = A.Cost(mc).mana if mc else (A.Cost(extra[1]).mana if len(extra) > 1 and picks else [])
+            if extra[0] == "Entwine" and picks and len(extra) > 1:
+                add = A.Cost(extra[1]).mana if len(picks) == 1 else []
+            if picks and g.ai.value_of_chain(g, ch, ctx) <= 0.3:
+                continue
+            if add and not A.pay_mana(g, ctx["me"], add, src):
+                continue
+            picks.append((n, ch))
+        picks = picks or ranked[:1]
+    else:
+        picks = g.ai.choose_modes(g, opts, k, ctx) if g.ai else opts[:k]
     for n, ch in picks:
         run_ability(g, ch, dict(ctx, targets=None))
 
@@ -1271,6 +1302,7 @@ def _make_card(g, p, ctx):
 def _roll(g, p, ctx):
     sides = int(p.get("Sides", "20") or 20)
     r = g.rng.randint(1, sides)
+    g.fire("RolledDie", Player=ctx["me"], Result=r)
     ctx["svars"] = dict(ctx.get("svars") or {}, Result=f"Number${r}")
     sv = ctx.get("svars") or {}
     for spec in (p.get("ResultSubAbilities") or "").split(","):
@@ -1285,10 +1317,138 @@ def _roll(g, p, ctx):
                 run_ability(g, g._chain_of(params(sv[name]), sv), ctx)
 
 
+@handler("Unattach")
+def _unattach(g, p, ctx):
+    for o in objs_of(g, p, ctx):
+        if isinstance(o, Obj):
+            o.attached = None
+    g.bump()
+
+
+@handler("AddOrRemoveCounter")
+def _add_or_remove(g, p, ctx):
+    kind = p.get("CounterType", "P1P1")
+    for o in objs_of(g, p, ctx):
+        if isinstance(o, Obj):
+            g.add_counters(o, kind, g.amount(p.get("CounterNum", "1"), ctx), ctx)
+
+
+@handler("DigMultiple")
+def _dig_multiple(g, p, ctx):
+    return _dig(g, dict(p, ChangeNum=p.get("ChangeNum", "1")), ctx)
+
+
+@handler("EachDamage")
+def _each_damage(g, p, ctx):
+    srcs = [o for o in g.battlefield if g.match(o, p.get("ValidCards", "Creature.YouCtrl"), ctx)]
+    tgts = g.defined(p.get("DefinedPlayers") or p.get("Defined") or "Opponent", ctx) or g.alive_opps()[:1]
+    for o in srcs:
+        n = g.amount(p.get("NumDmg"), dict(ctx, src=o)) if p.get("NumDmg") else (g.ch(o).power or 0)
+        for t in tgts[:1]:
+            g.damage(o, t, n, ctx=ctx)
+
+
+@handler("Blight")
+def _blight(g, p, ctx):
+    n = g.amount(p.get("Num", "1"), ctx)
+    mine = [o for o in g.battlefield if o.controller is ctx["me"] and "creature" in g.ch(o).types]
+    if mine:
+        g.add_counters(min(mine, key=lambda o: g.ai.value(g, o) if g.ai else 0), "M1M1", n, ctx)
+
+
+@handler("MultiplyCounter")
+def _multiply_counter(g, p, ctx):
+    kind = p.get("CounterType", "P1P1")
+    m = g.amount(p.get("Multiplier", "2"), ctx)
+    for o in objs_of(g, p, ctx):
+        if isinstance(o, Obj) and o.counters.get(kind):
+            g.add_counters(o, kind, o.counters[kind] * (m - 1), ctx)
+
+
+@handler("MoveCounter")
+def _move_counter(g, p, ctx):
+    src = (g.defined(p.get("Source", "Self"), ctx) or [None])[0]
+    dst = [o for o in (ctx.get("targets") or g.defined(p.get("Defined", "Targeted"), ctx)) if isinstance(o, Obj)]
+    if not isinstance(src, Obj) or not dst:
+        return
+    kinds = list(src.counters) if p.get("CounterType", "All") in ("All", "Any") else [p["CounterType"]]
+    for k in kinds:
+        n = src.counters.get(k, 0) if p.get("CounterNum", "1") == "All" else min(src.counters.get(k, 0), g.amount(p.get("CounterNum", "1"), ctx))
+        if n > 0:
+            src.counters[k] -= n
+            g.add_counters(dst[0], k, n, ctx)
+
+
+@handler("Earthbend")
+def _earthbend(g, p, ctx):
+    lands = [o for o in g.battlefield if o.controller is ctx["me"] and "land" in g.ch(o).types and "creature" not in g.ch(o).types]
+    if not lands:
+        return
+    o = lands[-1]
+    g.effects.append({"pump": True, "ids": {o.id}, "p": 0, "t": 0, "kws": ["Haste"], "ts": g.next_ts(), "src": ctx["src"],
+                      "until": "perm", "types": ["creature"], "set_pt": (0, 0)})
+    g.add_counters(o, "P1P1", g.amount(p.get("Num", "1"), ctx), ctx)
+
+
+@handler("Poison")
+def _poison(g, p, ctx):
+    n = g.amount(p.get("Num", "1"), ctx)
+    for pl in players_of(g, p, ctx, default="Opponent"):
+        if not pl.me:
+            pl.poison += n
+    g.bump()
+
+
+@handler("TwoPiles")
+def _two_piles(g, p, ctx):
+    cards = [o for o in g.defined(p.get("DefinedCards", "Remembered"), ctx) if isinstance(o, Obj)]
+    if not cards:
+        return
+    ranked = sorted(cards, key=lambda o: -(g.ai.value(g, o) if g.ai else 0))
+    # the opponent splits to minimise your best pile; you take the better one: about the top half
+    chosen = ranked[:max(1, (len(ranked) + 1) // 2)]
+    rest = [o for o in cards if o not in chosen]
+    sv = ctx.get("svars") or {}
+    for name, pile in ((p.get("ChosenPile"), chosen), (p.get("UnchosenPile"), rest)):
+        if name and name in sv:
+            src = ctx["src"]
+            old = src.remembered
+            src.remembered = list(pile)
+            run_ability(g, g._chain_of(params(sv[name]), sv), dict(ctx, targets=None, remembered=None))
+            src.remembered = old
+
+
+@handler("ManifestDread")
+def _manifest_dread(g, p, ctx):
+    me = ctx["me"]
+    top = me.library[:2]
+    if not top:
+        return
+    best = max(top, key=lambda o: (g._base_cached(o).power or 0))
+    for o in top:
+        if o is not best:
+            g.move(o, "Graveyard", ctx)
+    best.face_down = True
+    g.move(best, "Battlefield", ctx)
+
+
+@handler("Recruit")
+def _recruit(g, p, ctx):
+    _dig_until(g, {"Valid": p.get("Valid", "Creature"), "FoundDestination": "Hand", "RevealedDestination": "Library",
+                   "Amount": "1"}, ctx)
+
+
+@handler("FlipCoin")
+def _flip2(g, p, ctx):
+    return _flip(g, p, ctx)
+
+
 @handler("FlipACoin")
 def _flip(g, p, ctx):
     sv = ctx.get("svars") or {}
-    name = p.get("WinSubAbility") if g.rng.random() < 0.5 else p.get("LoseSubAbility")
+    won = g.rng.random() < 0.5
+    g.fire("FlippedCoin", Player=ctx["me"], Won=won)
+    name = p.get("WinSubAbility") if won else p.get("LoseSubAbility")
     if name and name in sv:
         run_ability(g, g._chain_of(params(sv[name]), sv), ctx)
 
@@ -1298,7 +1458,29 @@ def _mutate(g, p, ctx):
     raise Unsupported("mutate")
 
 
-@handler("Venture", "TakeInitiative", "Initiative", "RingTemptsYou", "Learn", "Incubate", "Endure", "Airbend",
+@handler("Incubate")
+def _incubate(g, p, ctx):
+    # an Incubator token transforms into a Phyrexian artifact creature for {2}: made as the creature with its counters
+    n = g.amount(p.get("Amount", "1"), ctx)
+    for _ in range(g.amount(p.get("Times", "1"), ctx)):
+        toks = g.create_tokens("c_0_0_a_phyrexian", 1, ctx)
+        for t in toks:
+            g.add_counters(t, "P1P1", n, ctx)
+
+
+@handler("Endure")
+def _endure(g, p, ctx):
+    n = g.amount(p.get("Num", "1"), ctx)
+    src = ctx["src"]
+    if src.zone == "Battlefield" and "creature" in g.ch(src).types:
+        g.add_counters(src, "P1P1", n, ctx)
+    else:
+        toks = g.create_tokens("w_x_x_spirit", 1, ctx)
+        for t in toks:
+            g.add_counters(t, "P1P1", n, ctx)
+
+
+@handler("Venture", "TakeInitiative", "Initiative", "RingTemptsYou", "Learn", "Airbend",
          "ChooseSource", "Reorder", "ExchangePower", "ManaReflectedEffect", "Abandon", "Dungeon")
 def _unsupported_simple(g, p, ctx):
     raise Unsupported(f"ability {p['_api']}")

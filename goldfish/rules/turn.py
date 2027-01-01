@@ -67,10 +67,15 @@ def take_turn(g):
         p.drawn_turn = 0
     end_effects(g, "next")
     untap_step(g)
+    from .keywords import upkeep
+    g.phase = "Upkeep"
+    upkeep(g)
     step(g, "Upkeep")
     if g.won or g.lost:
         return
-    if not (g.turn == 1 and g.on_play and not g.draw_first):
+    skip_draw = any(r.get("Event") == "BeginPhase" and r.get("Phase") == "Draw" and r.get("Skip") == "True"
+                    for o in g.battlefield if o.controller is me for r in g.ch(o).replacements)
+    if not (g.turn == 1 and g.on_play and not g.draw_first) and not skip_draw:
         g.draw(me, 1)
         g.sba()
     step(g, "Draw")
@@ -169,15 +174,18 @@ def combat(g):
     g.attackers_declared = len(attackers)
     for o in attackers:
         o.attacking = True
+        o.chosen["attacked"] = g.turn
         o.defending = g.ai.pick_defender(g, o)
         if not kw_has(g.ch(o), "Vigilance"):
             o.tapped = True
     g.bump()
     if attackers:
         g.fire("AttackersDeclared", AttackingPlayer=me)
+        from .keywords import on_attack
         for o in attackers:
             g.fire("Attacks", Attacker=o, Card=o, Defending=o.defending)
             _attack_keywords(g, o, len(attackers))
+            on_attack(g, o)
         g.flush_triggers()
     g.phase = "Declare Blockers"
     g.fire("Phase", Phase="Declare Blockers")
@@ -214,6 +222,9 @@ def _hit(g, o):
         return
     c = g.ch(o)
     n = c.power or 0
+    for src, st in g.static_mode("CombatDamageToughness"):
+        if g.match(o, st.get("ValidCard", "Creature"), {"src": src, "me": src.controller}):
+            n = c.toughness or 0
     if n <= 0:
         return
     tgt = o.defending

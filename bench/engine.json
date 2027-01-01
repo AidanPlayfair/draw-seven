@@ -2,136 +2,136 @@
  "coverage": {
   "cards_in_decks": 2115417,
   "distinct": 31599,
-  "exact": 0.9254,
-  "partial": 0.0732,
+  "exact": 0.9942,
+  "partial": 0.0045,
   "no_script": 0.0013,
   "top_gaps": [
    [
-    "keyword Overload",
-    0.0033
+    "ability SkipPhase",
+    0.0001
    ],
    [
-    "keyword Station",
-    0.0024
+    "ability Planeswalk",
+    0.0001
    ],
    [
-    "keyword Cumulative upkeep",
-    0.0018
+    "ability UnlockDoor",
+    0.0001
    ],
    [
-    "keyword Class",
-    0.0017
+    "replacement CopySpell",
+    0.0001
    ],
    [
-    "keyword Gift",
-    0.0017
+    "ability DayTime",
+    0.0001
    ],
    [
-    "keyword Spree",
-    0.0016
+    "replacement DrawCards",
+    0.0001
    ],
    [
-    "ability MultiplyCounter",
-    0.0015
+    "ability ChaosEnsues",
+    0.0001
    ],
    [
-    "keyword AlternateAdditionalCost",
-    0.0014
+    "trigger DamagePreventedOnce",
+    0.0001
    ],
    [
-    "ability MoveCounter",
-    0.0013
+    "trigger SacrificedOnce",
+    0.0001
    ],
    [
-    "ability Earthbend",
-    0.0013
+    "ability BidLife",
+    0.0001
    ],
    [
-    "keyword Hideaway",
-    0.0012
+    "trigger BecomesCrewed",
+    0.0001
    ],
    [
-    "keyword Foretell",
-    0.001
+    "keyword Fading",
+    0.0001
    ],
    [
-    "ability Fog",
-    0.001
+    "static SetCost",
+    0.0001
    ],
    [
-    "keyword Suspend",
-    0.001
+    "trigger DungeonCompleted",
+    0.0001
    ],
    [
-    "keyword Ascend",
-    0.001
+    "keyword Bloodthirst",
+    0.0001
    ],
    [
-    "ability FlipCoin",
-    0.001
+    "static TapPowerValue",
+    0.0001
    ],
    [
-    "replacement BeginPhase",
-    0.0008
+    "trigger Proliferate",
+    0.0001
    ],
    [
-    "keyword Transmute",
-    0.0008
+    "ability TapOrUntapAll",
+    0.0001
    ],
    [
-    "keyword Morph",
-    0.0008
+    "keyword Reinforce",
+    0.0001
    ],
    [
-    "ability Empower",
-    0.0007
+    "static IgnorePlaneswalkerZeroLoyaltyRule",
+    0.0001
    ],
    [
-    "keyword Improvise",
-    0.0007
+    "keyword Prevent all combat damage that would be dealt to and dealt by CARDNAME.",
+    0.0001
    ],
    [
-    "keyword Offspring",
-    0.0007
+    "trigger DayTimeChanges",
+    0.0001
    ],
    [
-    "keyword Delve",
-    0.0007
+    "replacement RemoveCounter",
+    0.0001
    ],
    [
-    "ability Poison",
-    0.0007
+    "trigger ExcessDamage",
+    0.0001
    ],
    [
-    "keyword Multikicker",
-    0.0007
+    "ability BlankLine",
+    0.0001
    ]
   ]
  },
  "summary": {
   "example": {
    "decks": 4,
-   "fast_T6": 0.515,
+   "fast_T6": 0.519,
    "engine_T6": 0.1,
-   "fast_T8": 0.732,
-   "engine_T8": 0.23,
-   "sec_per_game": 0.227
+   "fast_T8": 0.739,
+   "engine_T8": 0.235,
+   "sec_per_game": 0.276
   },
   "bracket 5": {
    "decks": 10,
    "fast_T6": 0.052,
-   "engine_T6": 0.118,
+   "engine_T6": 0.12,
    "fast_T8": 0.157,
-   "engine_T8": 0.232,
-   "sec_per_game": 0.255
+   "engine_T8": 0.234,
+   "sec_per_game": 0.236
   },
   "bracket 2-3": {
    "decks": 5,
    "fast_T6": 0.003,
    "engine_T6": 0.032,
    "fast_T8": 0.103,
-   "engine_T8": 0.068,
-   "sec_per_game": 0.037
+   "engine_T8": 0.072,
+   "sec_per_game": 0.04
   }
  },
  "decks": [
@@ -159,7 +159,7 @@
     0.0
    ],
    "games": 50,
-   "sec_per_game": 0.029,
+   "sec_per_game": 0.031,
    "not_exact": [
     "Mana Drain"
    ]
@@ -171,11 +171,11 @@
     0.0,
     0.0,
     0.018,
-    0.324,
+    0.325,
     0.585,
-    0.678,
-    0.757,
-    0.836
+    0.679,
+    0.764,
+    0.842
    ],
    "engine": [
     0.0,
@@ -188,10 +188,8 @@
     0.0
    ],
    "games": 50,
-   "sec_per_game": 0.531,
+   "sec_per_game": 0.746,
    "not_exact": [
-    "Badgermole Cub",
-    "Warden of the Grove",
     "White Plume Adventurer"
    ]
   },
@@ -204,9 +202,9 @@
     0.0,
     0.001,
     0.014,
-    0.074,
+    0.075,
     0.267,
-    0.53
+    0.531
    ],
    "engine": [
     0.0,
@@ -215,15 +213,12 @@
     0.02,
     0.04,
     0.04,
-    0.14,
-    0.24
+    0.16,
+    0.26
    ],
    "games": 50,
-   "sec_per_game": 0.031,
-   "not_exact": [
-    "Neheb, the Eternal",
-    "Riders of the Mark"
-   ]
+   "sec_per_game": 0.034,
+   "not_exact": []
   },
   {
    "set": "example",
@@ -231,12 +226,12 @@
    "fast": [
     0.0,
     0.0,
-    0.108,
-    0.534,
-    0.746,
-    0.845,
-    0.905,
-    0.929
+    0.109,
+    0.538,
+    0.751,
+    0.861,
+    0.926,
+    0.949
    ],
    "engine": [
     0.0,
@@ -249,7 +244,7 @@
     0.68
    ],
    "games": 50,
-   "sec_per_game": 0.315,
+   "sec_per_game": 0.294,
    "not_exact": []
   },
   {
@@ -276,7 +271,7 @@
     0.0
    ],
    "games": 50,
-   "sec_per_game": 0.032,
+   "sec_per_game": 0.034,
    "not_exact": []
   },
   {
@@ -303,10 +298,9 @@
     0.0
    ],
    "games": 50,
-   "sec_per_game": 0.028,
+   "sec_per_game": 0.031,
    "not_exact": [
-    "Mana Drain",
-    "Ugin's Labyrinth"
+    "Mana Drain"
    ]
   },
   {
@@ -327,17 +321,15 @@
     0.0,
     0.0,
     0.0,
-    0.0,
-    0.1,
-    0.22,
-    0.58
+    0.02,
+    0.12,
+    0.26,
+    0.62
    ],
    "games": 50,
-   "sec_per_game": 0.045,
+   "sec_per_game": 0.047,
    "not_exact": [
-    "Rose Room Treasurer",
-    "Spinerock Knoll",
-    "Valakut, the Molten Pinnacle"
+    "Rose Room Treasurer"
    ]
   },
   {
@@ -364,11 +356,9 @@
     0.02
    ],
    "games": 50,
-   "sec_per_game": 0.019,
+   "sec_per_game": 0.023,
    "not_exact": [
     "Avacyn's Judgment",
-    "Lavabrink Floodgates",
-    "Neheb, the Eternal",
     "Path of the Pyromancer",
     "Tundra Fumarole"
    ]
@@ -397,7 +387,7 @@
     0.74
    ],
    "games": 50,
-   "sec_per_game": 0.056,
+   "sec_per_game": 0.06,
    "not_exact": [
     "Moonsilver Key",
     "Tibalt's Trickery",
@@ -425,10 +415,10 @@
     0.0,
     0.0,
     0.0,
-    0.0
+    0.02
    ],
    "games": 50,
-   "sec_per_game": 2.223,
+   "sec_per_game": 2.008,
    "not_exact": []
   },
   {
@@ -455,12 +445,8 @@
     0.24
    ],
    "games": 50,
-   "sec_per_game": 0.022,
-   "not_exact": [
-    "Fury of the Horde",
-    "Overpowering Attack",
-    "Relentless Assault"
-   ]
+   "sec_per_game": 0.024,
+   "not_exact": []
   },
   {
    "set": "bracket 5",
@@ -486,7 +472,7 @@
     0.0
    ],
    "games": 50,
-   "sec_per_game": 0.066,
+   "sec_per_game": 0.036,
    "not_exact": []
   },
   {
@@ -513,9 +499,8 @@
     0.02
    ],
    "games": 50,
-   "sec_per_game": 0.031,
+   "sec_per_game": 0.033,
    "not_exact": [
-    "Damning Verdict",
     "Guardian Project",
     "Yenna, Redtooth Regent"
    ]
@@ -526,12 +511,12 @@
    "fast": [
     0.0,
     0.007,
-    0.032,
-    0.061,
-    0.075,
-    0.099,
-    0.191,
-    0.406
+    0.033,
+    0.063,
+    0.077,
+    0.101,
+    0.193,
+    0.409
    ],
    "engine": [
     0.0,
@@ -541,10 +526,10 @@
     0.2,
     0.42,
     0.56,
-    0.72
+    0.68
    ],
    "games": 50,
-   "sec_per_game": 0.033,
+   "sec_per_game": 0.063,
    "not_exact": [
     "Mana Drain"
    ]
@@ -573,14 +558,11 @@
     0.14
    ],
    "games": 50,
-   "sec_per_game": 0.056,
+   "sec_per_game": 0.06,
    "not_exact": [
-    "All of History, All at Once",
     "Jhoira of the Ghitu",
     "Rose Tyler",
-    "The War Doctor",
-    "Time Beetle",
-    "Wibbly-wobbly, Timey-wimey"
+    "The War Doctor"
    ]
   },
   {
@@ -594,7 +576,7 @@
     0.0,
     0.012,
     0.104,
-    0.218
+    0.219
    ],
    "engine": [
     0.0,
@@ -604,14 +586,13 @@
     0.0,
     0.0,
     0.0,
-    0.04
+    0.06
    ],
    "games": 50,
-   "sec_per_game": 0.045,
+   "sec_per_game": 0.051,
    "not_exact": [
     "Aunt May",
     "Champions from Beyond",
-    "Increasing Devotion",
     "Rally for the Throne"
    ]
   },
@@ -635,11 +616,11 @@
     0.0,
     0.0,
     0.0,
-    0.02,
+    0.0,
     0.02
    ],
    "games": 50,
-   "sec_per_game": 0.036,
+   "sec_per_game": 0.038,
    "not_exact": [
     "Gix's Command"
    ]
@@ -655,7 +636,7 @@
     0.0,
     0.002,
     0.035,
-    0.138
+    0.139
    ],
    "engine": [
     0.0,
@@ -668,12 +649,8 @@
     0.14
    ],
    "games": 50,
-   "sec_per_game": 0.027,
-   "not_exact": [
-    "Forgotten Ancient",
-    "Fynn, the Fangbearer",
-    "Prologue to Phyresis"
-   ]
+   "sec_per_game": 0.029,
+   "not_exact": []
   },
   {
    "set": "bracket 2-3",
@@ -699,7 +676,7 @@
     0.0
    ],
    "games": 50,
-   "sec_per_game": 0.019,
+   "sec_per_game": 0.021,
    "not_exact": [
     "Lifestream's Blessing",
     "Stangg, Echo Warrior"

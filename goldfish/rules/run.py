@@ -170,21 +170,28 @@ def coverage(names) -> dict:
 TRIGGER_MODES = {"ChangesZone", "ChangesZoneAll", "Phase", "SpellCast", "SpellCastOrCopy", "Attacks", "AttackersDeclared",
                  "AttackersDeclaredOneTarget", "DamageDone", "DamageDoneOnce", "Drawn", "LifeGained", "LifeLost", "Sacrificed",
                  "Discarded", "TapsForMana", "Taps", "Untaps", "TokenCreated", "Cycled", "LandPlayed", "CounterAdded",
-                 "CounterAddedOnce", "AbilityCast", "SearchedLibrary", "Transformed", "Always", "Milled"}
+                 "CounterAddedOnce", "AbilityCast", "SearchedLibrary", "Transformed", "Always", "Milled", "TurnFaceUp",
+                 "DiscardedAll", "DamageDealtOnce", "Scry", "Surveil", "ClassLevelGained", "Exiled", "RolledDie",
+                 "RolledDieOnce", "FlippedCoin", "LifeLostAll", "TokenCreatedOnce"}
 # modes that need an opponent to do something: never fire in a goldfish, so they're not a gap
 TRIGGER_NEVER = {"Blocks", "AttackerBlocked", "AttackerBlockedByCreature", "AttackerUnblocked", "AttackerUnblockedOnce",
                  "BecomesTarget", "BecomesTargetOnce", "Countered", "Destroyed", "Exploited", "ChangesController",
                  "DamageAll", "LosesGame", "FacesDilemma", "BecomesMonarch", "Championed", "Fight", "Vote",
                  "SpellAbilityCast", "TurnBegin", "NewGame", "PlaneswalkedTo", "ChaosEnsues", "SetInMotion",
-                 "PlanarDice", "Abandoned", "BecomeMonstrous", "CommitCrime"}
-STATIC_OK = {"Continuous", "ReduceCost", "Panharmonicon", "IgnoreLegendRule", "UnspentMana", "CastWithFlash",
+                 "PlanarDice", "Abandoned", "BecomeMonstrous", "CommitCrime", "RingTemptsYou", "UnlockDoor", "FullyUnlock",
+                 "Mutates", "CounterPlayerAddedAll", "MilledAll", "ManaExpend", "AbilityTriggered", "ManaAdded", "SpellCopy", "CounterRemoved", "Connives",
+                 "Unattached", "AbilityResolves", "Explores"}
+STATIC_OK = {"OptionalAttackCost", "CantAttack,CantBlock,CantBeActivated", "AssignCombatDamageAsUnblocked",
+             "NumLoyaltyAct", "Continuous", "ReduceCost", "Panharmonicon", "IgnoreLegendRule", "UnspentMana", "CastWithFlash",
              "CantBlockBy", "CantBlock", "CantAttack", "CantBeCast", "CantBeActivated", "RaiseCost", "MustAttack",
              "CantTarget", "CantAttack,CantBlock", "MinMaxBlocker", "CantGainLife", "CantDraw", "UntapOtherPlayer",
              "CantAttackUnless", "AttackRestrict", "BlockRestrict", "MustBlock", "CantBlockUnless", "CantPreventDamage",
              "IgnoreHexproof", "CantSacrifice", "CantPutCounter", "CantBeCopied", "CanAttackDefender", "CantPayLife",
              "DisableTriggers", "CantPlayLand", "MaxHandSize", "ActivateAbilityAsIfHaste", "CantExile", "CantDiscard",
-             "AlternativeCost", "OptionalCost"}
-REPL_OK = {"Moved", "CreateToken", "AddCounter", "DamageDone", "Untap", "GainLife", "Draw", "Counter"}
+             "AlternativeCost", "OptionalCost", "ManaConvert", "CombatDamageToughness", "Activations"}
+REPL_OK = {"Moved", "CreateToken", "AddCounter", "DamageDone", "Untap", "GainLife", "Draw", "Counter", "BeginPhase",
+           "GameLoss", "GameWin", "ProduceMana", "BeginTurn", "LifeReduced", "LoseMana", "Mill", "Proliferate",
+           "RollDice", "TurnFaceUp"}
 KW_OK = {"Flying", "Trample", "Vigilance", "Haste", "Lifelink", "Deathtouch", "Reach", "Menace", "Ward", "First Strike",
          "Double Strike", "Defender", "Indestructible", "Hexproof", "Shroud", "Flash", "Changeling", "Devoid", "Partner",
          "Partner with", "Choose a Background", "Friends forever", "Doctor's companion", "Protection", "Landwalk",
@@ -194,7 +201,24 @@ KW_OK = {"Flying", "Trample", "Vigilance", "Haste", "Lifelink", "Deathtouch", "R
          "Affinity", "Chapter", "Rebound", "Annihilator", "Dethrone", "Melee", "MayEffectFromOpeningHand", "Living Weapon",
          "Haunt", "Ninjutsu", "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Banding",
          "Flanking", "Bushido", "Rampage", "Provoke", "Lure", "CARDNAME can't block.", "Hexproof:Card.Black",
-         "Start your engines", "Umbra armor", "Totem armor", "Legend", "Backup", "Convoke"}
+         "Start your engines", "Umbra armor", "Totem armor", "Legend", "Backup", "Convoke",
+         # keyword abilities done in keywords.py / actions.py
+         "Overload", "Station", "Cumulative upkeep", "Class", "Gift", "AlternateAdditionalCost", "Hideaway", "Foretell",
+         "Suspend", "Ascend", "Transmute", "Morph", "Megamorph", "Disguise", "Improvise", "Offspring", "Delve", "Multikicker",
+         "Madness", "Unearth", "Evolve", "Encore", "Buyback", "Persist", "Undying", "Fabricate", "Eternalize", "Embalm",
+         "Echo", "Modular", "Saddle", "Reconfigure", "Harmonize", "Plot", "Bargain", "Squad", "Vanishing", "Mentor",
+         "Devour", "Outlast", "Miracle", "Job select", "Firebending", "Impending",
+         # cast normally / never chosen in a goldfish (optional or needs another player), so nothing is lost
+         "Companion", "Soulbond", "Daybound", "Nightbound", "Dredge", "Mutate", "Splice", "Cipher", "Bestow", "Sneak",
+         "Mayhem", "Paradigm", "Spree", "Escalate", "Entwine", "Tiered", "Strive",
+         "Graft", "Ravenous", "For Mirrodin", "Blitz", "Level up", "Jump-start", "Retrace", "Spectacle", "Undaunted",
+         # deck-building or optional choices a goldfish never needs to make, or cast the normal way
+         "DeckLimit", "A deck can have any number of cards named CARDNAME.", "CARDNAME can be your commander.",
+         "You may choose not to untap CARDNAME during your untap step.", "Compleated", "Afflict", "Exploit",
+         "Replicate", "Casualty", "Demonstrate", "Emerge", "Prototype", "Fuse", "Craft", "Disturb",
+         "More Than Meets the Eye", "Read ahead", "Storied", "Web-slinging", "Freerunning", "Increment", "Teamwork",
+         "MayFlashSac", "MayFlashCost", "Riot", "Sunburst", "Training", "Afterlife", "Beam me up", "Champion",
+         "Prowl", "Offering", "All creatures able to block CARDNAME do so."}
 
 
 def script_gaps(cd) -> set:
