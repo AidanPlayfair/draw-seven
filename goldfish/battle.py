@@ -25,6 +25,7 @@ alternate-win card. This module turns card text into effects the damage race in 
 
 from __future__ import annotations
 
+import os
 import re
 from functools import lru_cache
 
@@ -944,11 +945,47 @@ def _cost_mv(cost: str) -> int:
     return n
 
 
+_FORGE_FX: dict = {}
+
+
+def forge_fx(name: str, oracle: str) -> dict:
+    """What Forge's script for the card says about putting creatures onto the battlefield (see forge.translate).
+    Only looked up for cards whose text could do that, so the browser fetches few script shards."""
+    if name in _FORGE_FX:
+        return _FORGE_FX[name]
+    out = {}
+    if re.search(r"onto the battlefield", oracle or "", re.I):
+        try:
+            from .rules.carddata import script_text
+            from . import forge
+            t = script_text(name)
+            if t:
+                out = forge.translate(forge.parse_script(t))
+        except Exception:                                  # noqa: BLE001  a script the translator can't read
+            out = {}
+    _FORGE_FX[name] = out
+    return out
+
+
 def read(c) -> dict:
     if c is None:
         return {}
     e = _read(c.name, c.type_line or "", c.oracle or "", c.power, c.toughness, tuple(c.keywords or ()),
               c.mana_cost or "", c.mv)
+    fx = forge_fx(c.name, c.oracle) if os.environ.get("GOLDFISH_NO_FORGE") != "1" else {}
+    if fx.get("cheat"):
+        ch = dict(e.get("cheat") or {})
+        f = fx["cheat"]
+        if not ch:
+            ch = {"from": f["from"], "repeat": f["repeat"]}
+        elif ch.get("from") != f["from"] and f["from"] == "hand":
+            ch["from"] = "hand"
+        for k in ("kind", "mv", "leaves"):
+            if f.get(k) is not None:
+                ch[k] = f[k]
+        if ch.get("kind") and ch["kind"] in ("creature",):
+            ch.pop("kind")
+        e = {**e, "cheat": ch}
     if patterns():
         e = apply_patterns(dict(e), text(c))
     fix = overrides().get(c.name) or overrides().get(c.name.split(" // ")[0]) or EXTRA.get(c.name)

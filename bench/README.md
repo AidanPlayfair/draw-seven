@@ -119,3 +119,47 @@ add are often popular staples. An add model trained for the job (hide 4 real car
 co-play counted on other decks) does about as well as the current ranker on its own but adds nothing once EDHREC
 data is there (+0.3 points), and about 1.4 points without it, which is close to the noise of 769 decks. The page
 keeps the current ranker; the tools stay for the next try.
+
+## Rules engine (`engine.json`, tools/engine_bench.py)
+
+**Coverage.** Across the 2,115,417 card slots of 31,599 distinct cards in the Archidekt Commander
+decks, **92.5%** are cards whose Forge script the engine runs in full, 7.3% have a
+part it skips, and 0.1% have no Forge script yet. The most common skipped parts: keyword Overload (0.3%), keyword Station (0.2%), keyword Cumulative upkeep (0.2%), keyword Class (0.2%), keyword Gift (0.2%), keyword Spree (0.2%), ability MultiplyCounter (0.1%), keyword AlternateAdditionalCost (0.1%).
+
+**Win rates next to the simulator** (50 engine games per deck, Commander: 3 opponents at 40 life,
+8 turns; the 60-card deck: 1 opponent at 20). "Sim" is the fast simulator with its automatic win lines.
+
+| Set | Deck | Sim T6 | Engine T6 | Sim T8 | Engine T8 | s/game |
+|---|---|---|---|---|---|---|
+| example | uugguu | 46% | 0% | 63% | 0% | 0.03 |
+| example | tayam | 68% | 0% | 84% | 0% | 0.53 |
+| example | tannuk | 7% | 4% | 53% | 24% | 0.03 |
+| example | druid-combo-60 | 84% | 36% | 93% | 68% | 0.32 |
+| bracket 5 | K'rrik, Son of Yawgmoth | 18% | 0% | 33% | 0% | 0.03 |
+| bracket 5 | Ulalek, Fused Atrocity | 0% | 0% | 1% | 0% | 0.03 |
+| bracket 5 | Norin the Wary | 0% | 10% | 8% | 58% | 0.04 |
+| bracket 5 | Imodane, the Pyrohammer | 0% | 0% | 3% | 2% | 0.02 |
+| bracket 5 | Godo, Bandit Warlord | 1% | 50% | 11% | 74% | 0.06 |
+| bracket 5 | Kinnan, Bonder Prodigy | 3% | 0% | 9% | 0% | 2.22 |
+| bracket 5 | Raph & Mikey, Troublemakers | 2% | 16% | 14% | 24% | 0.02 |
+| bracket 5 | K'rrik, Son of Yawgmoth | 18% | 0% | 37% | 0% | 0.07 |
+| bracket 5 | Yuna, Hope of Spira | 0% | 0% | 1% | 2% | 0.03 |
+| bracket 5 | Yuriko, the Tiger's Shadow | 10% | 42% | 41% | 72% | 0.03 |
+| bracket 2-3 | The Tenth Doctor + Rose Tyler | 0% | 10% | 2% | 14% | 0.06 |
+| bracket 2-3 | Aunt May | 1% | 0% | 22% | 4% | 0.04 |
+| bracket 2-3 | Liesa, Shroud of Dusk | 0% | 0% | 12% | 2% | 0.04 |
+| bracket 2-3 | Atraxa, Grand Unifier | 0% | 6% | 14% | 14% | 0.03 |
+| bracket 2-3 | Stangg, Echo Warrior | 0% | 0% | 2% | 0% | 0.02 |
+
+What the gaps mean:
+
+* **Lower in the engine, combo decks** (Uugguu, Tayam, K'rrik, Druid combo): the simulator counts a line as
+  won once its pieces and mana are there; the engine has to find and play it. Druid + Vizier + Ballista is
+  found and played (68% by turn 8); Uugguu's copy-engine lines, Tayam's self-mill loop and K'rrik's
+  life-for-mana lines aren't found by the engine's player yet.
+* **Higher in the engine** (Godo, Norin, Yuriko, Aunt May, Liesa): the engine plays out interactions the
+  simulator doesn't know about: Godo fetching Helm of the Host for endless combats, Norin's blink with
+  enter-the-battlefield damage, many small triggers adding up.
+* The engine's player is a simple goldfish AI, so neither column is the truth; a big disagreement is a
+  place to look. Bugs found this way so far were fixed in both engines (delayed triggers firing early,
+  commanders that exile themselves, cheat limits now read from Forge in the simulator).

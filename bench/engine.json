@@ -1,0 +1,710 @@
+{
+ "coverage": {
+  "cards_in_decks": 2115417,
+  "distinct": 31599,
+  "exact": 0.9254,
+  "partial": 0.0732,
+  "no_script": 0.0013,
+  "top_gaps": [
+   [
+    "keyword Overload",
+    0.0033
+   ],
+   [
+    "keyword Station",
+    0.0024
+   ],
+   [
+    "keyword Cumulative upkeep",
+    0.0018
+   ],
+   [
+    "keyword Class",
+    0.0017
+   ],
+   [
+    "keyword Gift",
+    0.0017
+   ],
+   [
+    "keyword Spree",
+    0.0016
+   ],
+   [
+    "ability MultiplyCounter",
+    0.0015
+   ],
+   [
+    "keyword AlternateAdditionalCost",
+    0.0014
+   ],
+   [
+    "ability MoveCounter",
+    0.0013
+   ],
+   [
+    "ability Earthbend",
+    0.0013
+   ],
+   [
+    "keyword Hideaway",
+    0.0012
+   ],
+   [
+    "keyword Foretell",
+    0.001
+   ],
+   [
+    "ability Fog",
+    0.001
+   ],
+   [
+    "keyword Suspend",
+    0.001
+   ],
+   [
+    "keyword Ascend",
+    0.001
+   ],
+   [
+    "ability FlipCoin",
+    0.001
+   ],
+   [
+    "replacement BeginPhase",
+    0.0008
+   ],
+   [
+    "keyword Transmute",
+    0.0008
+   ],
+   [
+    "keyword Morph",
+    0.0008
+   ],
+   [
+    "ability Empower",
+    0.0007
+   ],
+   [
+    "keyword Improvise",
+    0.0007
+   ],
+   [
+    "keyword Offspring",
+    0.0007
+   ],
+   [
+    "keyword Delve",
+    0.0007
+   ],
+   [
+    "ability Poison",
+    0.0007
+   ],
+   [
+    "keyword Multikicker",
+    0.0007
+   ]
+  ]
+ },
+ "summary": {
+  "example": {
+   "decks": 4,
+   "fast_T6": 0.515,
+   "engine_T6": 0.1,
+   "fast_T8": 0.732,
+   "engine_T8": 0.23,
+   "sec_per_game": 0.227
+  },
+  "bracket 5": {
+   "decks": 10,
+   "fast_T6": 0.052,
+   "engine_T6": 0.118,
+   "fast_T8": 0.157,
+   "engine_T8": 0.232,
+   "sec_per_game": 0.255
+  },
+  "bracket 2-3": {
+   "decks": 5,
+   "fast_T6": 0.003,
+   "engine_T6": 0.032,
+   "fast_T8": 0.103,
+   "engine_T8": 0.068,
+   "sec_per_game": 0.037
+  }
+ },
+ "decks": [
+  {
+   "set": "example",
+   "deck": "uugguu",
+   "fast": [
+    0.0,
+    0.0,
+    0.009,
+    0.087,
+    0.293,
+    0.462,
+    0.556,
+    0.633
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 0.029,
+   "not_exact": [
+    "Mana Drain"
+   ]
+  },
+  {
+   "set": "example",
+   "deck": "tayam",
+   "fast": [
+    0.0,
+    0.0,
+    0.018,
+    0.324,
+    0.585,
+    0.678,
+    0.757,
+    0.836
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 0.531,
+   "not_exact": [
+    "Badgermole Cub",
+    "Warden of the Grove",
+    "White Plume Adventurer"
+   ]
+  },
+  {
+   "set": "example",
+   "deck": "tannuk",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.001,
+    0.014,
+    0.074,
+    0.267,
+    0.53
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.04,
+    0.04,
+    0.14,
+    0.24
+   ],
+   "games": 50,
+   "sec_per_game": 0.031,
+   "not_exact": [
+    "Neheb, the Eternal",
+    "Riders of the Mark"
+   ]
+  },
+  {
+   "set": "example",
+   "deck": "druid-combo-60",
+   "fast": [
+    0.0,
+    0.0,
+    0.108,
+    0.534,
+    0.746,
+    0.845,
+    0.905,
+    0.929
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.06,
+    0.12,
+    0.22,
+    0.36,
+    0.48,
+    0.68
+   ],
+   "games": 50,
+   "sec_per_game": 0.315,
+   "not_exact": []
+  },
+  {
+   "set": "bracket 5",
+   "deck": "K'rrik, Son of Yawgmoth",
+   "fast": [
+    0.0,
+    0.0,
+    0.016,
+    0.063,
+    0.122,
+    0.183,
+    0.25,
+    0.333
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 0.032,
+   "not_exact": []
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Ulalek, Fused Atrocity",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.006
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 0.028,
+   "not_exact": [
+    "Mana Drain",
+    "Ugin's Labyrinth"
+   ]
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Norin the Wary",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.001,
+    0.021,
+    0.076
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.1,
+    0.22,
+    0.58
+   ],
+   "games": 50,
+   "sec_per_game": 0.045,
+   "not_exact": [
+    "Rose Room Treasurer",
+    "Spinerock Knoll",
+    "Valakut, the Molten Pinnacle"
+   ]
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Imodane, the Pyrohammer",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.004,
+    0.028
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02
+   ],
+   "games": 50,
+   "sec_per_game": 0.019,
+   "not_exact": [
+    "Avacyn's Judgment",
+    "Lavabrink Floodgates",
+    "Neheb, the Eternal",
+    "Path of the Pyromancer",
+    "Tundra Fumarole"
+   ]
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Godo, Bandit Warlord",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.008,
+    0.043,
+    0.11
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.02,
+    0.16,
+    0.32,
+    0.5,
+    0.64,
+    0.74
+   ],
+   "games": 50,
+   "sec_per_game": 0.056,
+   "not_exact": [
+    "Moonsilver Key",
+    "Tibalt's Trickery",
+    "Wild Magic Surge"
+   ]
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Kinnan, Bonder Prodigy",
+   "fast": [
+    0.0,
+    0.0,
+    0.001,
+    0.006,
+    0.017,
+    0.03,
+    0.046,
+    0.091
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 2.223,
+   "not_exact": []
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Raph & Mikey, Troublemakers",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.023,
+    0.057,
+    0.136
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.04,
+    0.08,
+    0.08,
+    0.16,
+    0.2,
+    0.24
+   ],
+   "games": 50,
+   "sec_per_game": 0.022,
+   "not_exact": [
+    "Fury of the Horde",
+    "Overpowering Attack",
+    "Relentless Assault"
+   ]
+  },
+  {
+   "set": "bracket 5",
+   "deck": "K'rrik, Son of Yawgmoth",
+   "fast": [
+    0.0,
+    0.0,
+    0.004,
+    0.033,
+    0.087,
+    0.177,
+    0.285,
+    0.368
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 0.066,
+   "not_exact": []
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Yuna, Hope of Spira",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.001,
+    0.011
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02
+   ],
+   "games": 50,
+   "sec_per_game": 0.031,
+   "not_exact": [
+    "Damning Verdict",
+    "Guardian Project",
+    "Yenna, Redtooth Regent"
+   ]
+  },
+  {
+   "set": "bracket 5",
+   "deck": "Yuriko, the Tiger's Shadow",
+   "fast": [
+    0.0,
+    0.007,
+    0.032,
+    0.061,
+    0.075,
+    0.099,
+    0.191,
+    0.406
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.2,
+    0.42,
+    0.56,
+    0.72
+   ],
+   "games": 50,
+   "sec_per_game": 0.033,
+   "not_exact": [
+    "Mana Drain"
+   ]
+  },
+  {
+   "set": "bracket 2-3",
+   "deck": "The Tenth Doctor + Rose Tyler",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.002,
+    0.019
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.06,
+    0.1,
+    0.12,
+    0.14
+   ],
+   "games": 50,
+   "sec_per_game": 0.056,
+   "not_exact": [
+    "All of History, All at Once",
+    "Jhoira of the Ghitu",
+    "Rose Tyler",
+    "The War Doctor",
+    "Time Beetle",
+    "Wibbly-wobbly, Timey-wimey"
+   ]
+  },
+  {
+   "set": "bracket 2-3",
+   "deck": "Aunt May",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.012,
+    0.104,
+    0.218
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.04
+   ],
+   "games": 50,
+   "sec_per_game": 0.045,
+   "not_exact": [
+    "Aunt May",
+    "Champions from Beyond",
+    "Increasing Devotion",
+    "Rally for the Throne"
+   ]
+  },
+  {
+   "set": "bracket 2-3",
+   "deck": "Liesa, Shroud of Dusk",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.013,
+    0.116
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.02
+   ],
+   "games": 50,
+   "sec_per_game": 0.036,
+   "not_exact": [
+    "Gix's Command"
+   ]
+  },
+  {
+   "set": "bracket 2-3",
+   "deck": "Atraxa, Grand Unifier",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.002,
+    0.035,
+    0.138
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.06,
+    0.12,
+    0.14
+   ],
+   "games": 50,
+   "sec_per_game": 0.027,
+   "not_exact": [
+    "Forgotten Ancient",
+    "Fynn, the Fangbearer",
+    "Prologue to Phyresis"
+   ]
+  },
+  {
+   "set": "bracket 2-3",
+   "deck": "Stangg, Echo Warrior",
+   "fast": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.001,
+    0.023
+   ],
+   "engine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "games": 50,
+   "sec_per_game": 0.019,
+   "not_exact": [
+    "Lifestream's Blessing",
+    "Stangg, Echo Warrior"
+   ]
+  }
+ ],
+ "games_per_deck": 50
+}

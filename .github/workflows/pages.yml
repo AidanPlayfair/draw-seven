@@ -54,6 +54,7 @@ jobs:
           find _site -name __pycache__ -prune -exec rm -rf {} +
           cp data-cache/*.json _site/data/ 2>/dev/null || true
           cp data/*.json _site/data/
+          cp -r data/forge _site/data/          # Forge card scripts for the rules engine
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

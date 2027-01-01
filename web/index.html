@@ -305,7 +305,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/handcheck.py", "goldfish/intent.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/rules/__init__.py", "goldfish/rules/core.py", "goldfish/rules/carddata.py", "goldfish/rules/effects.py", "goldfish/rules/actions.py", "goldfish/rules/turn.py", "goldfish/rules/ai.py", "goldfish/rules/combo.py", "goldfish/rules/run.py", "goldfish/handcheck.py", "goldfish/intent.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -748,9 +748,39 @@ function drawSim(d) {
   const roles = Object.keys(d.deck_roles).sort(roleSort);
   if (lt) h += `<h3>How often you'd seen each role by turn ${lt}</h3><p class="hint">Bar: games with at least one by turn ${lt}. Right: cards of that role in the deck.</p>` +
     hbars(roles.map((ro) => ({ label: esc(ro), value: (r.role_games[lt][ro] || 0) / r.games, text: `${pct((r.role_games[lt][ro] || 0) / r.games, 0)} <span class="hint">· ${d.deck_roles[ro]}</span>`, cls: "soft" })), 1);
+  h += `<h3>Rules engine check</h3><p class="hint">Plays games under the full Magic rules, using <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>'s card scripts: the stack, triggers, replacement effects, layers, combat. Combos have to actually work to count: the engine searches for the line and plays it out. Much slower than the simulator, so it runs fewer games.</p>
+    <div class="row tight"><div style="flex:0 0 110px"><input id="enggames" type="number" min="20" step="20" value="120" aria-label="Engine games"></div><button class="ghost" id="engrun" type="button">Check with the rules engine</button></div><div id="engout"></div>`;
   $("r-sim").innerHTML = h;
+  $("engrun").onclick = runEngine;
   CSV.sim = [["section", "name", "value"], ...r.by_turn.map((v, i) => ["win_by_turn", i + 1, v.toFixed(4)]),
     ...kits.map(([k, v]) => ["first_win_line", k, (v / r.games).toFixed(4)]), ...roles.map((ro) => ["role_in_deck", ro, d.deck_roles[ro]])];
+}
+async function runEngine() {
+  const btn = $("engrun"); btn.disabled = true;
+  const games = Math.max(20, +$("enggames").value || 120), seed = +$("seed").value || 1;
+  const n = Math.min(NW, readyCount || 1), per = Math.ceil(games / n);
+  $("engout").innerHTML = `<p class="hint">Playing ${games} games on ${n} worker${n > 1 ? "s" : ""}…</p>`;
+  const t0 = Date.now();
+  const parts = await Promise.all(Array.from({ length: n }, (_, k) => one(k, "engine", simArgs().join(" ") + ` --games ${per} --seed ${seed * 31 + k}`)));
+  btn.disabled = false;
+  const ok = parts.filter((p) => p && p.engine);
+  if (!ok.length) { $("engout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  const T = ok[0].turns, tot = ok.reduce((a, p) => a + p.engine.games, 0);
+  const wins = Array.from({ length: T }, (_, t) => ok.reduce((a, p) => a + p.engine.wins_by_turn[t] * p.engine.games, 0) / tot);
+  const how = {}; ok.forEach((p) => Object.entries(p.engine.how || {}).forEach(([k, v]) => how[k] = (how[k] || 0) + v));
+  const gaps = {}; ok.forEach((p) => { Object.entries(p.engine.unsupported || {}).forEach(([k, v]) => gaps[k] = [...new Set([...(gaps[k] || []), ...v])]);
+    Object.entries(p.coverage.partial || {}).forEach(([k, v]) => gaps[k] = [...new Set([...(gaps[k] || []), ...v])]);
+    (p.coverage.missing || []).forEach((k) => gaps[k] = [...new Set([...(gaps[k] || []), "no Forge script yet (played as a vanilla card)"])]); });
+  const cov = ok[0].coverage, all = cov.ok + Object.keys(cov.partial).length + cov.missing.length;
+  let h = `<div class="big">${pct(wins[T - 1])} <small>of ${tot} rules-engine games won by turn ${T} · simulator: ${pct(ok[0].fast[T - 1])}</small></div>`;
+  h += barChart([wins, ok[0].fast], ["rules engine", "simulator"], ["var(--accent)", "var(--b)"]);
+  h += `<p class="hint">${cov.ok} of ${all} cards run exactly from their scripts · ${((Date.now() - t0) / 1000).toFixed(0)}s. The engine's player is a simple goldfish AI, so a big gap can also mean a line it doesn't know how to play.</p>`;
+  const hw = Object.entries(how).sort((a, b) => b[1] - a[1]);
+  if (hw.length) h += `<h3>How the engine's games were won</h3>` + hbars(hw.map(([k, v]) => ({ label: esc(k), value: v / tot, text: pct(v / tot) })));
+  const gl = Object.entries(gaps).sort();
+  if (gl.length) h += `<details><summary>Not run exactly (${gl.length} card${gl.length > 1 ? "s" : ""})</summary>${gl.map(([k, v]) => `<p class="hint">${chip(k)} ${esc(v.join(", "))}</p>`).join("")}</details>`;
+  $("engout").innerHTML = h;
+  CSV.sim.push(...wins.map((v, i) => ["engine_win_by_turn", i + 1, v.toFixed(4)]));
 }
 function drawMull(d) {
   const T = d.turn, best = d.rules[0];

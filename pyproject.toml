@@ -15,4 +15,4 @@ dependencies = []          # standard library only
 goldfish = "goldfish.cli:main"
 
 [tool.setuptools]
-packages = ["goldfish"]
+packages = ["goldfish", "goldfish.rules"]

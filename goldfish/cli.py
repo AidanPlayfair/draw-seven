@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -440,6 +441,82 @@ def cmd_sim(args):
     print(f"  ({time.time() - t0:.0f}s)")
 
 
+def _engine_inputs(args, deck, prof, db, sim):
+    combos = []
+    for k in prof.kits:
+        slots = [set(sl.keys()) for sl in k.slots]
+        if k.commander and deck.commanders:
+            slots.append(set(deck.commanders))
+        if len(slots) >= 2:
+            combos.append(slots)
+    names = set(deck.main) | set(deck.commanders)
+    cards = {n: db.get(n) for n in names if db.get(n) is not None}
+    return combos, cards
+
+
+def cmd_engine(args):
+    """Play goldfish games with the full rules engine (Forge card scripts), next to the fast simulator."""
+    from .rules import run_games, coverage
+    deck = _load(args)
+    prof = _profile(args, deck)
+    if args.turns:
+        prof.max_turn = args.turns
+    db = _db(args)
+    prof.kits += _extra_kits(args, deck, prof, db, adds=args.add or [])
+    sim = _sim_for(deck, prof, db, 0 if args.no_mulligan else prof.mulligans, args=args)
+    T = prof.max_turn
+    combos, cards = _engine_inputs(args, deck, prof, db, sim)
+    opps = sim.fmt.opponents if sim.fmt.multiplayer else 1
+    life = prof.life or sim.fmt.life
+
+    def play(d, label):
+        main = [n for n, k in d.main.items() for _ in range(k)]
+        last = [0.0]
+
+        def tick(i, n):
+            if time.time() - last[0] > 2:
+                last[0] = time.time()
+                print(f"  {label}: game {i}/{n}", file=sys.stderr, flush=True)
+        return run_games(main, d.commanders, games=args.games, turns=T, seed=args.seed, opponents=opps, life=life,
+                         on_play=sim.on_play, draw_first=sim.fmt.multiplayer, combos=combos, cards=cards, time_limit=args.time_limit, progress=tick)
+    fast, _ = run_parallel(sim, min(2000, max(400, args.games * 4)), args.seed, args.workers)
+    r = play(deck, "rules engine")
+    rb = None
+    label = ""
+    if args.add or args.cut:
+        d2 = copy.deepcopy(deck)
+        for c in args.cut or []:
+            if d2.main.get(c):
+                d2.main[c] -= 1
+                if d2.main[c] <= 0:
+                    del d2.main[c]
+        for a in args.add or []:
+            d2.main[a] = d2.main.get(a, 0) + 1
+        label = " ".join([f"+{x}" for x in args.add or []] + [f"-{x}" for x in args.cut or []])
+        rb = play(d2, label)
+    cov = coverage(set(deck.main) | set(deck.commanders))
+    if args.json:
+        print(json.dumps({"kind": "engine", "turns": T, "engine": r.to_dict(), "fast": fast.cumulative()[:T],
+                          "label": label, "b": rb.to_dict() if rb else None,
+                          "coverage": {"ok": len(cov["ok"]), "partial": cov["partial"], "missing": cov["missing"]}}))
+        return
+    print(f"Rules engine: {r.games} games in {r.seconds:.0f}s ({len(cov['ok'])} of {len(cov['ok']) + len(cov['partial']) + len(cov['missing'])} cards fully scripted)")
+    print("  turn   engine   simulator")
+    for t in range(T):
+        print(f"  {t + 1:>4}   {100 * r.wins_by_turn[t]:5.1f}%   {100 * fast.cumulative()[t]:5.1f}%")
+    if rb:
+        print(f"\n  with {label} (engine):")
+        for t in range(T):
+            print(f"    by turn {t + 1}: {100 * (rb.wins_by_turn[t] - r.wins_by_turn[t]):+.1f} points")
+    gaps = {**{k: v for k, v in cov["partial"].items()}, **{k: ["no Forge script"] for k in cov["missing"]}}
+    for k, v in r.unsupported.items():
+        gaps.setdefault(k, []).extend(x for x in v if x not in gaps.get(k, []))
+    if gaps:
+        print("\n  not run exactly:")
+        for k, v in sorted(gaps.items()):
+            print(f"    {k}: {', '.join(sorted(set(v)))}")
+
+
 def cmd_compare(args):
     deck = _load(args)
     prof = _profile(args, deck)
@@ -682,6 +759,13 @@ def build_parser():
     p.add_argument("--add", action="append", help="card to add (repeatable)")
     p.add_argument("--cut", action="append", help="card to cut (repeatable)")
     p.set_defaults(fn=cmd_compare)
+
+    p = sub.add_parser("engine", help="play games with the full rules engine (Forge card scripts), next to the simulator")
+    common(p)
+    p.add_argument("--add", action="append", help="card to add (repeatable)")
+    p.add_argument("--cut", action="append", help="card to cut (repeatable)")
+    p.add_argument("--time-limit", type=float, help="stop after this many seconds")
+    p.set_defaults(fn=cmd_engine, games=200)
 
     p = sub.add_parser("optimize", help="rank candidate adds and find the cards that matter least")
     common(p)

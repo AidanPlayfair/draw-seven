@@ -404,6 +404,38 @@ uses it as one more input, and it finds the cheaper swaps.
 
 How the AI parts were tested, and why most of the tool doesn't use one: [docs/ADVICE.md](docs/ADVICE.md).
 
+## Rules engine (exact rules, Forge card scripts)
+
+`goldfish/rules/` is a second, much more exact engine. It plays goldfish games under the real rules: the
+stack, triggered abilities, replacement effects (token and counter doublers, enters-tapped, damage doublers),
+state-based actions, continuous effects in layer order (rule 613: Humility, Blood Moon, anthems, copies),
+first and double strike, commander tax and commander damage, and costs and mana paid the way the rules say.
+What each card does comes from [Forge](https://github.com/Card-Forge/forge)'s card scripts (34,000+ cards),
+interpreted in Python, so cards behave as printed instead of as read by regular expressions.
+
+Combos have to actually work. When a known combo's pieces are out (from Commander Spellbook or the profile),
+the engine searches short sequences of casting and activating on copies of the game. A sequence that wins is
+played; one that returns the board to where it started with something gained (mana, damage, tokens, counters)
+is a loop, and it's repeated until the game is won. Devoted Druid + Vizier of Remedies + Walking Ballista, or
+Thassa's Oracle + Demonic Consultation, win because the rules let them, not because a list says so.
+
+Where it's used:
+
+* **Simulate tab → "Check with the rules engine"**: win rates by turn under the full rules next to the
+  simulator's, how the engine's games were won, and every card it couldn't run exactly.
+* **`engine` command**: the same from the command line, also with `--add`/`--cut` to check a swap.
+  `python3 -m goldfish.cli engine examples/druid-combo-60.txt --games 200`
+* **The simulator reads cheats from Forge**: what a "put onto the battlefield" card can cheat in (its
+  creature type, colour or mana value limit) comes from Forge's script when there is one.
+
+It's slower than the simulator (roughly 0.05–0.5 s a game instead of ~1,200 games a second), so it runs
+fewer games, and its player is a simple goldfish AI: a big gap between the two can mean a line the AI
+doesn't know how to play, not only a card the simulator misreads. Cards Forge hasn't scripted yet are
+played as vanilla cards from their Scryfall type, cost and stats, and listed. Benchmarks: [bench/README.md](bench/README.md).
+
+Forge's scripts are packed into `data/forge/` by `tools/forge_pack.py` (1,024 shards; the page fetches only
+the ones a deck needs).
+
 ## What the model does and doesn't do
 
 * Multiplayer: you draw on turn 1. Free mulligan to 7, then London mulligans to 6 and 5, with a simple

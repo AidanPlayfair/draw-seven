@@ -59,6 +59,12 @@ def parse_script(text: str) -> list[dict]:
             cur["types"] = val
         elif key == "PT":
             cur["pt"] = val
+        elif key == "Colors":
+            cur["colors"] = val
+        elif key == "Loyalty":
+            cur["loyalty"] = val
+        elif key == "Defense":
+            cur["defense"] = val
         elif key == "K":
             cur["keywords"].append(val)
         elif key in ("A", "T", "S", "R"):
@@ -70,6 +76,8 @@ def parse_script(text: str) -> list[dict]:
             cur["oracle"] = val.replace("\\n", "\n")
         elif key == "AlternateMode":
             cur["alternate"] = val
+        elif key == "Text":
+            cur["text"] = val
     faces.append(cur)
     for f in faces:
         sv = f["svars"]
