@@ -416,7 +416,7 @@ def mana_variants(ctx: Ctx, meta_d: dict | None, value_list: list[dict], add_lis
                 left[c] -= 1
             fill = (best_adds or ramp)[:k]
             if len(cuts) == k and len(fill) == k:
-                specs.append({"label": f"−{k} land{'s' if k > 1 else ''}", "group": "count", "add": fill, "cut": cuts})
+                specs.append({"label": f"−{k} land{'s' if k > 1 else ''}, +{', +'.join(fill)}", "group": "count", "add": fill, "cut": cuts})
     for a in over[:2]:
         for b in short[:2]:
             if a != b and a != "C" and basics[a] > 0:

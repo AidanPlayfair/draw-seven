@@ -941,7 +941,7 @@ async function runEngineMana() {
     h += `<h3>${G[g]}</h3><div class="scroll"><table>${ENG_HEAD(T)}${rs.map((r) => engRow(r, T) + `<tr><td colspan="5" class="hint">${r.add.map((x) => "+" + esc(x)).join(", ")} · ${r.cut.map((x) => "−" + esc(x)).join(", ")}${stallDelta(r).replace(/<\/?p[^>]*>/g, " ")}</td></tr>`).join("")}</table></div>`;
   }
   const best = results.filter((r) => r.verdict === "better").sort((a, b) => b.gain - a.gain)[0];
-  h += best ? `<p class="lead">Best change: ${esc(best.label)} (${pts(best.win_gain)} games won by turn ${T}).</p>` : `<p class="lead">No mana change was clearly better: the mana base is fine as it is.</p>`;
+  h += best ? `<p class="lead">Best change: ${esc(best.label)} (${pts(best.win_gain)} games won by turn ${T}).${best.label.startsWith("−") ? " Part of that is the spell that takes the land's place." : ""}</p>` : `<p class="lead">No mana change was clearly better: the mana base is fine as it is.</p>`;
   $("engmanaout").innerHTML = h + `<p class="hint">${engineName(engine)}.</p>`;
   CSV.engine_mana = [["change", "verdict", "win_gain_points", "progress_gain_points", "games"], ...results.map((r) => [r.label, r.verdict, (100 * r.win_gain).toFixed(2), (100 * r.gain).toFixed(2), r.games])];
 }
