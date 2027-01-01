@@ -74,3 +74,28 @@ class TestManaVariants(unittest.TestCase):
         self.assertEqual(plus1["cut"], ["Bolt Bend"])                 # least valuable; interaction is cut last
         plus2 = next(s for s in mv["specs"] if s["label"] == "+2 lands")
         self.assertEqual(plus2["cut"], ["Bolt Bend", "Sol Ring"])
+
+
+class TestRefineCandidates(unittest.TestCase):
+    def test_shares_adds_and_keeps_limits(self):
+        from goldfish import analysis
+        T = 5
+        def card(n, **k):
+            return {"name": n, "count": 1, "land": False, "used": True, "mv": 3, "interaction": False, **k}
+        meta = {"turn": T, "interaction": 2, "flags": {"GC Add": {"gc": True}},
+                "bracket": {"gc_limit": 0, "fast_limit": None},
+                "cards": [card("Cut A"), card("Cut B"), card("Cut C"), card("Removal", interaction=True), card("Cut D")]}
+        plan = {"swaps": [{"add": "Add 1", "cut": "Cut A"}, {"add": "Add 2", "cut": "Cut B"}], "floor": 2, "skipped": [],
+                "cuts_ranked": [{"card": "Removal"}, {"card": "Cut C"}, {"card": "Cut D"}]}
+        adds = [{"card": n, "delta": [0, 0, 0, 0, g]} for n, g in
+                [("Add 1", .05), ("Add 2", .04), ("GC Add", .03), ("Add 3", .02), ("Add 4", .01), ("Add 5", -.05)]]
+        r = analysis.refine_candidates(meta, plan, adds, [{"add": "Add 1", "cut": "Cut A"}, {"add": "Add 2", "cut": "Cut B"}])
+        a, b = r["candidates"]
+        tried = [s["add"][0] for s in a["specs"] + b["specs"] if s["add"][0] not in ("Add 1", "Add 2")]
+        self.assertEqual(len(tried), len(set(tried)))                       # no add tried in two slots
+        self.assertNotIn("GC Add", tried)                                    # bracket allows no Game Changers
+        self.assertNotIn("Add 5", tried)                                     # clearly worse in the simulator
+        self.assertTrue(all(s["cut"][0] == "Cut A" for s in a["specs"] if s["add"][0] != "Add 1"))
+        cuts = [s["cut"][0] for s in a["specs"] + b["specs"]]
+        self.assertNotIn("Removal", cuts)                                    # interaction floor
+        self.assertIn({"label": "Add 1 for Cut C", "add": ["Add 1"], "cut": ["Cut C"], "replaces": "Add 1 for Cut A"}, a["specs"])

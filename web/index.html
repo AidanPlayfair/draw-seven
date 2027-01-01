@@ -102,7 +102,11 @@
   th { font-weight: 600; color: var(--muted); font-size: 12px; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pos { color: var(--good); } .neg { color: var(--bad); }
-  .scroll { overflow-x: auto; }
+  .scroll { overflow-x: auto; max-width: 100%; }
+  td .chip { white-space: normal; overflow-wrap: anywhere; }     /* long card names wrap in tables on phones */
+  td { overflow-wrap: anywhere; }
+  .swap > div:first-child { min-width: 0; }
+  .swap .sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
   svg text { fill: var(--muted); font: 11px system-ui, sans-serif; }
   svg .v { fill: var(--ink); font-weight: 600; }
   .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
@@ -825,9 +829,9 @@ async function runLands() {
   btn.disabled = false;
   if (!d || !d.sweep) { $("landout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
   const T = d.sweep[0].by_turn.length, base = d.sweep.find((x) => x.change === 0);
-  let h = `<table><tr><th>Lands</th><th class="n">By turn ${T}</th><th class="n">Change ± 95%</th></tr>` + d.sweep.map((x) => {
+  let h = `<div class="scroll"><table><tr><th>Lands</th><th class="n">By turn ${T}</th><th class="n">Change ± 95%</th></tr>` + d.sweep.map((x) => {
     const dv = x.by_turn[T - 1] - base.by_turn[T - 1];
-    return `<tr><td>${x.lands}${x.change === 0 ? " (now)" : ""}</td><td class="n">${pct(x.by_turn[T - 1])}</td><td class="n">${x.change === 0 ? "" : pts(dv) + ` <span class="hint">±${(196 * x.se[T - 1]).toFixed(1)}</span>`}</td></tr>`; }).join("") + `</table>`;
+    return `<tr><td>${x.lands}${x.change === 0 ? " (now)" : ""}</td><td class="n">${pct(x.by_turn[T - 1])}</td><td class="n">${x.change === 0 ? "" : pts(dv) + ` <span class="hint">±${(196 * x.se[T - 1]).toFixed(1)}</span>`}</td></tr>`; }).join("") + `</table></div>`;
   const cols = Object.entries(d.colours);
   if (cols.length) h += `<table style="margin-top:10px"><tr><th>Colour</th>${Object.keys(cols[0][1]).map((t) => `<th class="n">T${t}</th>`).join("")}</tr>` +
     cols.map(([c, by]) => `<tr><td>${esc(c)} <span class="hint">${d.pips[c] || 0} pips</span></td>${Object.values(by).map((v) => `<td class="n">${pct(v, 0)}</td>`).join("")}</tr>`).join("") + `</table>`;
@@ -902,25 +906,70 @@ function stallDelta(r) {
   const bits = Object.keys(STALL_NAMES).filter((k) => Math.abs((b[k] || 0) - (a[k] || 0)) >= 0.05).map((k) => `${esc(STALL_NAMES[k])}: ${(a[k] || 0).toFixed(2)} → ${(b[k] || 0).toFixed(2)} turns per game`);
   return bits.length ? `<p class="hint">Stalled turns: ${bits.join("; ")}.</p>` : "";
 }
-async function judgeSwaps(plan) {
+const SIM_SURE = { clear: "clearly better", likely: "probably better", unclear: "can't tell yet" };
+function engNums(r) { return `${pts(r.win_gain)} won <span class="hint">±${(196 * r.win_se).toFixed(1)}</span> · progress ${pts(r.gain)} <span class="hint">±${(196 * r.se).toFixed(1)}, ${r.games} games</span>`; }
+async function judgeSwaps(o) {
+  const { plan, meta, adds } = o;
   const el = $("engjudge"); if (!el) return;
+  const T = meta.turn;
   el.innerHTML = `<p class="hint">Playing each swap under the full rules…</p>`;
   const specs = plan.swaps.map((s) => ({ label: s.add + " for " + s.cut, add: [s.add], cut: [s.cut] }));
-  const { results, engine, turn } = await engineVariants(specs);
-  if (!results.length) { el.innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
-  const T = turn;
-  const keep = plan.swaps.filter((s) => { const r = results.find((x) => x.add[0] === s.add && x.cut[0] === s.cut); return !r || r.verdict !== "worse"; });
-  let h = `<div class="scroll"><table>${ENG_HEAD(T)}${results.map((r) => engRow(r, T)).join("")}</table></div><p class="hint">Progress: average share of the way to lethal by turn ${T} (1 for a win). ${engineName(engine)}.</p>`;
-  el.innerHTML = h + `<p class="hint">Checking the engine-checked list as a whole…</p>`;
-  const fin = keep.length ? parseOut(await call(0, { req: analysisReq("engine_list", { swaps: keep }) })) : null;
+  const first = await engineVariants(specs);
+  if (!first.results.length) { el.innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  const engine = first.engine;
+  const rows = plan.swaps.map((s) => ({ sim: s, eng: first.results.find((x) => x.add[0] === s.add && x.cut[0] === s.cut), tried: [], alt: null }));
+  const failed = rows.filter((r) => r.eng && r.eng.verdict !== "better");
+  const render = (busy) => {
+    let h = `<div class="swaps">` + rows.map((r) => {
+      const s = r.sim, e = r.eng;
+      const simTxt = `simulator ${pts(s.gain - Math.max(0, s.cut_value || 0))} <span class="hint">±${s.se != null ? (196 * s.se).toFixed(1) : "?"}</span>${s.sure ? ` · ${SIM_SURE[s.sure]}` : ""}`;
+      let decision;
+      if (!e) decision = `<span class="tag">not tested</span>`;
+      else if (e.verdict === "better") decision = `<span class="tag">kept: both agree</span>`;
+      else if (r.alt) decision = `<span class="tag">replaced</span>`;
+      else if (busy && failed.includes(r)) decision = `<span class="tag">looking for another swap…</span>`;
+      else if (e.verdict === "worse") decision = `<span class="tag warn">dropped: worse in the engine</span>`;
+      else decision = `<span class="tag">kept on the simulator's evidence</span>`;
+      let sub = e ? `<div class="sub">rules engine: ${verdictTag(e.verdict)} ${engNums(e)}</div>` : "";
+      if (r.alt) sub += `<div class="sub">→ instead ${chip(r.alt.add[0], "in")} for ${chip(r.alt.cut[0], "out")}: ${verdictTag(r.alt.verdict)} ${engNums(r.alt)}</div>`;
+      const others = r.tried.filter((t) => t !== r.alt);
+      if (others.length) sub += `<div class="sub">also tried: ${others.map((t) => `${esc(t.label)} (${t.verdict === "worse" ? "worse" : "no clear difference"})`).join("; ")}</div>`;
+      if (!busy && failed.includes(r) && !r.alt && !r.tried.length) sub += `<div class="sub">no other swap fits this slot within your limits</div>`;
+      return `<div class="swap"><div><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")} ${decision}</div><div class="sub">${simTxt}</div>${sub}</div></div>`;
+    }).join("") + `</div><p class="hint">Won: games per 100 won by turn ${T}. Progress: average share of the way to lethal by turn ${T} (1 for a win); the engine's verdict is on progress. ${engineName(engine)}.</p>`;
+    return h;
+  };
+  el.innerHTML = render(failed.length > 0) + (failed.length ? `<p class="hint">Looking for other swaps for ${failed.length} slot${failed.length > 1 ? "s" : ""}…</p>` : "");
+  if (failed.length) {
+    const cand = parseOut(await call(0, { req: analysisReq("refine_candidates", { meta, plan, adds: adds || [], failed: failed.map((r) => ({ add: r.sim.add, cut: r.sim.cut })), objective: $("objective").value, tries: 4 }) }));
+    const lists = (cand && cand.candidates) || [];
+    const n = nW();
+    // one slot per worker at a time; each tries its candidates in order and stops at the first clearly better one
+    const jobs = lists.map((c, i) => ({ c, row: failed[i] })).filter((j) => j.c.specs.length);
+    for (let k = 0; k < jobs.length; k += n) {
+      const batch = jobs.slice(k, k + n);
+      const outs = await Promise.all(batch.map((j, w) => call(w, { req: analysisReq("engine_variants", { specs: j.c.specs, stop_on: "better" }) }).then(parseOut)));
+      outs.forEach((out, w) => { const row = batch[w].row; row.tried = (out && out.results) || []; row.alt = row.tried.find((t) => t.verdict === "better") || null; });
+      el.innerHTML = render(k + n < jobs.length);
+    }
+  }
+  const final = rows.filter((r) => r.eng && (r.eng.verdict === "better" || r.alt || r.eng.verdict !== "worse"))
+    .map((r) => r.alt ? { add: r.alt.add[0], cut: r.alt.cut[0] } : { add: r.sim.add, cut: r.sim.cut });
+  let h = render(false);
+  el.innerHTML = h + (final.length ? `<p class="hint">Checking the final ${final.length} swaps together…</p>` : "");
+  const fin = final.length ? parseOut(await call(0, { req: analysisReq("engine_list", { swaps: final }) })) : null;
   if (fin && fin.games) {
-    const left = plan.swaps.length - keep.length;
-    h += `<div class="big">${pts(fin.win_gain)} <small>games won by turn ${T} with the ${keep.length} swap${keep.length > 1 ? "s" : ""} the engine kept (±${(196 * fin.win_se).toFixed(1)}, ${fin.games} paired games${left ? `, ${left} left out` : ""}) · progress ${pts(fin.gain)} ±${(196 * fin.se).toFixed(1)}</small></div>` + stallDelta(fin);
-    if (fin.deck_text) h += `<button class="ghost" id="useeng" type="button">Put the engine-checked list in the decklist box</button>`;
-  } else if (!keep.length) h += `<p class="lead">The engine found every swap worse under the full rules: keep your list.</p>`;
+    const changed = rows.filter((r) => r.alt).length, dropped = rows.filter((r) => r.eng && r.eng.verdict === "worse" && !r.alt).length;
+    h += `<div class="big">${pts(fin.win_gain)} <small>games won by turn ${T} with the final ${final.length} swap${final.length > 1 ? "s" : ""} under the full rules (±${(196 * fin.win_se).toFixed(1)}, ${fin.games} paired games${changed ? `, ${changed} replaced` : ""}${dropped ? `, ${dropped} dropped` : ""}) · progress ${pts(fin.gain)} ±${(196 * fin.se).toFixed(1)}</small></div>` + stallDelta(fin);
+    if (fin.verdict === "worse") h += `<p class="warn">Together these swaps come out worse under the full rules: try "Search combinations" above, or keep your list.</p>`;
+    o.final_text = fin.deck_text;
+    o.final_swaps = final;
+    h += `<p class="hint">The "Optimized list" buttons below now use this final list.</p>`;
+    const pre = $("optlist"); if (pre && fin.deck_text) pre.textContent = fin.deck_text;
+  } else if (!final.length) h += `<p class="lead">No swap held up under the full rules: keep your list.</p>`;
   el.innerHTML = h;
-  if (fin && fin.deck_text) $("useeng").onclick = () => { $("deck").value = fin.deck_text; store("deck", fin.deck_text); $("status").textContent = "The engine-checked list is in the decklist box."; };
-  CSV.engine_swaps = [["change", "verdict", "win_gain_points", "win_pm95", "progress_gain_points", "progress_pm95", "games"], ...results.map((r) => [r.label, r.verdict, (100 * r.win_gain).toFixed(2), (196 * r.win_se).toFixed(2), (100 * r.gain).toFixed(2), (196 * r.se).toFixed(2), r.games])];
+  CSV.engine_swaps = [["add", "cut", "sim_gain_points", "engine_verdict", "engine_win_gain_points", "engine_progress_gain_points", "games", "replaced_by"],
+    ...rows.map((r) => [r.sim.add, r.sim.cut, (100 * (r.sim.gain - Math.max(0, r.sim.cut_value || 0))).toFixed(2), r.eng ? r.eng.verdict : "", r.eng ? (100 * r.eng.win_gain).toFixed(2) : "", r.eng ? (100 * r.eng.gain).toFixed(2) : "", r.eng ? r.eng.games : "", r.alt ? r.alt.label : ""])];
 }
 async function runEngineMana() {
   const btn = $("engmana"); btn.disabled = true;
@@ -1068,11 +1117,11 @@ function drawOptimize(o) {
     const SURE = { clear: "clearly better", likely: "probably better", unclear: "can't tell yet" };
     h += `<p class="hint">Each swap's gain is ± its 95% range from the games played. "Can't tell yet" means the difference is within noise: more games, or the rules engine check, would settle it.</p>`;
     h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${whyTag(meta, s)}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
+    h += `<h3>Final swaps: simulator and rules engine together</h3><p class="hint">Each swap above is also played under the full rules, on the same shuffles as your list, until it's clearly better, clearly worse or clearly no different (up to 1,500 games). When the engine finds a swap worse or no different, other adds for that cut (then the same add for another cut) are tried until one is clearly better. A swap both find better is kept; one the engine finds worse is dropped.</p><div id="engjudge"><p class="hint">Waiting for the simulator's plan…</p></div>`;
     const up = (plan.upgrade_path || []).filter((x) => x.price);
-    if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table>`;
+    if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><div class="scroll"><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table></div>`;
     h += `<h3>Whole-deck search</h3><p class="hint">Plays 60 random lists built from the best adds and the least useful cards, fits what each add and cut is worth together, builds the best list on that model and checks it against the swaps above. About a minute.</p><button class="ghost" id="deeprun" type="button">Search whole lists</button><div id="deepout"></div>`;
     h += `<h3>Search combinations of these swaps</h3><p class="hint">Plays random subsets of the swaps and fits how much each swap and each pair adds, then picks the best set. Finds swaps that only work together, or that get in each other's way.</p><button class="ghost" id="combrun" type="button">Search combinations</button><div id="combout"></div>`;
-    h += `<h3>Rules engine verdict</h3><p class="hint">Each swap is played under the full rules on the same shuffles as your list, in batches, until it is clearly better, clearly worse or clearly makes no difference (up to 1,500 games). Swaps the engine finds worse are left out of the engine-checked list.</p><div id="engjudge"><p class="hint">Waiting for the simulator's plan…</p></div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button><button class="ghost" id="againopt">Keep optimizing from this list</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
   }
@@ -1106,9 +1155,9 @@ function drawOptimize(o) {
       if (d.pairs && d.pairs.length) h2 += `<p class="hint">Pairs that interact: ${d.pairs.map((p) => `${esc(p.a)} + ${esc(p.b)} (${p.effect > 0 ? "help each other" : "get in each other's way"})`).join("; ")}</p>`;
       $("combout").innerHTML = h2;
     };
-    $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
-    $("againopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "Optimizing again from the new list…"; $("run").click(); };
-    $("useopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "The optimized list is in the decklist box. Run again to analyse it."; };
+    $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(o.final_text || plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
+    $("againopt").onclick = () => { const t = o.final_text || plan.deck_text; $("deck").value = t; store("deck", t); $("status").textContent = "Optimizing again from the new list…"; $("run").click(); };
+    $("useopt").onclick = () => { const t = o.final_text || plan.deck_text; $("deck").value = t; store("deck", t); $("status").textContent = "The optimized list is in the decklist box. Run again to analyse it."; };
   }
   CSV.optimize = [["add", "cut", "estimated_gain_points", "plus_minus_95", "sureness"], ...plan.swaps.map((s) => [s.add, s.cut, (100 * s.gain).toFixed(2), s.se != null ? (196 * s.se).toFixed(2) : "", s.sure || ""])];
 }
@@ -1189,9 +1238,10 @@ async function analyze() {
           const a = sa + " " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");
           cmp = await parallelSim("compare", a, games, seed);
         }
-        drawOptimize({ meta, plan, cmp, values, adds });
-        LASTOPT = { meta, values, adds, plan };
-        if (plan.swaps.length) { say("Optimize: checking each swap with the rules engine…"); await judgeSwaps(plan); }
+        const od = { meta, plan, cmp, values, adds };
+        drawOptimize(od);
+        LASTOPT = od;
+        if (plan.swaps.length) { say("Optimize: checking each swap with the rules engine…"); await judgeSwaps(od); }
         tabState("optimize", "done");
         if (ADV) {
           const vals = Object.fromEntries(values.map((v) => [v.card, v.delta[T - 1]]));

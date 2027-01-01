@@ -337,9 +337,10 @@ def deep(ctx: Ctx, meta_d: dict, value_list: list[dict], add_list: list[dict], p
 
 
 # ============================================================================ rules-engine tests
-def engine_variants(ctx: Ctx, specs: list[dict], seed: int, max_games: int = 1500) -> dict:
+def engine_variants(ctx: Ctx, specs: list[dict], seed: int, max_games: int = 1500, stop_on: str | None = None) -> dict:
     """Play each change ({label, add: [...], cut: [...]}) against the current list with the rules engine, paired
-    and stopped once the answer is clear (enginetest.Bench.paired)."""
+    and stopped once the answer is clear (enginetest.Bench.paired). With stop_on ("better"), the specs are tried in
+    order and testing stops at the first with that verdict."""
     from .enginetest import apply
     b = ctx.bench()
     out = []
@@ -347,7 +348,63 @@ def engine_variants(ctx: Ctx, specs: list[dict], seed: int, max_games: int = 150
         new = apply(ctx.deck.main, sp.get("add") or [], sp.get("cut") or [])
         r = b.paired(new, seed=seed, max_games=max_games)
         out.append({**sp, **r})
+        if stop_on and r["verdict"] == stop_on:
+            break
     return {"kind": "engine_variants", "results": out, "engine": b.engine, "turn": b.turns}
+
+
+def refine_candidates(meta_d: dict, plan_d: dict, add_list: list[dict], failed: list[dict], objective: str = "reliable",
+                      tries: int = 4, min_gain: float = -0.01) -> dict:
+    """Other swaps to try, in the rules engine, for the simulator's swaps the engine found worse or no different.
+
+    For each failed swap (add A for cut C), in order: the next-best adds by the simulator's measure with the same cut,
+    then A for a different low-value cut. Adds and alternative cuts are shared out round-robin between the failed
+    swaps so no two try the same card, and every candidate keeps the plan's limits: Game Changers and fast mana within
+    the bracket, interaction at or above the floor, nothing the plan left out for the bracket."""
+    T = meta_d["turn"]
+    cards = {c["name"]: c for c in meta_d["cards"]}
+    flags = meta_d.get("flags") or {}
+    br = meta_d.get("bracket") or {}
+    swaps = plan_d.get("swaps") or []
+    fkeys = {(f["add"], f["cut"]) for f in failed}
+    kept = [x for x in swaps if (x["add"], x["cut"]) not in fkeys]
+    used_adds = {x["add"] for x in swaps}
+    used_cuts = {x["cut"] for x in swaps}
+    skipped = {x["card"] for x in plan_d.get("skipped") or []}
+    def gcf(name, key):
+        return 1 if (flags.get(name, {}).get(key) or (cards.get(name) or {}).get(key)) else 0
+    gc_now = sum(c["count"] for c in meta_d["cards"] if c.get("gc"))
+    fast_now = sum(c["count"] for c in meta_d["cards"] if c.get("fast"))
+    gc_cap = br.get("gc_limit")
+    fast_cap = br.get("fast_limit")
+    gc_cap = None if gc_cap is None else max(gc_cap, gc_now)
+    fast_cap = None if fast_cap is None else max(fast_cap, fast_now)
+    gc_kept = gc_now + sum(gcf(x["add"], "gc") - gcf(x["cut"], "gc") for x in kept)
+    fast_kept = fast_now + sum(gcf(x["add"], "fast") - gcf(x["cut"], "fast") for x in kept)
+    inter_kept = meta_d["interaction"] - sum(1 for x in kept if (cards.get(x["cut"]) or {}).get("interaction"))
+    floor = plan_d.get("floor", 0)
+    gains = sorted(((opt.objective_score(a["delta"][:T], objective), a["card"]) for a in add_list), reverse=True)
+    pool = [n for g, n in gains if g > min_gain and n not in used_adds and n not in skipped and n not in cards]
+    floor = plan_d.get("floor", 0)
+    alt_cuts = [c["card"] for c in plan_d.get("cuts_ranked") or [] if c["card"] not in used_cuts and c["card"] in cards
+                and not (cards[c["card"]].get("interaction") and inter_kept - 1 < floor)]
+    out = []
+    n = max(1, len(failed))
+    for i, f in enumerate(failed):
+        mine = pool[i::n]
+        cuts_mine = alt_cuts[i::n]
+        cand = [(a, f["cut"]) for a in mine[:max(0, tries - 1)]]
+        if cuts_mine:
+            cand.append((f["add"], cuts_mine[0]))
+        specs = []
+        for a, c in cand:
+            gc_ok = gc_cap is None or gc_kept + gcf(a, "gc") - gcf(c, "gc") <= gc_cap
+            fast_ok = fast_cap is None or fast_kept + gcf(a, "fast") - gcf(c, "fast") <= fast_cap
+            inter_ok = not (cards.get(c) or {}).get("interaction") or inter_kept - 1 >= floor
+            if gc_ok and fast_ok and inter_ok:
+                specs.append({"label": f"{a} for {c}", "add": [a], "cut": [c], "replaces": f"{f['add']} for {f['cut']}"})
+        out.append({"add": f["add"], "cut": f["cut"], "specs": specs})
+    return {"kind": "refine_candidates", "candidates": out}
 
 
 def engine_list(ctx: Ctx, swaps: list[dict], seed: int, max_games: int = 2000) -> dict:
@@ -625,7 +682,10 @@ def handle(req: dict) -> dict:
         return deep(ctx, req["meta"], req.get("values") or [], req.get("adds") or [], req.get("plan") or {}, games, seed,
                     req.get("objective") or "reliable", int(req.get("max_swaps", 8)))
     if step == "engine_variants":
-        return engine_variants(ctx, req.get("specs") or [], seed, int(req.get("max_games", 1500)))
+        return engine_variants(ctx, req.get("specs") or [], seed, int(req.get("max_games", 1500)), req.get("stop_on"))
+    if step == "refine_candidates":
+        return refine_candidates(req["meta"], req.get("plan") or {}, req.get("adds") or [], req.get("failed") or [],
+                                 req.get("objective") or "reliable", int(req.get("tries", 4)))
     if step == "engine_list":
         return engine_list(ctx, req.get("swaps") or [], seed, int(req.get("max_games", 2000)))
     if step == "mana_variants":
