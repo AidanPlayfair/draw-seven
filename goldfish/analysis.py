@@ -261,6 +261,95 @@ def combos(ctx: Ctx, swaps: list[dict], games: int, seed: int, objective: str = 
             "pairs": [{"a": a, "b": c, "effect": e} for e, a, c in pair_fx if abs(e) > 0.004]}
 
 
+def deep(ctx: Ctx, meta_d: dict, value_list: list[dict], add_list: list[dict], plan_d: dict, games: int, seed: int,
+         objective: str = "reliable", max_swaps: int = 8, samples: int = 0) -> dict:
+    """Whole-deck search with a surrogate model. Plays many random multi-swap lists drawn from the best adds
+    and the least valuable cards, fits how much each add and each cut changes the result (least squares), then
+    builds the best list on that model and checks it against the one-swap-at-a-time plan with more games."""
+    import random
+    T = len(value_list[0]["delta"]) if value_list else 5
+    rng = random.Random(seed)
+    flags = meta_d.get("flags") or {}
+    br = meta_d.get("bracket") or {}
+    cards = {c["name"]: c for c in meta_d["cards"]}
+    gc_now = sum(c["count"] for c in meta_d["cards"] if c.get("gc"))
+    fast_now = sum(c["count"] for c in meta_d["cards"] if c.get("fast"))
+    gc_room = (br.get("gc_limit") if br.get("gc_limit") is not None else 99) - gc_now
+    fast_room = (br.get("fast_limit") if br.get("fast_limit") is not None else 99) - fast_now
+    inter = sum(c["count"] for c in meta_d["cards"] if c.get("interaction"))
+    floor = plan_d.get("interaction_floor") or 0
+    gains = sorted(((opt.objective_score(a["delta"][:T], objective), a["card"]) for a in add_list), reverse=True)
+    add_pool = [n for g, n in gains if g > -0.01 and not (flags.get(n, {}).get("gc") and gc_room <= 0)
+                and not (flags.get(n, {}).get("fast") and fast_room <= 0)][:16]
+    vals = sorted(((opt.objective_score(v["delta"][:T], objective), v["card"]) for v in value_list), reverse=True)
+    cut_pool = [n for g, n in vals if n in cards and n not in (ctx.deck.commanders or [])
+                and not (cards[n].get("interaction") and inter <= floor)][:16]
+    if len(add_pool) < 2 or len(cut_pool) < 2:
+        return {"kind": "deep", "note": "not enough candidates"}
+    base = ctx.base(games, seed)
+
+    def variant(adds_, cuts_):
+        v = list(ctx.sim.cards)
+        for a, c in zip(adds_, cuts_):
+            if c in v:
+                v[v.index(c)] = a
+        return v
+    samples = samples or 60
+    X, y = [], []
+    for _ in range(samples):
+        k = rng.randint(1, min(max_swaps, len(add_pool), len(cut_pool)))
+        a_ = rng.sample(add_pool, k)
+        c_ = rng.sample(cut_pool, k)
+        r = ctx.run(variant(a_, c_), games, seed)
+        d = [q - p for p, q in zip(base.cumulative(), r.cumulative())]
+        X.append([1.0] + [1.0 if n in a_ else 0.0 for n in add_pool] + [1.0 if n in c_ else 0.0 for n in cut_pool])
+        y.append(opt.objective_score(d[:T], objective))
+    w = _ridge(X, y, 0.05)
+    wa = dict(zip(add_pool, w[1:1 + len(add_pool)]))
+    wc = dict(zip(cut_pool, w[1 + len(add_pool):]))
+    adds_sorted = sorted(add_pool, key=lambda n: -wa[n])
+    cuts_sorted = sorted(cut_pool, key=lambda n: -wc[n])              # least harmful to cut first
+    best_a, best_c = [], []
+    for a, c in zip(adds_sorted, cuts_sorted):
+        if len(best_a) >= max_swaps or wa[a] + wc[c] <= 0.002:
+            break
+        best_a.append(a)
+        best_c.append(c)
+    g2, s2 = games * 3, seed + 11
+    b2 = ctx.base(g2, s2)
+    out = {"kind": "deep", "samples": samples, "adds": best_a, "cuts": best_c,
+           "effects": {"adds": {n: round(wa[n], 4) for n in adds_sorted}, "cuts": {n: round(wc[n], 4) for n in cuts_sorted}}}
+    for key, (aa, cc) in (("deep", (best_a, best_c)), ("plan", ([x["add"] for x in plan_d.get("swaps", [])], [x["cut"] for x in plan_d.get("swaps", [])]))):
+        if not aa:
+            out[key] = {"gain": 0.0, "se": 0.0}
+            continue
+        r = ctx.run(variant(aa, cc), g2, s2)
+        d = [q - p for p, q in zip(b2.cumulative(), r.cumulative())]
+        out[key] = {"gain": d[T - 1], "se": opt.paired_se(b2, r)[T - 1], "score": opt.objective_score(d[:T], objective)}
+    out["deck_text"] = apply_swaps(ctx.deck, [{"add": a, "cut": c} for a, c in zip(best_a, best_c)]).to_text() if best_a else None
+    return out
+
+
+def _ridge(X, y, lam):
+    n = len(X[0])
+    A = [[sum(r[i] * r[j] for r in X) + (lam if i == j and i else 0.0) for j in range(n)] for i in range(n)]
+    b = [sum(r[i] * t for r, t in zip(X, y)) for i in range(n)]
+    for i in range(n):
+        piv = max(range(i, n), key=lambda q: abs(A[q][i]))
+        A[i], A[piv], b[i], b[piv] = A[piv], A[i], b[piv], b[i]
+        if abs(A[i][i]) < 1e-12:
+            continue
+        f = A[i][i]
+        A[i] = [x / f for x in A[i]]
+        b[i] /= f
+        for q in range(n):
+            if q != i and A[q][i]:
+                gq = A[q][i]
+                A[q] = [x - gq * z for x, z in zip(A[q], A[i])]
+                b[q] -= gq * b[i]
+    return b
+
+
 def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int) -> dict:
     base = ctx.base(games, seed)
     cards = list(ctx.sim.cards)
@@ -376,6 +465,9 @@ def handle(req: dict) -> dict:
         return values(ctx, req.get("names") or [], games, seed)
     if step == "adds":
         return adds(ctx, req.get("names") or [], req.get("replace"), games, seed)
+    if step == "deep":
+        return deep(ctx, req["meta"], req.get("values") or [], req.get("adds") or [], req.get("plan") or {}, games, seed,
+                    req.get("objective") or "reliable", int(req.get("max_swaps", 8)))
     if step == "combos":
         return combos(ctx, req.get("swaps") or [], games, seed, req.get("objective") or "reliable")
     if step == "plan":

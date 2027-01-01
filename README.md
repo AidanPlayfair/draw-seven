@@ -279,6 +279,10 @@ For resilience, optimise with opponents interacting (above).
   what the opponents answered).
 * **Why this swap**: each swap says why the cut goes (never part of a win, or no measurable difference) and
   what the add does.
+* **Whole-deck search**: plays 60 random lists built from the best adds and least useful cards, fits what
+  each add and cut is worth together (a surrogate model), builds the best list on it and checks it against the
+  one-swap-at-a-time plan. On Tannuk (300 games a list, checked on fresh shuffles) it found +11.3 ±2.5 points
+  where the plan found +4.4 ±2.2.
 * **Search combinations of these swaps**: plays random subsets of the planned swaps, fits what each swap and
   each pair adds, and picks the best set (swaps that only work together, or get in each other's way).
 * **Keep optimizing from this list**: runs the whole analysis again on the optimized list (repeat to climb).

@@ -952,6 +952,7 @@ function drawOptimize(o) {
     h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${whyTag(meta, s)}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
     const up = (plan.upgrade_path || []).filter((x) => x.price);
     if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table>`;
+    h += `<h3>Whole-deck search</h3><p class="hint">Plays 60 random lists built from the best adds and the least useful cards, fits what each add and cut is worth together, builds the best list on that model and checks it against the swaps above. About a minute.</p><button class="ghost" id="deeprun" type="button">Search whole lists</button><div id="deepout"></div>`;
     h += `<h3>Search combinations of these swaps</h3><p class="hint">Plays random subsets of the swaps and fits how much each swap and each pair adds, then picks the best set. Finds swaps that only work together, or that get in each other's way.</p><button class="ghost" id="combrun" type="button">Search combinations</button><div id="combout"></div>`;
     h += `<h3>Check the swaps with the rules engine</h3><p class="hint">Plays the old and new lists under the full rules (same shuffles) to see if the simulator's gain holds up. Slow: 60 games each.</p><button class="ghost" id="engswap" type="button">Check swaps with the rules engine</button><div id="engswapout"></div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button><button class="ghost" id="againopt">Keep optimizing from this list</button></div>`;
@@ -966,6 +967,17 @@ function drawOptimize(o) {
   if (inter.length) h += `<h3>Interaction kept (${inter.length})</h3><div class="chips">${inter.map((c) => chip(c.name, plan.swaps.some((s) => s.cut === c.name) ? "out" : "")).join("")}</div>`;
   $("r-optimize").innerHTML = h;
   if (plan.swaps.length) {
+    $("deeprun").onclick = async () => {
+      $("deeprun").disabled = true; $("deepout").innerHTML = `<p class="hint">Playing 60 random lists…</p>`;
+      const d = parseOut(await call(0, { req: analysisReq("deep", { meta, values, adds: o.adds || [], plan, objective: $("objective").value, max_swaps: +$("maxswaps").value || 8 }) }));
+      $("deeprun").disabled = false;
+      if (!d || !d.deep) { $("deepout").innerHTML = `<p class="warn">${esc((d && d.note) || lastErr())}</p>`; return; }
+      let h2 = `<p>Best list from the model: <b>${pts(d.deep.gain)}</b> <span class="hint">±${(196 * d.deep.se).toFixed(1)}</span> · the swaps above: ${pts(d.plan.gain)} <span class="hint">±${(196 * d.plan.se).toFixed(1)}</span></p>`;
+      if (d.adds.length) h2 += `<div class="swaps">${d.adds.map((a, i) => `<div class="swap"><div>${chip(a, "in")}<span class="arrow">for</span>${chip(d.cuts[i], "out")}</div></div>`).join("")}</div>`;
+      if (d.deck_text) h2 += `<button class="ghost" id="usedeep" type="button">Put this list in the decklist box</button>`;
+      $("deepout").innerHTML = h2;
+      if (d.deck_text) $("usedeep").onclick = () => { $("deck").value = d.deck_text; store("deck", d.deck_text); };
+    };
     $("combrun").onclick = async () => {
       $("combrun").disabled = true; $("combout").innerHTML = `<p class="hint">Playing subsets of the swaps…</p>`;
       const d = parseOut(await call(0, { req: analysisReq("combos", { swaps: plan.swaps, objective: $("objective").value }) }));
@@ -1068,7 +1080,7 @@ async function analyze() {
           const a = sa + " " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");
           cmp = await parallelSim("compare", a, games, seed);
         }
-        drawOptimize({ meta, plan, cmp, values }); tabState("optimize", "done");
+        drawOptimize({ meta, plan, cmp, values, adds }); tabState("optimize", "done");
         if (ADV) {
           const vals = Object.fromEntries(values.map((v) => [v.card, v.delta[T - 1]]));
           const again = await one(0, "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked, values: vals, request: ASK });

@@ -1,0 +1,82 @@
+"""Leave-one-out card values under the rules engine, as training labels for the keep-or-cut model.
+
+    python3 tools/engine_loo.py --archidekt corpus/archidekt --decks 60 --games 40 --workers 2 --out bench/loo/engine.jsonl
+
+For each deck, every nonland card is taken out (replaced by nothing) and the deck is played on the same shuffles
+as the full list, with opponents interacting ('typical'), so removal and protection count. The value is the drop
+in average progress toward lethal by turns 6 and 8 (smoother than win/loss at this many games)."""
+
+import argparse
+import json
+import os
+import random
+import sys
+import time
+from multiprocessing import Pool
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from goldfish.rules import run_games  # noqa: E402
+from goldfish.rules import carddata  # noqa: E402
+
+DISRUPT = 0.25
+
+
+def score(r):
+    return (r.progress_by_turn[5] + r.progress_by_turn[7]) / 2
+
+
+def one_deck(job):
+    d, games, seed = job
+    main = [c["name"] for c in d["cards"] if not c.get("deleted") and c["name"] not in d["commanders"] for _ in range(c.get("q", 1))]
+    cmd = d["commanders"]
+    kw = dict(games=games, turns=8, seed=seed, opponents=3, life=40, draw_first=True, disruption=DISRUPT, search=False)
+    t0 = time.time()
+    base = score(run_games(main, cmd, **kw))
+    out = {}
+    for n in sorted(set(main)):
+        cd = carddata.card_def(n)
+        if cd is None or "land" in cd.types:
+            continue
+        v = list(main)
+        v[v.index(n)] = "__empty__"
+        v = [x for x in v if x != "__empty__"] + ["Wastes"]          # keep the count: a blank colourless land slot
+        out[n] = round(base - score(run_games(v, cmd, **kw)), 4)
+    return {"id": d.get("id"), "commanders": cmd, "bracket": d.get("bracket"), "base": round(base, 4), "values": out,
+            "games": games, "seconds": round(time.time() - t0)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--archidekt", required=True)
+    ap.add_argument("--decks", type=int, default=60)
+    ap.add_argument("--games", type=int, default=40)
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--out", default=os.path.join(ROOT, "bench", "loo", "engine.jsonl"))
+    a = ap.parse_args()
+    files = sorted(os.listdir(a.archidekt))
+    random.Random(11).shuffle(files)
+    done = set()
+    if os.path.exists(a.out):
+        done = {json.loads(l)["id"] for l in open(a.out)}
+    decks = []
+    for f in files:
+        try:
+            d = json.load(open(os.path.join(a.archidekt, f)))
+        except ValueError:
+            continue
+        if d.get("id") in done or d.get("bracket") not in (2, 3, 4) or sum(c.get("q", 1) for c in d.get("cards", [])) < 95:
+            continue
+        decks.append(d)
+        if len(decks) >= a.decks:
+            break
+    with Pool(a.workers) as pool, open(a.out, "a") as f:
+        for i, r in enumerate(pool.imap_unordered(one_deck, [(d, a.games, 7) for d in decks])):
+            f.write(json.dumps(r) + "\n")
+            f.flush()
+            print(f"{i + 1}/{len(decks)} {r['commanders']} {r['seconds']}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()
