@@ -437,4 +437,6 @@ Card data from [Scryfall](https://scryfall.com/docs/api), combos from
 python -m unittest discover -s tests -t .
 ```
 
-MIT licensed. Not affiliated with Wizards of the Coast or any of the sites above.
+Copyright (c) 2026 Aidan Playfair. Licensed under the GNU General Public License v3 or later (see LICENSE); earlier
+versions were MIT. Card effects are partly translated from [Forge](https://github.com/Card-Forge/forge)'s card scripts
+(GPL-3). Not affiliated with Wizards of the Coast or any of the sites above.

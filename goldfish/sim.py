@@ -26,6 +26,25 @@ from .profile import finds_match, Kit, Profile
 EMPTY = "(empty slot)"
 
 
+_COLOR_KIND = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def _kind_ok(c, kind) -> bool:
+    """Whether a card meets a cheat's limit: a creature or card type, a colour, multicoloured or colourless."""
+    if not kind:
+        return True
+    if kind in _COLOR_KIND:
+        return _COLOR_KIND[kind] in (c.colors or "")
+    if kind == "multicolored":
+        return len(c.colors or "") > 1
+    if kind == "colorless":
+        return not c.colors
+    if kind == "historic":
+        tl = c.type_line.lower()
+        return "legendary" in tl or "artifact" in tl or "saga" in tl
+    return kind in c.type_line.lower()
+
+
 @dataclass
 class Result:
     games: int
@@ -2558,7 +2577,7 @@ class Simulator:
         if where == "hand":
             pool = [self.card[n] for n in set(hand) if self.card.get(n) is not None and self.card[n].is_type("creature")
                     and cast[n] < hand.count(n) and n != "__cmd__"
-                    and (not kind or kind in self.card[n].type_line.lower())
+                    and _kind_ok(self.card[n], kind)
                     and (max_mv is None or self.card[n].mv <= max_mv)]
         elif where == "graveyard":
             if any(n in self._gy_tutors and cast[n] for n in hand) or any(n in self._gy_tutors for n in hand):
@@ -2569,7 +2588,8 @@ class Simulator:
             else:
                 return None
         else:
-            pool = [c for c in self._big if cast[self._dn.get(c.name, c.name)] == 0 and self._dn.get(c.name, c.name) not in hand]
+            pool = [c for c in self._big if cast[self._dn.get(c.name, c.name)] == 0 and self._dn.get(c.name, c.name) not in hand
+                    and _kind_ok(c, kind) and (max_mv is None or c.mv <= max_mv)]
         if not pool:
             return None
         return max(pool, key=lambda c: (c.power or 0) + 3 * bool(self._battle.get(c.name)) + 5 * bool(self._etb.get(c.name)))
