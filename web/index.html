@@ -967,10 +967,7 @@ function drawMull(d) {
   h += `<p class="lead">${esc(best.rule)}</p>`;
   h += hbars(d.rules.slice(0, 14).map((r, i) => ({ label: esc(r.rule), value: r.result.by_turn[T - 1], text: pct(r.result.by_turn[T - 1]), cls: i === 0 ? "" : "soft" })));
   h += `<details><summary>Use it in your profile</summary><pre>[mulligan]\nmin_lands = ${best.min_lands}\nmax_lands = ${best.max_lands}\nkeep_score = ${best.keep7}\nmulligans = ${best.mulligans}</pre></details>`;
-  h += `<h3>Opening hands under the full rules</h3><p class="hint">Plays about 2,000 rules-engine games keeping any seven, and more taking a mulligan, then finds which sevens beat a mulligan: by land count and cheap spells. The rule it learns is checked against the engine's own keep rule on fresh games.</p>
-    <button class="ghost" id="engmull" type="button">Learn keep rules with the rules engine</button><div id="engmullout"></div>`;
   $("r-mulligan").innerHTML = h;
-  $("engmull").onclick = runEngineMull;
   CSV.mulligan = [["rule", "mulligans", "keep_score", "min_lands", "max_lands", ...best.result.by_turn.map((_, i) => `by_T${i + 1}`)],
     ...d.rules.map((r) => [r.rule, r.mulligans, r.keep7, r.min_lands, r.max_lands, ...r.result.by_turn.map((x) => x.toFixed(4))])];
 }
@@ -1292,7 +1289,10 @@ function addHandCheck() {
   $("r-mulligan").insertAdjacentHTML("beforeend", `<div id="handcheck"><h3>Keep or mulligan?</h3>
     <p class="hint">Deal a seven, or type your own (one card per line). The simulator plays that exact hand against a fresh seven.</p>
     <textarea id="handin" rows="4" placeholder="Leave empty to deal one at random"></textarea>
-    <p><button id="handbtn" class="ghost">Check this hand</button></p><div id="handout"></div></div>`);
+    <p><button id="handbtn" class="ghost">Check this hand</button></p><div id="handout"></div></div>
+    <div id="engmullbox"><h3>Opening hands under the full rules</h3><p class="hint">Plays about 2,000 rules-engine games keeping any seven, and more taking a mulligan, then finds which sevens beat a mulligan: by land count and cheap spells. The rule it learns is checked against the engine's own keep rule on fresh games.</p>
+    <button class="ghost" id="engmull" type="button">Learn keep rules with the rules engine</button><div id="engmullout"></div></div>`);
+  $("engmull").onclick = runEngineMull;
   $("handbtn").onclick = async () => {
     $("handout").innerHTML = '<p class="hint">Playing it out…</p>';
     const typed = $("handin").value.split("\n").map((x) => x.replace(/^\d+x?\s+/, "").trim()).filter(Boolean);
