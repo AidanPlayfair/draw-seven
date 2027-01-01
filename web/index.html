@@ -952,6 +952,7 @@ function drawOptimize(o) {
     h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${whyTag(meta, s)}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
     const up = (plan.upgrade_path || []).filter((x) => x.price);
     if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table>`;
+    h += `<h3>Search combinations of these swaps</h3><p class="hint">Plays random subsets of the swaps and fits how much each swap and each pair adds, then picks the best set. Finds swaps that only work together, or that get in each other's way.</p><button class="ghost" id="combrun" type="button">Search combinations</button><div id="combout"></div>`;
     h += `<h3>Check the swaps with the rules engine</h3><p class="hint">Plays the old and new lists under the full rules (same shuffles) to see if the simulator's gain holds up. Slow: 60 games each.</p><button class="ghost" id="engswap" type="button">Check swaps with the rules engine</button><div id="engswapout"></div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button><button class="ghost" id="againopt">Keep optimizing from this list</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
@@ -965,6 +966,16 @@ function drawOptimize(o) {
   if (inter.length) h += `<h3>Interaction kept (${inter.length})</h3><div class="chips">${inter.map((c) => chip(c.name, plan.swaps.some((s) => s.cut === c.name) ? "out" : "")).join("")}</div>`;
   $("r-optimize").innerHTML = h;
   if (plan.swaps.length) {
+    $("combrun").onclick = async () => {
+      $("combrun").disabled = true; $("combout").innerHTML = `<p class="hint">Playing subsets of the swaps…</p>`;
+      const d = parseOut(await call(0, { req: analysisReq("combos", { swaps: plan.swaps, objective: $("objective").value }) }));
+      $("combrun").disabled = false;
+      if (!d || !d.best) { $("combout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+      let h2 = `<p>Best set (${d.subsets} subsets tried): <b>${pts(d.best_gain)}</b> <span class="hint">±${(196 * d.best_se).toFixed(1)}</span> vs all swaps ${pts(d.all_gain)} <span class="hint">±${(196 * d.all_se).toFixed(1)}</span></p>`;
+      if (d.dropped && d.dropped.length) h2 += `<p class="hint">Leave out: ${d.dropped.map((n) => chip(n, "out")).join(" ")}</p>`;
+      if (d.pairs && d.pairs.length) h2 += `<p class="hint">Pairs that interact: ${d.pairs.map((p) => `${esc(p.a)} + ${esc(p.b)} (${p.effect > 0 ? "help each other" : "get in each other's way"})`).join("; ")}</p>`;
+      $("combout").innerHTML = h2;
+    };
     $("engswap").onclick = async () => {
       $("engswap").disabled = true; $("engswapout").innerHTML = `<p class="hint">Playing both lists under the full rules…</p>`;
       const a = simArgs().join(" ") + " --games 60 " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");

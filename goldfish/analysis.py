@@ -193,6 +193,74 @@ def values(ctx: Ctx, names: list[str], games: int, seed: int) -> dict:
     return {"kind": "values", "base": ctx.base(games, seed).cumulative(), "games": games, "values": out}
 
 
+def combos(ctx: Ctx, swaps: list[dict], games: int, seed: int, objective: str = "reliable", rounds: int = 0) -> dict:
+    """Whole-list search over the planned swaps: play random subsets of them, fit how much each swap and each
+    pair of swaps adds (least squares on the subsets' results), and pick the best subset. Catches swaps that
+    only work together, or that get in each other's way, which one-at-a-time tests miss."""
+    import random
+    k = len(swaps)
+    if k < 2:
+        return {"kind": "combos", "best": [s["add"] for s in swaps], "note": "nothing to combine"}
+    rng = random.Random(seed)
+    base = ctx.base(games, seed)
+
+    def variant(mask):
+        v = list(ctx.sim.cards)
+        for i, s in enumerate(swaps):
+            if mask[i] and s["cut"] in v:
+                v[v.index(s["cut"])] = s["add"]
+        return v
+    rounds = rounds or min(40, 4 * k + 8)
+    rows = []
+    masks = [tuple(1 for _ in range(k))] + [tuple(int(rng.random() < 0.5) for _ in range(k)) for _ in range(rounds - 1)]
+    for m in masks:
+        r = ctx.run(variant(m), games, seed)
+        d = [y - x for x, y in zip(base.cumulative(), r.cumulative())]
+        rows.append((m, opt.objective_score(d, objective)))
+    # features: each swap, plus each pair (ridge regression, solved with plain Python)
+    pairs = [(i, j) for i in range(k) for j in range(i + 1, k)] if k <= 8 else []
+    def feats(m):
+        return [1.0] + [float(x) for x in m] + [float(m[i] and m[j]) for i, j in pairs]
+    X = [feats(m) for m, _ in rows]
+    y = [v for _, v in rows]
+    n = len(X[0])
+    lam = 0.02
+    A = [[sum(X[r][i] * X[r][j] for r in range(len(X))) + (lam if i == j and i else 0) for j in range(n)] for i in range(n)]
+    b = [sum(X[r][i] * y[r] for r in range(len(X))) for i in range(n)]
+    for i in range(n):                                  # Gauss-Jordan
+        piv = max(range(i, n), key=lambda r: abs(A[r][i]))
+        A[i], A[piv], b[i], b[piv] = A[piv], A[i], b[piv], b[i]
+        if abs(A[i][i]) < 1e-12:
+            continue
+        f = A[i][i]
+        A[i] = [x / f for x in A[i]]
+        b[i] /= f
+        for r in range(n):
+            if r != i and A[r][i]:
+                g = A[r][i]
+                A[r] = [x - g * z for x, z in zip(A[r], A[i])]
+                b[r] -= g * b[i]
+    w = b
+    best_m, best_v = None, -1e9
+    import itertools
+    for m in itertools.product((0, 1), repeat=k) if k <= 12 else masks:
+        v = sum(a * c for a, c in zip(feats(m), w))
+        if v > best_v:
+            best_m, best_v = m, v
+    rb = ctx.run(variant(best_m), games * 2, seed + 7)
+    ra = ctx.run(variant(masks[0]), games * 2, seed + 7)
+    b2 = ctx.base(games * 2, seed + 7)
+    d_best = [y - x for x, y in zip(b2.cumulative(), rb.cumulative())]
+    d_all = [y - x for x, y in zip(b2.cumulative(), ra.cumulative())]
+    T = len(d_best)
+    pair_fx = sorted(((w[1 + k + p], swaps[i]["add"], swaps[j]["add"]) for p, (i, j) in enumerate(pairs)), key=lambda t: -abs(t[0]))[:5]
+    return {"kind": "combos", "best": [swaps[i]["add"] for i in range(k) if best_m[i]],
+            "dropped": [swaps[i]["add"] for i in range(k) if not best_m[i]],
+            "best_gain": d_best[T - 1], "best_se": opt.paired_se(b2, rb)[T - 1],
+            "all_gain": d_all[T - 1], "all_se": opt.paired_se(b2, ra)[T - 1], "subsets": len(rows),
+            "pairs": [{"a": a, "b": c, "effect": e} for e, a, c in pair_fx if abs(e) > 0.004]}
+
+
 def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int) -> dict:
     base = ctx.base(games, seed)
     cards = list(ctx.sim.cards)
@@ -308,6 +376,8 @@ def handle(req: dict) -> dict:
         return values(ctx, req.get("names") or [], games, seed)
     if step == "adds":
         return adds(ctx, req.get("names") or [], req.get("replace"), games, seed)
+    if step == "combos":
+        return combos(ctx, req.get("swaps") or [], games, seed, req.get("objective") or "reliable")
     if step == "plan":
         p = plan(req["meta"], req.get("values") or [], req.get("adds") or [], req.get("min_interaction"),
                  int(req.get("max_swaps", 8)), keep=set(req.get("keep") or ()), objective=req.get("objective") or "reliable")

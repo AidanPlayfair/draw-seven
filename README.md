@@ -279,6 +279,8 @@ For resilience, optimise with opponents interacting (above).
   what the opponents answered).
 * **Why this swap**: each swap says why the cut goes (never part of a win, or no measurable difference) and
   what the add does.
+* **Search combinations of these swaps**: plays random subsets of the planned swaps, fits what each swap and
+  each pair adds, and picks the best set (swaps that only work together, or get in each other's way).
 * **Keep optimizing from this list**: runs the whole analysis again on the optimized list (repeat to climb).
 * **Version history**: every changed list you run is saved in your browser with its result and what changed;
   load any earlier version back.
