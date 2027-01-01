@@ -76,7 +76,8 @@ class Ctx:
 
     def sim_opts(self):
         opt.SIM_OPTS.clear()
-        opt.SIM_OPTS.update(fmt=self.sim.fmt, on_play=self.sim.on_play, extra_hand=self.sim.extra_hand)
+        opt.SIM_OPTS.update(fmt=self.sim.fmt, on_play=self.sim.on_play, extra_hand=self.sim.extra_hand,
+                            disruption=self.sim.disruption)
 
     def base(self, games, seed):
         key = (games, seed)

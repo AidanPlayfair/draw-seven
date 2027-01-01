@@ -67,6 +67,11 @@ def take_turn(g):
         p.drawn_turn = 0
     end_effects(g, "next")
     untap_step(g)
+    if g.disruption:
+        for op in g.alive_opps():
+            held = g.answers.setdefault(op.id, [])
+            if len(held) < 2 and g.rng.random() < g.disruption:
+                held.append("counter" if g.rng.random() < 0.4 else "removal")
     from .keywords import upkeep
     g.phase = "Upkeep"
     upkeep(g)
@@ -168,6 +173,8 @@ def combat(g):
     g.flush_triggers()
     if g.won or g.lost:
         return
+    if g.disruption:
+        opponent_removal(g)
     g.ai.before_attacks(g)
     g.phase = "Declare Attackers"
     attackers = g.ai.choose_attackers(g)
@@ -215,6 +222,28 @@ def combat(g):
         o.attacking = False
         o.defending = None
     end_effects(g, "combat")
+
+
+def opponent_removal(g):
+    """Opponents holding removal use it on your best creature or planeswalker before attacks."""
+    from .core import kw_has
+    for op in g.alive_opps():
+        held = g.answers.get(op.id) or []
+        if "removal" not in held:
+            continue
+        targets = [o for o in g.battlefield if o.controller is g.me and g.ch(o).types & {"creature", "planeswalker"}
+                   and not kw_has(g.ch(o), "Hexproof") and not kw_has(g.ch(o), "Shroud")]
+        if not targets:
+            continue
+        best = max(targets, key=lambda o: (g.ai.value(g, o) if g.ai else 0) + (g.ch(o).power or 0))
+        held.remove("removal")
+        g.say("opponent removes", best.name)
+        if kw_has(g.ch(best), "Indestructible"):
+            g.move(best, "Exile", cause="removal")
+        else:
+            g.move(best, "Graveyard", cause="removal")
+        g.sba()
+        g.flush_triggers()
 
 
 def _hit(g, o):

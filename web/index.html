@@ -207,6 +207,8 @@
       <label class="check"><input type="checkbox" id="nomull"> No mulligans</label>
       <label class="check"><input type="checkbox" id="auto" checked> Count every winning combo Commander Spellbook finds</label>
       <label class="check"><input type="checkbox" id="nocolors"> Don't check coloured mana</label>
+      <label for="disrupt">Opponents interact <span class="hint">— removal and counterspells that can stop a win; your counterspells and protection spells fight back</span></label>
+      <select id="disrupt"><option value="none">No (goldfish)</option><option value="light">Light (casual pods)</option><option value="typical">Typical</option><option value="heavy">Heavy (cEDH)</option></select>
     </div>
 
     <div class="pane on" id="pane-analyze">
@@ -584,7 +586,7 @@ document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setTab(t.data
 const tabState = (r, s) => { const t = document.querySelector(`.tab[data-r="${r}"]`); t.dataset.state = s; };
 
 const FIELDS = ["lopts", "lset", "lratings", "format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts",
-  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep", "objective"];
+  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep", "objective", "disrupt"];
 const CHECKS = ["lnosplash", "nomull", "auto", "nocolors", "onogc", "skipmull", "skipopt"];
 for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
@@ -619,6 +621,7 @@ function simArgs() {
   if ($("opps").value) a.push("--opponents", $("opps").value);
   if ($("playdraw").value) a.push("--" + $("playdraw").value);
   if ($("format").value) a.push("--format", $("format").value);
+  if ($("disrupt").value && $("disrupt").value !== "none") a.push("--disruption", $("disrupt").value);
   return a;
 }
 function suggestArgs() {

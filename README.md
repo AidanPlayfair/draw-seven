@@ -251,6 +251,17 @@ It prints the lines to put in your profile's `[mulligan]` section.
 
 Both commands accept `--max-price`, `--no-game-changers` and `--gc-limit`.
 
+## Opponents who interact (optional)
+
+Settings → *Opponents interact* (or `--disruption light|typical|heavy`) turns the goldfish into a game against
+opponents who answer you. Each opponent draws removal or a counterspell with some chance each turn (light 12%,
+typical 25%, heavy 45%) and holds up to two. In the simulator a win attempt is stopped while they hold more
+answers than the protection you've seen (counterspells, protection spells, hexproof and indestructible givers),
+costing a turn. In the rules engine they counter your best spells (unless you counter back from hand) and
+remove your best creature or planeswalker before combat; hexproof, shroud and indestructible work as printed.
+With it on, the optimizer values protection and redundancy instead of treating them as dead cards. The Druid
+combo deck goes from 74% to 48% (typical) and 27% (heavy) by turn 5.
+
 ## How sure a result is
 
 Card tests and swaps are played on the same shuffles, so each difference comes with a standard error from the
@@ -260,6 +271,7 @@ Swaps between one and two standard errors automatically get three times the game
 
 **What "better" means** (More settings → Optimise for, or `--objective`): *most wins by the last turn*
 (default), *earliest wins* (earlier turns count more), or *the whole curve* (every turn counts the same).
+For resilience, optimise with opponents interacting (above).
 
 ## Output: charts, CSV and share links
 

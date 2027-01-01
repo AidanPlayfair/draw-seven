@@ -15,7 +15,7 @@ from .net import FetchError
 from .profile import add_clone_slots, auto_digs, read_drains, Profile, auto_fill, load_profile
 from .formats import FORMATS, guess_format, legality_problems
 from . import engines, optimize as opt
-from .sim import EMPTY, Simulator, run_parallel, wilson
+from .sim import DISRUPTION, EMPTY, Simulator, run_parallel, wilson
 from .suggest import Filters, format_report, suggest
 from . import wincons
 from . import winstates
@@ -194,6 +194,8 @@ def _sim_for(deck, profile, db, mulligans, swap=None, args=None) -> Simulator:
             print(f"  + {note}", file=sys.stderr)
     sim = Simulator(cards, cmd, db, profile, mulligans=mulligans, fmt=fmt)
     sim.check_colors = not (args is not None and getattr(args, "no_colors", False))
+    sim.disruption = getattr(args, "disruption", None) or "none"
+    opt.SIM_OPTS["disruption"] = sim.disruption
     if args is not None and getattr(args, "draw", False):
         sim.on_play = False
     if args is not None and getattr(args, "play", False):
@@ -481,7 +483,8 @@ def cmd_engine(args):
                 last[0] = time.time()
                 print(f"  {label}: game {i}/{n}", file=sys.stderr, flush=True)
         return run_games(main, d.commanders, games=args.games, turns=T, seed=args.seed, opponents=opps, life=life,
-                         on_play=sim.on_play, draw_first=sim.fmt.multiplayer, combos=combos, cards=cards, time_limit=args.time_limit, progress=tick)
+                         on_play=sim.on_play, draw_first=sim.fmt.multiplayer, combos=combos, cards=cards, time_limit=args.time_limit, progress=tick,
+                         disruption=DISRUPTION.get(getattr(args, "disruption", "none"), 0.0))
     fast, _ = run_parallel(sim, min(2000, max(400, args.games * 4)), args.seed, args.workers)
     r = play(deck, "rules engine")
     rb = None
@@ -748,6 +751,8 @@ def build_parser():
             p.add_argument("--play", action="store_true", help="1v1: simulate going first (skip the first draw)")
             p.add_argument("--draw", action="store_true", help="1v1: simulate going second")
             p.add_argument("--opponents", type=int, help="number of opponents (default from the format)")
+            p.add_argument("--disruption", choices=["none", "light", "typical", "heavy"], default="none",
+                           help="opponents who interact: how often each draws removal or a counterspell (default none: goldfish)")
 
     p = sub.add_parser("import", help="load a deck and print it as a normalised list")
     common(p, sim=False)

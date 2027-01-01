@@ -832,6 +832,14 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
     if how == "evoke":
         o.evoked = True
     g.stack.append(item)
+    if g.disruption and not free and _opponent_counters(g, o, c):
+        g.stack.remove(item)
+        g.spells_cast_turn += 1
+        g.cast_log.append(o)
+        g.fire("SpellCast", Card=o, Activator=me)
+        g.move(o, "Graveyard", cause="countered")
+        g.say("opponent counters", o.name)
+        return True
     g.spells_cast_turn += 1
     g.cast_log.append(o)
     g.bump()
@@ -839,6 +847,36 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
     g.fire("SpellCast", Card=o, Activator=me)
     _cast_keywords(g, o, c, item)
     return True
+
+
+def _opponent_counters(g, o, c) -> bool:
+    """An opponent holding a counterspell uses it on a spell worth it, unless you counter their counter
+    with a counterspell of your own from hand (paying its cost)."""
+    if any(k in ("Split second",) for k in c.keywords) or any("can't be countered" in h.lower() for h in g.ch(o).hidden):
+        return False
+    worth = (g.ai.value(g, o) if g.ai else 0) >= 3 or o.commander or (g.ai and g.ai._combo_bonus(g, o) > 0)
+    if not worth:
+        return False
+    for op in g.alive_opps():
+        held = g.answers.get(op.id) or []
+        if "counter" not in held:
+            continue
+        held.remove("counter")
+        me = o.owner
+        for x in list(me.hand):
+            ch = spell_chain(g, x)
+            if ch and ch[0].get("_api") == "Counter":
+                cost = total_cost(g, me, x, "hand")
+                if cost is not None and can_pay_parts(g, me, cost, x, {"src": x, "me": me}) and \
+                        (not cost.mana or plan_payment(g, me, cost.mana, x) is not None):
+                    if cost.mana:
+                        pay_mana(g, me, cost.mana, x)
+                    pay_parts(g, me, cost, x, {"src": x, "me": me})
+                    g.move(x, "Graveyard", cause="counterspell")
+                    g.say("you counter their counterspell with", x.name)
+                    return False
+        return True
+    return False
 
 
 def _extra_costs(g, me, o, c, cost: Cost, how) -> dict:

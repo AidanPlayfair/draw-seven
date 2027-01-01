@@ -44,6 +44,7 @@ def _run(cards, commander, db, profile, games, seed, workers, mulligans=3, color
     if "on_play" in SIM_OPTS:
         sim.on_play = SIM_OPTS["on_play"]
     sim.extra_hand = set(SIM_OPTS.get("extra_hand", ()))
+    sim.disruption = SIM_OPTS.get("disruption", "none")
     sim.keep7, sim.keep6 = keep
     res, _ = run_parallel(sim, games, seed, workers)
     return res

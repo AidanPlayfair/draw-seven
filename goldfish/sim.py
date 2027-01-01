@@ -26,6 +26,7 @@ from .profile import finds_match, Kit, Profile
 EMPTY = "(empty slot)"
 
 
+DISRUPTION = {"none": 0.0, "light": 0.12, "typical": 0.25, "heavy": 0.45}   # answer chance per opponent per turn
 _COLOR_KIND = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 
 
@@ -960,13 +961,50 @@ class Simulator:
         dmg = self.damage_by_turn(order, hsz, self.p.max_turn) if self.p.thresholds else None
         for T in range(1, self.p.max_turn + 1):
             k = self.check_with_draw(order, hsz, T)
-            if k:
-                return T, k
-            if dmg:
+            if not k and dmg:
                 k = self._threshold_hit(dmg, T)
-                if k:
-                    return T, k
+            if k:
+                if DISRUPTION.get(self.disruption):
+                    T = self._disrupt(order, hsz, T, rng)
+                    if T is None:
+                        return None, None
+                return T, k
         return None, None
+
+    disruption = "none"
+
+    def _disrupt(self, order, hsz, T, rng):
+        """Opponents who interact (a light model): each opponent draws an answer (removal or a counterspell)
+        with some chance each turn and holds up to two. A win attempt is stopped while they hold more answers
+        than you have protection (counterspells, protection spells, hexproof/shroud/indestructible givers)
+        seen so far; a stopped attempt costs a turn and the answers used, and your protection is spent."""
+        rate = DISRUPTION[self.disruption]
+        opps = self.p.opponents or self.fmt.opponents or 1
+        held = [0] * opps
+        prot_used = 0
+        t = 1
+        while True:
+            while t <= T:
+                for i in range(opps):
+                    if held[i] < 2 and rng.random() < rate:
+                        held[i] += 1
+                t += 1
+            seen = order[: hsz + T]
+            prot = sum(1 for n in seen if self.roles.get(n, set()) & {"protection", "counterspell"}) - prot_used
+            answers = sum(held)
+            if answers <= max(0, prot):
+                return T
+            # stopped: your protection trades with answers, then one more answer stops the attempt
+            used = max(0, prot)
+            prot_used += used
+            need = used + 1
+            for i in range(opps):
+                while need and held[i]:
+                    held[i] -= 1
+                    need -= 1
+            T += 1
+            if T > self.p.max_turn:
+                return None
 
     # ------------------------------------------------------- damage (non-combo wins)
     def _kind_match(self, c, kind: str) -> bool:

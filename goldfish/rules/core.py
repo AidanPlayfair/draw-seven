@@ -234,6 +234,8 @@ class Game:
         self._active_effects = None
         self._computing = {}
         self.monarch = False
+        self.disruption = 0.0                 # chance per opponent per turn to draw an answer
+        self.answers = {}                     # opponent id -> ["counter"|"removal", ...] held (max 2)
         for n in deck:
             cd = card_def(n)
             if cd is None:
