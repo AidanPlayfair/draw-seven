@@ -523,6 +523,35 @@ def cmd_engine(args):
             print(f"    {k}: {', '.join(sorted(set(v)))}")
 
 
+def cmd_lands(args):
+    """Land-count sweep and colour odds by turn."""
+    from . import tune
+    deck = _load(args)
+    prof = _profile(args, deck)
+    if args.turns:
+        prof.max_turn = args.turns
+    db = _db(args)
+    prof.kits += _extra_kits(args, deck, prof, db)
+    mull = 0 if args.no_mulligan else prof.mulligans
+
+    def sim_for(d):
+        return _sim_for(d, prof, db, mull, args=args)
+    sweep = tune.land_sweep(deck, prof, db, sim_for, games=args.games, seed=args.seed, span=args.span)
+    odds, need = tune.colour_odds(deck, db, sim_for(deck), games=max(2000, args.games))
+    if args.json:
+        print(json.dumps({"kind": "lands", "sweep": sweep, "colours": odds, "pips": need}))
+        return
+    T = prof.max_turn
+    print(f"Land count (games set up to win by turn {T}, change vs now ± 95%):")
+    base = next(x for x in sweep if x["change"] == 0)
+    for x in sweep:
+        d = x["by_turn"][T - 1] - base["by_turn"][T - 1]
+        print(f"  {x['lands']:>3} lands  {100 * x['by_turn'][T - 1]:5.1f}%  {100 * d:+5.1f} ±{196 * x['se'][T - 1]:.1f}")
+    print("\nChance of a land for each colour by turn:")
+    for col, by in odds.items():
+        print(f"  {col} ({need.get(col, 0)} pips): " + "  ".join(f"T{t} {100 * v:.0f}%" for t, v in by.items()))
+
+
 def cmd_compare(args):
     deck = _load(args)
     prof = _profile(args, deck)
@@ -767,6 +796,11 @@ def build_parser():
     p.add_argument("--add", action="append", help="card to add (repeatable)")
     p.add_argument("--cut", action="append", help="card to cut (repeatable)")
     p.set_defaults(fn=cmd_compare)
+
+    p = sub.add_parser("lands", help="land-count sweep and colour odds by turn")
+    common(p)
+    p.add_argument("--span", type=int, default=3, help="test this many lands fewer and more")
+    p.set_defaults(fn=cmd_lands, games=2000)
 
     p = sub.add_parser("engine", help="play games with the full rules engine (Forge card scripts), next to the simulator")
     common(p)

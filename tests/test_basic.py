@@ -188,6 +188,9 @@ class TestWebPage(unittest.TestCase):
         for f in os.listdir(os.path.join(here, "goldfish")):
             if f.endswith(".py") and f != "__main__.py":
                 self.assertIn(f"goldfish/{f}", html, f"web/index.html doesn't load goldfish/{f}")
+        for f in os.listdir(os.path.join(here, "goldfish", "rules")):
+            if f.endswith(".py"):
+                self.assertIn(f"goldfish/rules/{f}", html, f"web/index.html doesn't load goldfish/rules/{f}")
 
 
 class TestDig(unittest.TestCase):

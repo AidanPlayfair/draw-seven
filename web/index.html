@@ -308,7 +308,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/rules/__init__.py", "goldfish/rules/core.py", "goldfish/rules/carddata.py", "goldfish/rules/effects.py", "goldfish/rules/actions.py", "goldfish/rules/turn.py", "goldfish/rules/ai.py", "goldfish/rules/combo.py", "goldfish/rules/run.py", "goldfish/handcheck.py", "goldfish/intent.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/tune.py", "goldfish/rules/keywords.py", "goldfish/rules/__init__.py", "goldfish/rules/core.py", "goldfish/rules/carddata.py", "goldfish/rules/effects.py", "goldfish/rules/actions.py", "goldfish/rules/turn.py", "goldfish/rules/ai.py", "goldfish/rules/combo.py", "goldfish/rules/run.py", "goldfish/handcheck.py", "goldfish/intent.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 const base = new URL(".", location.href).href;
@@ -753,11 +753,29 @@ function drawSim(d) {
   if (lt) h += `<h3>How often you'd seen each role by turn ${lt}</h3><p class="hint">Bar: games with at least one by turn ${lt}. Right: cards of that role in the deck.</p>` +
     hbars(roles.map((ro) => ({ label: esc(ro), value: (r.role_games[lt][ro] || 0) / r.games, text: `${pct((r.role_games[lt][ro] || 0) / r.games, 0)} <span class="hint">· ${d.deck_roles[ro]}</span>`, cls: "soft" })), 1);
   h += `<h3>Rules engine check</h3><p class="hint">Plays games under the full Magic rules, using <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>'s card scripts: the stack, triggers, replacement effects, layers, combat. Combos have to actually work to count: the engine searches for the line and plays it out. Much slower than the simulator, so it runs fewer games.</p>
-    <div class="row tight"><div style="flex:0 0 110px"><input id="enggames" type="number" min="20" step="20" value="120" aria-label="Engine games"></div><button class="ghost" id="engrun" type="button">Check with the rules engine</button></div><div id="engout"></div>`;
+    <div class="row tight"><div style="flex:0 0 110px"><input id="enggames" type="number" min="20" step="20" value="120" aria-label="Engine games"></div><button class="ghost" id="engrun" type="button">Check with the rules engine</button></div><div id="engout"></div>
+    <h3>Mana base check</h3><p class="hint">Win rate with fewer and more lands (basics in the colour your spells need most, replacing the spells the simulator uses least), and how often each colour is there by each turn.</p>
+    <button class="ghost" id="landrun" type="button">Test land counts</button><div id="landout"></div>`;
   $("r-sim").innerHTML = h;
   $("engrun").onclick = runEngine;
+  $("landrun").onclick = runLands;
   CSV.sim = [["section", "name", "value"], ...r.by_turn.map((v, i) => ["win_by_turn", i + 1, v.toFixed(4)]),
     ...kits.map(([k, v]) => ["first_win_line", k, (v / r.games).toFixed(4)]), ...roles.map((ro) => ["role_in_deck", ro, d.deck_roles[ro]])];
+}
+async function runLands() {
+  const btn = $("landrun"); btn.disabled = true;
+  $("landout").innerHTML = `<p class="hint">Testing land counts…</p>`;
+  const d = await one(0, "lands", simArgs().join(" ") + " --games 1500");
+  btn.disabled = false;
+  if (!d || !d.sweep) { $("landout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  const T = d.sweep[0].by_turn.length, base = d.sweep.find((x) => x.change === 0);
+  let h = `<table><tr><th>Lands</th><th class="n">By turn ${T}</th><th class="n">Change ± 95%</th></tr>` + d.sweep.map((x) => {
+    const dv = x.by_turn[T - 1] - base.by_turn[T - 1];
+    return `<tr><td>${x.lands}${x.change === 0 ? " (now)" : ""}</td><td class="n">${pct(x.by_turn[T - 1])}</td><td class="n">${x.change === 0 ? "" : pts(dv) + ` <span class="hint">±${(196 * x.se[T - 1]).toFixed(1)}</span>`}</td></tr>`; }).join("") + `</table>`;
+  const cols = Object.entries(d.colours);
+  if (cols.length) h += `<table style="margin-top:10px"><tr><th>Colour</th>${Object.keys(cols[0][1]).map((t) => `<th class="n">T${t}</th>`).join("")}</tr>` +
+    cols.map(([c, by]) => `<tr><td>${esc(c)} <span class="hint">${d.pips[c] || 0} pips</span></td>${Object.values(by).map((v) => `<td class="n">${pct(v, 0)}</td>`).join("")}</tr>`).join("") + `</table>`;
+  $("landout").innerHTML = h;
 }
 async function runEngine() {
   const btn = $("engrun"); btn.disabled = true;

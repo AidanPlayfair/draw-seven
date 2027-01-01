@@ -221,7 +221,7 @@ def handle(req: dict) -> str:
         with open("/tmp/profile.toml", "w") as f:
             f.write(prof)
         argv += ["--profile", "/tmp/profile.toml"]
-    if req["command"] in ("sim", "compare", "optimize", "mulligan", "engine"):
+    if req["command"] in ("sim", "compare", "optimize", "mulligan", "engine", "lands"):
         argv += ["--workers", "1"]
     if req["command"] == "limited":
         argv = ["limited", "/tmp/deck.txt"]          # the pool; no profile
@@ -229,7 +229,7 @@ def handle(req: dict) -> str:
             with open("/tmp/ratings.csv", "w") as f:
                 f.write(req["ratings"])
             argv += ["--ratings", "/tmp/ratings.csv"]
-    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited", "wincons", "suggest", "top16", "profile", "engine"):
+    if req.get("json") and req["command"] in ("sim", "compare", "optimize", "mulligan", "limited", "wincons", "suggest", "top16", "profile", "engine", "lands"):
         argv.append("--json")
     argv += shlex.split(req.get("args") or "")
     out, log = io.StringIO(), io.StringIO()
