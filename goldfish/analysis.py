@@ -87,6 +87,12 @@ class Ctx:
                                        colors=self.sim.check_colors)
         return self._base[key]
 
+    def bench(self):
+        if getattr(self, "_bench", None) is None:
+            from .enginetest import Bench
+            self._bench = Bench(self.deck, self.prof, self.db, self.sim, self.args)
+        return self._bench
+
     def run(self, cards, games, seed):
         self.sim_opts()
         return opt._run(cards, self.cmd, self.db, self.prof, games, seed, 1, colors=self.sim.check_colors)
@@ -330,6 +336,155 @@ def deep(ctx: Ctx, meta_d: dict, value_list: list[dict], add_list: list[dict], p
     return out
 
 
+# ============================================================================ rules-engine tests
+def engine_variants(ctx: Ctx, specs: list[dict], seed: int, max_games: int = 1500) -> dict:
+    """Play each change ({label, add: [...], cut: [...]}) against the current list with the rules engine, paired
+    and stopped once the answer is clear (enginetest.Bench.paired)."""
+    from .enginetest import apply
+    b = ctx.bench()
+    out = []
+    for sp in specs:
+        new = apply(ctx.deck.main, sp.get("add") or [], sp.get("cut") or [])
+        r = b.paired(new, seed=seed, max_games=max_games)
+        out.append({**sp, **r})
+    return {"kind": "engine_variants", "results": out, "engine": b.engine, "turn": b.turns}
+
+
+def engine_list(ctx: Ctx, swaps: list[dict], seed: int, max_games: int = 2000) -> dict:
+    """The whole set of swaps against the current list, with the new list's text."""
+    from .enginetest import apply
+    b = ctx.bench()
+    new = apply(ctx.deck.main, [s["add"] for s in swaps], [s["cut"] for s in swaps])
+    r = b.paired(new, seed=seed, max_games=max_games)
+    return {"kind": "engine_list", **r, "swaps": swaps, "deck_text": apply_swaps(ctx.deck, swaps).to_text() if swaps else None}
+
+
+def mana_variants(ctx: Ctx, meta_d: dict | None, value_list: list[dict], add_list: list[dict]) -> dict:
+    """Mana-base changes to test together with the rules engine: land count, colour balance, ramp."""
+    from collections import Counter as _C
+    from .tune import BASIC, colour_needs
+    db, deck = ctx.db, ctx.deck
+    ident = "".join(c for c in "WUBRG" if c in ctx.identity) or "C"
+    need = colour_needs([n for n, k in deck.main.items() for _ in range(k)], db)
+    src = _C()
+    for n, k in deck.main.items():
+        c = db.get(n)
+        if c is not None and c.is_land:
+            for col in set(c.produced or ""):
+                if col in "WUBRG":
+                    src[col] += k
+    basics = {col: deck.main.get(BASIC[col], 0) for col in "WUBRGC"}
+    # colours by shortfall: pips per source (most short first)
+    cols = [c for c in ident if c in "WUBRG"] or ["C"]
+    short = sorted(cols, key=lambda c: -(need[c] + 1) / (src[c] + 1))
+    value = {v["card"]: opt.objective_score(v["delta"], "reliable") for v in value_list or []}
+    nonland = [n for n in deck.main if db.get(n) is not None and not db.get(n).is_land and n not in deck.commanders]
+    if value:
+        cut_order = sorted((n for n in nonland if n in value), key=lambda n: value[n])
+    else:
+        keep = {}
+        try:                                               # what the engine's games lose without each card
+            from . import cutnet, deckai
+            v = deckai.DeckView(deck.commanders, dict(deck.main), db, None)
+            fmt = "commander" if deck.commanders else "60"
+            keep = cutnet.engine_scores(v, fmt) or {n: d["score"] for n, d in cutnet.keep_scores(v, fmt).items()}
+        except Exception:                                  # noqa: BLE001
+            pass
+        cut_order = sorted(nonland, key=lambda n: keep.get(n, 0.0))
+    interaction = {n for n in nonland if is_interaction(db.get(n))}
+    cut_order = [n for n in cut_order if n not in interaction] + [n for n in cut_order if n in interaction]
+    gains = sorted(((opt.objective_score(a["delta"], "reliable"), a["card"]) for a in add_list or []), reverse=True)
+    best_adds = [n for g, n in gains if g > 0]
+    roles = (meta_d or {}).get("candidate_roles") or {}
+    ramp = [n for n in ((meta_d or {}).get("candidates") or []) if "ramp" in (roles.get(n) or [])]
+    ramp = sorted(ramp, key=lambda n: -dict((b, a) for a, b in gains).get(n, 0.0))
+    specs = []
+    for k in (1, 2):
+        if len(cut_order) >= k:
+            adds_ = [BASIC[short[i % len(short)]] for i in range(k)]
+            specs.append({"label": f"+{k} land{'s' if k > 1 else ''}", "group": "count", "add": adds_, "cut": cut_order[:k]})
+    over = sorted([c for c in "WUBRGC" if basics[c] > 0], key=lambda c: (need[c] + 1) / (src[c] + 1))
+    for k in (1, 2):
+        if over and sum(basics.values()) >= k:
+            cuts, left = [], dict(basics)
+            for _ in range(k):
+                c = max((c for c in over if left[c] > 0), key=lambda c: (left[c], -need[c]), default=None)
+                if c is None:
+                    break
+                cuts.append(BASIC[c])
+                left[c] -= 1
+            fill = (best_adds or ramp)[:k]
+            if len(cuts) == k and len(fill) == k:
+                specs.append({"label": f"−{k} land{'s' if k > 1 else ''}", "group": "count", "add": fill, "cut": cuts})
+    for a in over[:2]:
+        for b in short[:2]:
+            if a != b and a != "C" and basics[a] > 0:
+                specs.append({"label": f"1 {BASIC[a]} → 1 {BASIC[b]}", "group": "colour", "add": [BASIC[b]], "cut": [BASIC[a]]})
+    if len(ramp) >= 2 and len(cut_order) >= 2:
+        specs.append({"label": "ramp package: +" + ", +".join(ramp[:2]), "group": "ramp", "add": ramp[:2], "cut": cut_order[:2]})
+    if len(ramp) >= 1 and basics and sum(basics.values()) >= 1 and over:
+        c = max(over, key=lambda c: basics[c])
+        specs.append({"label": f"+{ramp[0]} for a {BASIC[c]}", "group": "ramp", "add": ramp[:1], "cut": [BASIC[c]]})
+    lands = sum(k for n, k in deck.main.items() if db.get(n) is not None and db.get(n).is_land)
+    return {"kind": "mana_variants", "specs": specs, "lands": lands, "need": dict(need), "sources": dict(src),
+            "basics": {BASIC[c]: v for c, v in basics.items() if v}}
+
+
+def engine_mulligan(ctx: Ctx, seed: int, games: int = 1200) -> dict:
+    """Which opening hands are worth keeping, learned from rules-engine games.
+
+    Plays `games` games keeping any seven and half as many taking one mulligan, scores each opening hand by how the
+    game went, and picks the keep rule (land range, cheap spells) that would have scored best: keep the hands that
+    beat the average mulligan. The rule is then checked against the engine's own keep rule on fresh games."""
+    b = ctx.bench()
+    db = ctx.db
+    T = b.turns
+    main = b.main_list()
+    keep_all = b.run(main, games, seed * 7 + 1, keep_all=True)
+    mull = b.run(main, max(200, games // 2), seed * 7 + 2, force_mull=1)
+    mull_v = sum(b.score(pg) for pg in mull.per_game) / max(1, len(mull.per_game))
+    def feats(hand):
+        lands = cheap2 = cheap3 = 0
+        for n in hand:
+            c = db.get(n)
+            if c is None:
+                continue
+            if c.is_land:
+                lands += 1
+            elif c.mv <= 2:
+                cheap2 += 1
+                cheap3 += 1
+            elif c.mv <= 3:
+                cheap3 += 1
+        return lands, cheap2, cheap3
+    rows = [(feats(pg["hand"]), b.score(pg), b.won(pg)) for pg in keep_all.per_game]
+    table = []
+    for L in range(0, 8):
+        sub = [r for r in rows if r[0][0] == L]
+        if not sub:
+            continue
+        table.append({"lands": L, "share": round(len(sub) / len(rows), 4), "score": round(sum(r[1] for r in sub) / len(sub), 4),
+                      "wins": round(sum(r[2] for r in sub) / len(sub), 4), "hands": len(sub),
+                      "keep": sum(r[1] for r in sub) / len(sub) >= mull_v})
+    best, best_e = None, -1.0
+    for lo in range(0, 5):
+        for hi in range(lo, 8):
+            for mv in (2, 3):
+                for mc in (0, 1, 2):
+                    e = sum((s if (lo <= f[0] <= hi and (f[1] if mv == 2 else f[2]) >= mc) else mull_v) for f, s, _ in rows) / len(rows)
+                    if e > best_e + 1e-9:
+                        best, best_e = {"min_lands": lo, "max_lands": hi, "cheap_mv": mv, "min_cheap": mc}, e
+    keep_rate = sum(1 for f, _, _ in rows if best["min_lands"] <= f[0] <= best["max_lands"]
+                    and (f[1] if best["cheap_mv"] == 2 else f[2]) >= best["min_cheap"]) / len(rows)
+    ai_keep = sum(1 for pg in b.run(main, 300, seed * 7 + 3).per_game if pg["mulls"] == 0) / 300
+    check = b.paired(dict(ctx.deck.main), seed=seed * 7 + 5, max_games=2000, base_key="ai_rule",
+                     opts={"keep_rule": best})
+    return {"kind": "engine_mulligan", "turn": T, "games": len(rows), "mulligan_score": round(mull_v, 4),
+            "keep_all_score": round(sum(r[1] for r in rows) / len(rows), 4), "table": table, "rule": best,
+            "rule_score": round(best_e, 4), "rule_keep_rate": round(keep_rate, 4), "engine_keep_rate": round(ai_keep, 4),
+            "check": check, "engine": b.engine}
+
+
 def _ridge(X, y, lam):
     n = len(X[0])
     A = [[sum(r[i] * r[j] for r in X) + (lam if i == j and i else 0.0) for j in range(n)] for i in range(n)]
@@ -468,6 +623,14 @@ def handle(req: dict) -> dict:
     if step == "deep":
         return deep(ctx, req["meta"], req.get("values") or [], req.get("adds") or [], req.get("plan") or {}, games, seed,
                     req.get("objective") or "reliable", int(req.get("max_swaps", 8)))
+    if step == "engine_variants":
+        return engine_variants(ctx, req.get("specs") or [], seed, int(req.get("max_games", 1500)))
+    if step == "engine_list":
+        return engine_list(ctx, req.get("swaps") or [], seed, int(req.get("max_games", 2000)))
+    if step == "mana_variants":
+        return mana_variants(ctx, req.get("meta"), req.get("values") or [], req.get("adds") or [])
+    if step == "engine_mulligan":
+        return engine_mulligan(ctx, seed, int(req.get("games", 1200)))
     if step == "combos":
         return combos(ctx, req.get("swaps") or [], games, seed, req.get("objective") or "reliable")
     if step == "plan":

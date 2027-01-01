@@ -1,0 +1,19 @@
+{
+ "decks": 58,
+ "packages": 2320,
+ "cv": {
+  "package": {
+   "count_only_raw": 0.4814,
+   "model": 0.112,
+   "head": 0.2898,
+   "model+head": 0.2703
+  },
+  "loo": {
+   "model": 0.0802,
+   "head": 0.2119,
+   "model+head": 0.1903
+  }
+ },
+ "lam": 300.0,
+ "saved_to": "/tmp/cutnet_ship.json"
+}

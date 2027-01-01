@@ -449,7 +449,9 @@ def cmd_sim(args):
 def _engine_inputs(args, deck, prof, db, sim):
     combos = []
     for k in prof.kits:
-        slots = [set(sl.keys()) for sl in k.slots]
+        # a slot marked "@lib" is a card the line tutors from the library: it needn't be drawn first
+        slots = [set(sl.keys()) for sl in k.slots if not any(str(n).endswith("@lib") for n in sl)]
+        slots = [sl for sl in slots if sl]
         if k.commander and deck.commanders:
             slots.append(set(deck.commanders))
         if len(slots) >= 2:
@@ -532,6 +534,15 @@ def cmd_engine(args):
         print(f"\n  with {label} (engine):")
         for t in range(T):
             print(f"    by turn {t + 1}: {100 * (rb.wins_by_turn[t] - r.wins_by_turn[t]):+.1f} points")
+    names = {"no_land": "no land", "stuck_mana": "too expensive", "stuck_other": "cast nothing", "out_of_gas": "no spells"}
+    if r.stall:
+        print("\n  turns that went nowhere (share of games):")
+        print("  turn  " + "  ".join(f"{names[k]:>13}" for k in names))
+        for t in range(T):
+            print(f"  {t + 1:>4}  " + "  ".join(f"{100 * r.stall.get(k, [0] * T)[t]:12.0f}%" for k in names))
+    if r.dead:
+        print("\n  stuck in hand 3+ turns (share of games drawn): " +
+              ", ".join(f"{k} {100 * v:.0f}%" for k, v in list(r.dead.items())[:10]))
     gaps = {**{k: v for k, v in cov["partial"].items()}, **{k: ["no Forge script"] for k in cov["missing"]}}
     for k, v in r.unsupported.items():
         gaps.setdefault(k, []).extend(x for x in v if x not in gaps.get(k, []))

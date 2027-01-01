@@ -25,15 +25,24 @@ class EngineResult:
     seconds: float = 0.0
     logs: list = field(default_factory=list)
     engine: str = "python"                                  # or "rust" (engine/, via fast.py)
+    stall: dict = field(default_factory=dict)              # reason -> share of games stalled that way, by turn
+    dead: dict = field(default_factory=dict)               # card -> share of games it was drawn and sat in hand 3+ turns
+    per_game: list = field(default_factory=list)           # with per_game=True: one record per game
 
     def to_dict(self):
         return {"games": self.games, "turns": self.turns, "wins_by_turn": self.wins_by_turn, "damage_by_turn": self.damage_by_turn,
                 "progress_by_turn": self.progress_by_turn, "how": dict(self.how.most_common(8)),
                 "unsupported": {k: sorted(v) for k, v in self.unsupported.items()}, "losses": self.losses,
-                "seconds": round(self.seconds, 2), "engine": self.engine}
+                "seconds": round(self.seconds, 2), "engine": self.engine, "stall": self.stall, "dead": self.dead}
 
 
-def _mulligan(g: Game, ai: GoldfishAI, commander: bool):
+def _keep_rule(g, hand, rule) -> bool:
+    lands = sum(1 for o in hand if "land" in g._base_cached(o).types)
+    cheap = sum(1 for o in hand if "land" not in g._base_cached(o).types and g._base_cached(o).cmc <= rule.get("cheap_mv", 3))
+    return rule.get("min_lands", 2) <= lands <= rule.get("max_lands", 5) and cheap >= rule.get("min_cheap", 1)
+
+
+def _mulligan(g: Game, ai: GoldfishAI, commander: bool, keep_all=False, force_mull=0, keep_rule=None):
     me = g.me
     mulls = 0
     while True:
@@ -48,7 +57,13 @@ def _mulligan(g: Game, ai: GoldfishAI, commander: bool):
             me.hand.append(o)
         free = 1 if commander else 0
         bottom_n = max(0, mulls - free)
-        if ai.keep(g, me.hand, bottom_n) or mulls >= 3:
+        if keep_all or force_mull:
+            keep = mulls >= force_mull
+        elif keep_rule and mulls == 0:
+            keep = _keep_rule(g, me.hand, keep_rule)
+        else:
+            keep = ai.keep(g, me.hand, bottom_n)
+        if keep or mulls >= 3:
             for o in ai.bottom(g, list(me.hand), bottom_n):
                 me.hand.remove(o)
                 o.zone = "Library"
@@ -69,8 +84,35 @@ def _leylines(g: Game):
                 g.move(o, "Battlefield")
 
 
+STALLS = ("no_land", "stuck_mana", "stuck_other", "out_of_gas")
+
+
+def _stall(g, held: dict) -> str:
+    """Why this turn went nowhere, if it did. held counts, per card in hand, the turns it has sat there."""
+    me = g.me
+    lands_bf = sum(1 for o in g.battlefield if o.controller is me and "land" in g.ch(o).types)
+    hand_lands = 0
+    spells = []
+    for o in me.hand:
+        if "land" in g._base_cached(o).types:
+            hand_lands += 1
+        else:
+            spells.append(o)
+            held[o.id] = held.get(o.id, 0) + 1
+    if g.spells_cast_turn:
+        return ""
+    if not spells:
+        return "out_of_gas"
+    if g.lands_played == 0 and hand_lands == 0 and lands_bf < 6:
+        return "no_land"
+    if min(g._base_cached(o).cmc for o in spells) > lands_bf:
+        return "stuck_mana"
+    return "stuck_other"
+
+
 def play_game(deck, commanders=(), turns=8, seed=0, opponents=3, life=40, on_play=True, draw_first=False, combos=None,
-              log=False, opp_library=None, cards=None, search=True, disruption=0.0, priors=None, game_seconds=None):
+              log=False, opp_library=None, cards=None, search=True, disruption=0.0, priors=None, game_seconds=None,
+              keep_all=False, force_mull=0, keep_rule=None):
     ai = GoldfishAI(combos, search=search, priors=priors)
     g = Game(deck, commanders, opponents=opponents, life=life, seed=seed, ai=ai, on_play=on_play, draw_first=draw_first,
              max_turns=turns, cards=cards)
@@ -79,9 +121,11 @@ def play_game(deck, commanders=(), turns=8, seed=0, opponents=3, life=40, on_pla
     g.deadline = time.time() + game_seconds if game_seconds else None
     g.extra_main_after_combat = False
     g.logging = log
-    _mulligan(g, ai, bool(commanders))
+    g.mulls = _mulligan(g, ai, bool(commanders), keep_all, force_mull, keep_rule)
+    g.opening = sorted(o.name for o in g.me.hand)
     _leylines(g)
     dmg, prog = [], []
+    g.stalls, held, drawn = [], {}, set()
     t = 0
     while t < turns and not g.won and not g.lost:
         if g.deadline and time.time() > g.deadline:
@@ -93,12 +137,18 @@ def play_game(deck, commanders=(), turns=8, seed=0, opponents=3, life=40, on_pla
             g.extra_turns -= 1
             dmg.append(g.total_damage)
             prog.append(_progress(g))
+            g.stalls.append(_stall(g, held))
             take_turn(g)
         dmg.append(g.total_damage)
         prog.append(_progress(g))
+        g.stalls.append(_stall(g, held))
+        drawn.update(o.name for o in g.me.hand if "land" not in g._base_cached(o).types)
     while len(dmg) < turns:
         dmg.append(dmg[-1] if dmg else 0)
         prog.append(1.0 if g.won else (prog[-1] if prog else 0))
+    g.stalls = g.stalls[:turns]
+    g.drawn = sorted(drawn)
+    g.dead = sorted({o.name for o in g.me.hand if held.get(o.id, 0) >= 3})
     return g, dmg[:turns], prog[:turns]
 
 
@@ -118,18 +168,22 @@ def _progress(g: Game) -> float:
 
 
 def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life=40, on_play=True, draw_first=False,
-              combos=None, time_limit=None, logs=0, cards=None, search=True, progress=None, disruption=0.0, priors=None, game_seconds=None) -> EngineResult:
+              combos=None, time_limit=None, logs=0, cards=None, search=True, progress=None, disruption=0.0, priors=None, game_seconds=None,
+              keep_all=False, force_mull=0, keep_rule=None, per_game=False) -> EngineResult:
     t0 = time.time()
     res = EngineResult(games=0, turns=turns)
     wins = [0] * turns
     dmg = [0.0] * turns
     prog = [0.0] * turns
     seen = {}
+    stall = {k: [0] * turns for k in STALLS}
+    drawn_n, dead_n = Counter(), Counter()
     for i in range(games):
         if time_limit and time.time() - t0 > time_limit and i >= 10:
             break
         g, d, pg = play_game(deck, commanders, turns, seed * 100003 + i, opponents, life, on_play, draw_first, combos,
-                             log=i < logs, cards=cards, search=search, disruption=disruption, priors=priors, game_seconds=game_seconds)
+                             log=i < logs, cards=cards, search=search, disruption=disruption, priors=priors, game_seconds=game_seconds,
+                             keep_all=keep_all, force_mull=force_mull, keep_rule=keep_rule)
         if progress:
             progress(i + 1, games)
         res.games += 1
@@ -144,6 +198,14 @@ def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life
             prog[t] += pg[t]
         for k, v in g.unsupported.items():
             seen.setdefault(k, set()).update(v)
+        for t, why in enumerate(g.stalls):
+            if why:
+                stall[why][t] += 1
+        drawn_n.update(g.drawn)
+        dead_n.update(g.dead)
+        if per_game:
+            res.per_game.append({"won": g.won, "win_turn": g.win_turn, "prog": pg, "mulls": g.mulls, "hand": g.opening,
+                                 "stall": g.stalls, "dead": g.dead})
         if i < logs:
             res.logs.append(g.log)
     n = max(1, res.games)
@@ -151,6 +213,9 @@ def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life
     res.damage_by_turn = [x / n for x in dmg]
     res.progress_by_turn = [x / n for x in prog]
     res.unsupported = seen
+    res.stall = {k: [x / n for x in v] for k, v in stall.items()}
+    res.dead = {k: round(dead_n[k] / drawn_n[k], 4) for k in sorted(dead_n, key=lambda k: (-dead_n[k] / drawn_n[k], k))
+                if drawn_n[k] >= max(3, n // 20)}
     res.seconds = time.time() - t0
     return res
 

@@ -125,7 +125,7 @@ fn actions(g: &mut Game, pieces: &HashSet<String>) -> Vec<Action> {
         }
     }
     for (o, ch, cost, key) in A::activatable(g, 0) {
-        if !pieces.is_empty() && !pieces.contains(g.objs[o].name()) {
+        if !pieces.is_empty() && !pieces.contains(g.objs[o].name()) && g.objs[o].zone != Zone::Battlefield {
             continue;
         }
         if A::can_activate(g, 0, o, &ch, &cost, &key, 0) {
@@ -193,6 +193,25 @@ fn apply(g: &mut Game, act: &Action) -> bool {
 enum Found {
     Win(Vec<Action>),
     Loop(Vec<Action>),
+    Progress(Vec<Action>),
+}
+
+/// Fewest pieces still missing from any combo the player knows (port of combo.py _miss).
+fn miss(g: &Game) -> usize {
+    let a = ai::ai(g);
+    if a.combos.is_empty() {
+        return 99;
+    }
+    let mut have: HashSet<String> = HashSet::new();
+    for &x in &g.battlefield {
+        if g.objs[x].controller == 0 {
+            have.insert(g.objs[x].name().to_string());
+        }
+    }
+    for &x in g.players[0].hand.iter().chain(g.players[0].command.iter()) {
+        have.insert(g.objs[x].name().to_string());
+    }
+    a.combos.iter().map(|cb| cb.iter().filter(|sl| sl.is_disjoint(&have)).count()).min().unwrap_or(99)
 }
 
 /// A winning line or a gaining loop from here, as a list of actions, or None.
@@ -214,6 +233,7 @@ fn search(g: &mut Game, pieces: &HashSet<String>, depth: usize, budget: usize) -
         depth: usize,
         start_sig: &Sig,
         start_gain: &Gain,
+        prog: &mut (Option<Vec<Action>>, usize),
     ) -> Option<Found> {
         if *nodes >= budget {
             return None;
@@ -236,6 +256,10 @@ fn search(g: &mut Game, pieces: &HashSet<String>, depth: usize, budget: usize) -
             if c2.lost || c2.players[0].life <= 0 {
                 continue;
             }
+            let m2 = miss(&c2);
+            if m2 < prog.1 {
+                *prog = (Some(p2.clone()), m2);
+            }
             let s2 = sig(&c2);
             if s2 == *start_sig {
                 let g2 = gain(&mut c2);
@@ -248,7 +272,7 @@ fn search(g: &mut Game, pieces: &HashSet<String>, depth: usize, budget: usize) -
             }
             let mut seen2 = seen.clone();
             seen2.insert(s2);
-            if let Some(r) = dfs(&mut c2, &p2, &seen2, pieces, nodes, budget, depth, start_sig, start_gain) {
+            if let Some(r) = dfs(&mut c2, &p2, &seen2, pieces, nodes, budget, depth, start_sig, start_gain, prog) {
                 return Some(r);
             }
         }
@@ -257,8 +281,16 @@ fn search(g: &mut Game, pieces: &HashSet<String>, depth: usize, budget: usize) -
     let mut seen = HashSet::new();
     seen.insert(start_sig.clone());
     let mut gc = g.clone();
-    let r = dfs(&mut gc, &[], &seen, pieces, &mut nodes, budget, depth, &start_sig, &start_gain);
+    let mut prog: (Option<Vec<Action>>, usize) = (None, miss(g));
+    let r = dfs(&mut gc, &[], &seen, pieces, &mut nodes, budget, depth, &start_sig, &start_gain, &mut prog);
     g.logging = saved;
+    if r.is_none() {
+        if let (Some(p), _) = prog {
+            if !p.is_empty() {
+                return Some(Found::Progress(p));
+            }
+        }
+    }
     r
 }
 
@@ -276,6 +308,18 @@ fn remap_live(g: &mut Game, act: &Action) -> Action {
 pub fn run_line(g: &mut Game, pieces: &HashSet<String>, max_loops: usize) -> bool {
     let Some(r) = search(g, pieces, 6, 250) else { return false };
     match r {
+        Found::Progress(path) => {
+            g.say(|_| "combo line: progress".to_string());
+            let mut done = 0;
+            for act in &path {
+                let a = remap_live(g, act);
+                if !apply(g, &a) {
+                    break;
+                }
+                done += 1;
+            }
+            done > 0
+        }
         Found::Win(path) => {
             g.say(|_| "combo line: win".to_string());
             for act in &path {

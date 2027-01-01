@@ -51,7 +51,8 @@ def _actions(g, pieces: set):
             if A.can_cast(g, o, how, x=g.ai.choose_x(g, o, how)) is not None:
                 out.append(("cast", o.id, how))
     for (o, ch, cost, key) in A.activatable(g, me):
-        if pieces and o.name not in pieces:
+        # abilities of any permanent of ours can start a line (a sac outlet, an untapper), not just the pieces'
+        if pieces and o.name not in pieces and o.zone != "Battlefield":
             continue
         if A.can_activate(g, me, o, ch, cost, key, 0):
             out.append(("act", o.id, key))
@@ -103,10 +104,22 @@ def _mana_key_stable(g, act):
     return act
 
 
+def _miss(g) -> int:
+    """Fewest pieces still missing from any combo the player knows (pieces in hand, on the battlefield or in the
+    command zone count as had)."""
+    combos = getattr(g.ai, "combos", None) or []
+    if not combos:
+        return 99
+    have = {o.name for o in g.battlefield if o.controller is g.me} | {o.name for o in g.me.hand} | {o.name for o in g.me.command}
+    return min(sum(1 for sl in cb if not (sl & have)) for cb in combos)
+
+
 def search(g, pieces: set, depth: int = 6, budget: int = 250):
-    """A winning line or a gaining loop from here, as a list of actions, or None."""
+    """A winning line, a gaining loop, or failing those a line that gets closer to a combo (a tutor burst that
+    finds missing pieces), as (kind, actions); or None."""
     start_sig = _sig(g)
     start_gain = _gain(g)
+    prog = [None, _miss(g)]
     nodes = [0]
     best = [None]
     saved_log = g.logging
@@ -131,6 +144,9 @@ def search(g, pieces: set, depth: int = 6, budget: int = 250):
                 return ("win", p2)
             if c2.lost or c2.me.life <= 0:
                 continue
+            m2 = _miss(c2)
+            if m2 < prog[1]:
+                prog[0], prog[1] = p2, m2
             s2 = _sig(c2)
             if s2 == start_sig and _better(start_gain, _gain(c2)):
                 return ("loop", p2)
@@ -144,6 +160,8 @@ def search(g, pieces: set, depth: int = 6, budget: int = 250):
         r = dfs(copy.deepcopy(g), [], {start_sig})
     finally:
         g.logging = saved_log
+    if r is None and prog[0]:
+        return ("progress", prog[0])
     return r
 
 
@@ -171,6 +189,13 @@ def run_line(g, pieces: set, max_loops: int = 250) -> bool:
         return False
     kind, path = r
     g.say("combo line:", kind, [(_find(g, a[1]).name if _find(g, a[1]) else "?", a[0]) for a in path])
+    if kind == "progress":
+        done = 0
+        for act in path:
+            if not apply(g, _remap_live(g, act)):
+                break
+            done += 1
+        return done > 0
     if kind == "win":
         for act in path:
             if not apply(g, _remap_live(g, act)):

@@ -70,11 +70,19 @@ def _tokens_json() -> str:
 
 def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life=40, on_play=True, draw_first=False,
               combos=None, time_limit=None, logs=0, cards=None, search=True, progress=None, disruption=0.0, priors=None,
-              game_seconds=None) -> EngineResult:
+              game_seconds=None, keep_all=False, force_mull=0, keep_rule=None, per_game=False) -> EngineResult:
     cfg = {"deck": list(deck), "commanders": list(commanders), "games": games, "turns": turns, "seed": seed,
            "opponents": opponents, "life": life, "on_play": on_play, "draw_first": draw_first,
            "combos": _combos_json(combos), "search": search, "disruption": disruption or 0.0, "priors": priors or {},
            "logs": logs, "cards": {n: _card_json(c) for n, c in (cards or {}).items() if c is not None}}
+    if keep_all:
+        cfg["keep_all"] = True
+    if force_mull:
+        cfg["force_mull"] = int(force_mull)
+    if keep_rule:
+        cfg["keep_rule"] = {k: int(v) for k, v in keep_rule.items()}
+    if per_game:
+        cfg["per_game"] = True
     if time_limit:
         cfg["time_limit"] = time_limit
     if game_seconds:
@@ -106,6 +114,9 @@ def run_games(deck, commanders=(), games=100, turns=8, seed=1, opponents=3, life
     res.losses = d.get("losses", 0)
     res.seconds = time.time() - t0
     res.logs = d.get("logs") or []
+    res.stall = d.get("stall") or {}
+    res.dead = dict(sorted((d.get("dead") or {}).items(), key=lambda kv: (-kv[1], kv[0])))
+    res.per_game = d.get("per_game") or []
     res.engine = "rust"
     if progress:
         progress(res.games, games)

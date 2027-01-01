@@ -213,6 +213,21 @@ def engine_blend(m, X, s):
     return [mu + sd * z for z in comb]                   # back on the model's own scale for the staple blend
 
 
+def engine_scores(v, fmt: str = "commander", model=None) -> dict[str, float]:
+    """name -> the engine head's value for each nonland card (z-scored in the deck): how much the rules engine's
+    games lose without it, learned from package labels (tools/cutnet_packages.py). Empty without a head."""
+    m = model or load()
+    if m is None or getattr(m, "engine_w", None) is None:
+        return {}
+    import numpy as np
+    ctx = DeckCtx(v, fmt, None, None)
+    cards = ctx.nonland
+    if len(cards) < 3:
+        return {}
+    head = np.array([list(features(ctx, c)) + [1.0] for c in cards], dtype=np.float32) @ m.engine_w
+    return dict(zip([c.name for c in cards], zs(list(head))))
+
+
 def keep_scores(v, fmt: str = "commander", coplay=None, vecs=None, model=None) -> dict[str, dict]:
     """name -> {"score": keep score, "experts": themes whose expert weighed in most}. Empty without a model."""
     m = model or load()

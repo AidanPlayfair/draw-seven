@@ -219,7 +219,29 @@ upgrades), the head pulls the other way on cuts:
 | 0.5 | 0.391 | 0.395 |
 | 2.0 | 0.234 | 0.358 |
 
-**Not shipped.** What the engine measures (goldfish speed) and what strong players cut disagree, and the
-small gain on upgrades is within noise for 165 pairs. The hook stays: an `engine_head` entry in
-`data/cutnet.json` is blended in by `cutnet.engine_blend` when present, and tools/cutnet_compare.py now
-scores it the same way.
+**Not blended in.** What the engine measures (goldfish speed) and what strong players cut disagree, and the
+small gain on upgrades is within noise for 165 pairs.
+
+### Package labels (`loo/packages.jsonl`, `cutnet_packages.json`, tools/engine_packages.py, tools/cutnet_packages.py)
+
+One card of 99 moves a goldfish too little to measure, so each label is now a package: 5–12 random nonland
+cards replaced by a blank card that can't be played, 300 paired games, same score. 40 packages for each of the
+58 decks (2,320 labels, about 6 minutes with the Rust engine on 2 cores). The loss of a package is modelled as the
+sum of its cards' values, a ridge regression from the model's card features.
+
+* **Much less noise**: 12 decks replayed on new shuffles give package losses that agree at **0.78** on average
+  (0.46 to 0.94), against 0.18 for the 600-game single-card labels.
+* **On decks the fit never saw** (5-fold, grouped by deck), after taking out what the number of cards explains:
+
+  | Which cards matter | Package loss (correlation) | 600-game single-card labels (rank correlation) |
+  |---|---|---|
+  | current model | 0.11 | 0.08 |
+  | engine head from packages | **0.29** | 0.21 |
+
+* **Against real decks** it pulls the same way as before: blending it in at 0.1 / 0.25 / 0.5 finds the real cuts
+  0.464 / 0.443 / 0.391 of the time (now 0.466) and picks the real upgrades 0.391 / 0.393 / 0.388 (now 0.384).
+  With labels this reliable that's not noise: goldfish speed and what players cut are different questions.
+
+**Shipped as a separate score.** The head is in `data/cutnet.json` with blend 0, so the keep score is unchanged;
+`cutnet.engine_scores` gives the engine's value of each card, used where the engine's view is the right one
+(the spells the rules-engine mana test swaps for lands when the optimizer hasn't measured them).

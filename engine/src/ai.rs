@@ -29,7 +29,7 @@ impl Ai {
     }
 }
 
-fn ai(g: &Game) -> Rc<Ai> {
+pub fn ai(g: &Game) -> Rc<Ai> {
     g.ai.clone()
 }
 

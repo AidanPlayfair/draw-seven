@@ -313,7 +313,7 @@
 const FILES = [
   "goldfish/__init__.py", "goldfish/net.py", "goldfish/cards.py", "goldfish/decklist.py", "goldfish/importers.py",
   "goldfish/profile.py", "goldfish/sim.py", "goldfish/suggest.py", "goldfish/wincons.py", "goldfish/winstates.py", "goldfish/formats.py", "goldfish/optimize.py",
-  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/tune.py", "goldfish/rules/keywords.py", "goldfish/rules/__init__.py", "goldfish/rules/core.py", "goldfish/rules/carddata.py", "goldfish/rules/effects.py", "goldfish/rules/actions.py", "goldfish/rules/turn.py", "goldfish/rules/ai.py", "goldfish/rules/combo.py", "goldfish/rules/run.py", "goldfish/rules/fast.py", "goldfish/handcheck.py", "goldfish/intent.py",
+  "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/tune.py", "goldfish/rules/keywords.py", "goldfish/rules/__init__.py", "goldfish/rules/core.py", "goldfish/rules/carddata.py", "goldfish/rules/effects.py", "goldfish/rules/actions.py", "goldfish/rules/turn.py", "goldfish/rules/ai.py", "goldfish/rules/combo.py", "goldfish/rules/run.py", "goldfish/rules/fast.py", "goldfish/handcheck.py", "goldfish/intent.py", "goldfish/enginetest.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js"); } catch {} }
@@ -360,7 +360,7 @@ onmessage = async (e) => {
   await ready;
   const { id, file, req } = e.data;
   if (file) { postMessage({ id, text: py.FS.readFile("/app/" + file, { encoding: "utf8" }) }); return; }
-  if (req && (req.command === "advice" || req.command === "engine") && !self.npReady) { try { await py.loadPackage("numpy"); } catch {} self.npReady = true; }   // card similarity
+  if (req && (req.command === "advice" || req.command === "engine" || (req.command === "analysis" && /^(engine_|mana_)/.test(req.step || ""))) && !self.npReady) { try { await py.loadPackage("numpy"); } catch {} self.npReady = true; }   // card similarity
   py.globals.set("REQ", py.toPy(req));
   try { postMessage({ id, res: JSON.parse(py.runPython("handle(REQ)")) }); }
   catch (err) { postMessage({ id, res: { out: "", log: "Error: " + err } }); }
@@ -778,12 +778,15 @@ function drawSim(d) {
     <div class="row tight"><div style="flex:0 0 110px"><input id="enggames" type="number" min="20" step="20" value="400" aria-label="Engine games"></div><button class="ghost" id="engrun" type="button">Check with the rules engine</button></div><div id="engout"></div>
     <h3>Share this result</h3><p class="hint">Optional: opens a GitHub issue on the project with this list and its results, so the models can be checked against more decks. Nothing is sent unless you submit the issue.</p><button class="ghost" id="sharerun" type="button">Share with the project</button>
     <h3>Mana base check</h3><p class="hint">Win rate with fewer and more lands (basics in the colour your spells need most, replacing the spells the simulator uses least), and how often each colour is there by each turn.</p>
-    <button class="ghost" id="landrun" type="button">Test land counts</button><div id="landout"></div>`;
+    <button class="ghost" id="landrun" type="button">Test land counts</button><div id="landout"></div>
+    <p class="hint">Under the full rules: land count, colour balance and ramp tested together, each change played on the same shuffles as your list until the answer is clear. Uses the optimizer's card values when it has run.</p>
+    <button class="ghost" id="engmana" type="button">Test the mana base with the rules engine</button><div id="engmanaout"></div>`;
   h += historyHtml(r.by_turn[T - 1], T);
   $("r-sim").innerHTML = h;
   document.querySelectorAll(".histload").forEach((b) => b.onclick = () => { const e = HIST[+b.dataset.i]; $("deck").value = e.deck; store("deck", e.deck); $("status").textContent = "Loaded that version into the decklist box."; });
   $("engrun").onclick = runEngine;
   $("landrun").onclick = runLands;
+  $("engmana").onclick = runEngineMana;
   $("sharerun").onclick = () => {
     const body = "Results shared from the draw-seven page.\n\n```\n" + $("deck").value.trim().slice(0, 5000) + "\n```\n\nSettings: " + simArgs().join(" ") +
       "\n\nSimulator, share of games set up to win by turn: " + r.by_turn.map((v, i) => `T${i + 1} ${(100 * v).toFixed(1)}%`).join(", ") +
@@ -852,12 +855,110 @@ async function runEngine() {
   h += `<p class="hint">${cov.ok} of ${all} cards run exactly from their scripts · ${((Date.now() - t0) / 1000).toFixed(0)}s${ok[0].engine.engine === "rust" ? " (WebAssembly engine)" : ""}. The engine's player is a simple goldfish AI, so a big gap can also mean a line it doesn't know how to play.</p>`;
   const hw = Object.entries(how).sort((a, b) => b[1] - a[1]);
   if (hw.length) h += `<h3>How the engine's games were won</h3>` + hbars(hw.map(([k, v]) => ({ label: esc(k), value: v / tot, text: pct(v / tot) })));
+  h += stallHtml(ok, T, tot);
   const gl = Object.entries(gaps).sort();
   if (gl.length) h += `<details><summary>Not run exactly (${gl.length} card${gl.length > 1 ? "s" : ""})</summary>${gl.map(([k, v]) => `<p class="hint">${chip(k)} ${esc(v.join(", "))}</p>`).join("")}</details>`;
   const sample = ok[0].sample || [];
   if (sample.length) h += `<details><summary>Watch a sample game (turn by turn)</summary><pre>${esc(sample.join("\n"))}</pre></details>`;
   $("engout").innerHTML = h;
   CSV.sim.push(...wins.map((v, i) => ["engine_win_by_turn", i + 1, v.toFixed(4)]));
+}
+let LASTOPT = null;
+const STALL_NAMES = { no_land: "no land to play", stuck_mana: "spells cost more than your lands", stuck_other: "had castable-looking spells, cast none (colours, or holding them)", out_of_gas: "no spells left in hand" };
+function engineName(e) { return e === "rust" ? "WebAssembly engine" : "Python engine"; }
+function stallHtml(parts, T, tot) {
+  const st = {}, dead = {};
+  parts.forEach((p) => { const g = p.engine.games;
+    Object.entries(p.engine.stall || {}).forEach(([k, v]) => { st[k] = st[k] || Array(T).fill(0); v.forEach((x, t) => st[k][t] += x * g / tot); });
+    Object.entries(p.engine.dead || {}).forEach(([k, v]) => { dead[k] = (dead[k] || 0) + v * g / tot; }); });
+  const ks = Object.keys(STALL_NAMES).filter((k) => st[k]);
+  if (!ks.length) return "";
+  const sum = Array.from({ length: T }, (_, t) => ks.reduce((a, k) => a + st[k][t], 0));
+  let h = `<h3>Why games stall</h3><p class="hint">Share of games where your turn went nowhere (no spell cast), and why, in the rules-engine games. Turn 1 with no one-drop is normal.</p>`;
+  h += `<div class="scroll"><table><tr><th>Turn</th>${ks.map((k) => `<th class="n">${esc(STALL_NAMES[k])}</th>`).join("")}<th class="n">Any</th></tr>` +
+    sum.map((x, t) => `<tr><td>${t + 1}</td>${ks.map((k) => `<td class="n">${pct(st[k][t], 0)}</td>`).join("")}<td class="n"><b>${pct(x, 0)}</b></td></tr>`).join("") + `</table></div>`;
+  const worst = ks.map((k) => [k, st[k].slice(1, Math.min(T, 5)).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1])[0];
+  const tip = { no_land: "More lands or cheap card draw and land ramp would help most.", stuck_mana: "The curve is too high for the lands you hit: cheaper spells or more ramp.",
+    stuck_other: "Check colour sources for the spells that sat in hand (Mana base check below).", out_of_gas: "The deck runs out of things to do: more card draw or card advantage." };
+  if (worst && worst[1] > 0.05) h += `<p class="lead">Biggest cause on turns 2–5: ${esc(STALL_NAMES[worst[0]])}. ${esc(tip[worst[0]])}</p>`;
+  const dl = Object.entries(dead).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  if (dl.length) h += `<h3>Cards stuck in hand</h3><p class="hint">Of the games a card was drawn, how often it sat in hand for 3+ turns and was still there at the end. Counterspells and removal show up too: a goldfish never needs them.</p>` +
+    hbars(dl.map(([k, v]) => ({ label: chip(k), value: v, text: pct(v, 0), cls: "soft" })), 1);
+  return h;
+}
+function verdictTag(v) { return `<span class="tag${v === "worse" ? " warn" : ""}">${v === "better" ? "better" : v === "worse" ? "worse" : "no clear difference"}</span>`; }
+function engRow(r, T) {
+  return `<tr><td>${r.add && r.cut && r.add.length === 1 && r.cut.length === 1 && !r.group ? `${chip(r.add[0], "in")} for ${chip(r.cut[0], "out")}` : esc(r.label)}</td><td>${verdictTag(r.verdict)}</td>
+    <td class="n">${pts(r.win_gain)} <span class="hint">±${(196 * r.win_se).toFixed(1)}</span></td><td class="n">${pts(r.gain)} <span class="hint">±${(196 * r.se).toFixed(1)}</span></td><td class="n">${r.games}</td></tr>`;
+}
+const ENG_HEAD = (T) => `<tr><th>Change</th><th>Verdict</th><th class="n">Won by T${T}</th><th class="n">Progress</th><th class="n">Games</th></tr>`;
+async function engineVariants(specs) {
+  const n = nW();
+  const parts = (await Promise.all(chunks(specs, n).map((sp, i) => sp.length ? call(i, { req: analysisReq("engine_variants", { specs: sp }) }).then(parseOut) : null))).filter(Boolean);
+  return { results: parts.flatMap((p) => p.results || []), engine: parts.length ? parts[0].engine : "", turn: parts.length ? parts[0].turn : 0 };
+}
+function stallDelta(r) {
+  const a = (r.stalls_per_game || {}).current || {}, b = (r.stalls_per_game || {}).new || {};
+  const bits = Object.keys(STALL_NAMES).filter((k) => Math.abs((b[k] || 0) - (a[k] || 0)) >= 0.05).map((k) => `${esc(STALL_NAMES[k])}: ${(a[k] || 0).toFixed(2)} → ${(b[k] || 0).toFixed(2)} turns per game`);
+  return bits.length ? `<p class="hint">Stalled turns: ${bits.join("; ")}.</p>` : "";
+}
+async function judgeSwaps(plan) {
+  const el = $("engjudge"); if (!el) return;
+  el.innerHTML = `<p class="hint">Playing each swap under the full rules…</p>`;
+  const specs = plan.swaps.map((s) => ({ label: s.add + " for " + s.cut, add: [s.add], cut: [s.cut] }));
+  const { results, engine, turn } = await engineVariants(specs);
+  if (!results.length) { el.innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  const T = turn;
+  const keep = plan.swaps.filter((s) => { const r = results.find((x) => x.add[0] === s.add && x.cut[0] === s.cut); return !r || r.verdict !== "worse"; });
+  let h = `<div class="scroll"><table>${ENG_HEAD(T)}${results.map((r) => engRow(r, T)).join("")}</table></div><p class="hint">Progress: average share of the way to lethal by turn ${T} (1 for a win). ${engineName(engine)}.</p>`;
+  el.innerHTML = h + `<p class="hint">Checking the engine-checked list as a whole…</p>`;
+  const fin = keep.length ? parseOut(await call(0, { req: analysisReq("engine_list", { swaps: keep }) })) : null;
+  if (fin && fin.games) {
+    const left = plan.swaps.length - keep.length;
+    h += `<div class="big">${pts(fin.win_gain)} <small>games won by turn ${T} with the ${keep.length} swap${keep.length > 1 ? "s" : ""} the engine kept (±${(196 * fin.win_se).toFixed(1)}, ${fin.games} paired games${left ? `, ${left} left out` : ""}) · progress ${pts(fin.gain)} ±${(196 * fin.se).toFixed(1)}</small></div>` + stallDelta(fin);
+    if (fin.deck_text) h += `<button class="ghost" id="useeng" type="button">Put the engine-checked list in the decklist box</button>`;
+  } else if (!keep.length) h += `<p class="lead">The engine found every swap worse under the full rules: keep your list.</p>`;
+  el.innerHTML = h;
+  if (fin && fin.deck_text) $("useeng").onclick = () => { $("deck").value = fin.deck_text; store("deck", fin.deck_text); $("status").textContent = "The engine-checked list is in the decklist box."; };
+  CSV.engine_swaps = [["change", "verdict", "win_gain_points", "win_pm95", "progress_gain_points", "progress_pm95", "games"], ...results.map((r) => [r.label, r.verdict, (100 * r.win_gain).toFixed(2), (196 * r.win_se).toFixed(2), (100 * r.gain).toFixed(2), (196 * r.se).toFixed(2), r.games])];
+}
+async function runEngineMana() {
+  const btn = $("engmana"); btn.disabled = true;
+  $("engmanaout").innerHTML = `<p class="hint">Choosing mana changes to test…</p>`;
+  const o = LASTOPT || {};
+  const mv = parseOut(await call(0, { req: analysisReq("mana_variants", { meta: o.meta || null, values: o.values || [], adds: o.adds || [] }) }));
+  if (!mv || !mv.specs) { btn.disabled = false; $("engmanaout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  if (!mv.specs.length) { btn.disabled = false; $("engmanaout").innerHTML = `<p class="hint">Nothing to test: no basics to move and no spells to swap for lands.</p>`; return; }
+  $("engmanaout").innerHTML = `<p class="hint">Playing ${mv.specs.length} mana changes under the full rules…</p>`;
+  const { results, engine, turn } = await engineVariants(mv.specs);
+  btn.disabled = false;
+  if (!results.length) { $("engmanaout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  const T = turn, G = { count: "Land count", colour: "Colour balance", ramp: "Ramp" };
+  let h = `<p class="hint">Now: ${mv.lands} lands${Object.keys(mv.basics).length ? " (" + Object.entries(mv.basics).map(([k, v]) => `${v} ${esc(k)}`).join(", ") + ")" : ""}. Colour pips in spells: ${Object.entries(mv.need).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}; lands that make each: ${Object.entries(mv.sources).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.</p>`;
+  for (const g of ["count", "colour", "ramp"]) {
+    const rs = results.filter((r) => r.group === g);
+    if (!rs.length) continue;
+    h += `<h3>${G[g]}</h3><div class="scroll"><table>${ENG_HEAD(T)}${rs.map((r) => engRow(r, T) + `<tr><td colspan="5" class="hint">${r.add.map((x) => "+" + esc(x)).join(", ")} · ${r.cut.map((x) => "−" + esc(x)).join(", ")}${stallDelta(r).replace(/<\/?p[^>]*>/g, " ")}</td></tr>`).join("")}</table></div>`;
+  }
+  const best = results.filter((r) => r.verdict === "better").sort((a, b) => b.gain - a.gain)[0];
+  h += best ? `<p class="lead">Best change: ${esc(best.label)} (${pts(best.win_gain)} games won by turn ${T}).</p>` : `<p class="lead">No mana change was clearly better: the mana base is fine as it is.</p>`;
+  $("engmanaout").innerHTML = h + `<p class="hint">${engineName(engine)}.</p>`;
+  CSV.engine_mana = [["change", "verdict", "win_gain_points", "progress_gain_points", "games"], ...results.map((r) => [r.label, r.verdict, (100 * r.win_gain).toFixed(2), (100 * r.gain).toFixed(2), r.games])];
+}
+async function runEngineMull() {
+  const btn = $("engmull"); btn.disabled = true;
+  $("engmullout").innerHTML = `<p class="hint">Playing opening hands under the full rules…</p>`;
+  const d = parseOut(await call(0, { req: analysisReq("engine_mulligan", { games: 2000 }) }));
+  btn.disabled = false;
+  if (!d || !d.table) { $("engmullout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+  const T = d.turn, r = d.rule;
+  let h = `<p class="lead">Keep a seven with ${r.min_lands}–${r.max_lands} lands${r.min_cheap ? ` and at least ${r.min_cheap} spell${r.min_cheap > 1 ? "s" : ""} costing ${r.cheap_mv} or less` : ""}. That keeps ${pct(d.rule_keep_rate, 0)} of sevens (the engine's own rule keeps ${pct(d.engine_keep_rate, 0)}).</p>`;
+  h += `<div class="scroll"><table><tr><th>Lands in the seven</th><th class="n">Hands</th><th class="n">Won by T${T}</th><th class="n">Progress</th><th>Keep?</th></tr>` + d.table.map((x) =>
+    `<tr><td>${x.lands}</td><td class="n">${pct(x.share, 0)}</td><td class="n">${pct(x.wins, 0)}</td><td class="n">${x.score.toFixed(2)}</td><td>${x.hands < 20 ? '<span class="hint">too few</span>' : x.keep ? "keep" : '<span class="warn">mulligan</span>'}</td></tr>`).join("") + `</table></div>`;
+  h += `<p class="hint">A mulligan averages ${d.mulligan_score.toFixed(2)} progress; keeping every seven ${d.keep_all_score.toFixed(2)}. ${d.games} games kept any seven.</p>`;
+  const c = d.check;
+  h += `<p>Learned rule vs the engine's rule on fresh games: ${verdictTag(c.verdict)} ${pts(c.win_gain)} games won by turn ${T} <span class="hint">±${(196 * c.win_se).toFixed(1)}, ${c.games} paired games</span></p>`;
+  $("engmullout").innerHTML = h + `<p class="hint">${engineName(d.engine)}.</p>`;
 }
 function drawMull(d) {
   const T = d.turn, best = d.rules[0];
@@ -866,7 +967,10 @@ function drawMull(d) {
   h += `<p class="lead">${esc(best.rule)}</p>`;
   h += hbars(d.rules.slice(0, 14).map((r, i) => ({ label: esc(r.rule), value: r.result.by_turn[T - 1], text: pct(r.result.by_turn[T - 1]), cls: i === 0 ? "" : "soft" })));
   h += `<details><summary>Use it in your profile</summary><pre>[mulligan]\nmin_lands = ${best.min_lands}\nmax_lands = ${best.max_lands}\nkeep_score = ${best.keep7}\nmulligans = ${best.mulligans}</pre></details>`;
+  h += `<h3>Opening hands under the full rules</h3><p class="hint">Plays about 2,000 rules-engine games keeping any seven, and more taking a mulligan, then finds which sevens beat a mulligan: by land count and cheap spells. The rule it learns is checked against the engine's own keep rule on fresh games.</p>
+    <button class="ghost" id="engmull" type="button">Learn keep rules with the rules engine</button><div id="engmullout"></div>`;
   $("r-mulligan").innerHTML = h;
+  $("engmull").onclick = runEngineMull;
   CSV.mulligan = [["rule", "mulligans", "keep_score", "min_lands", "max_lands", ...best.result.by_turn.map((_, i) => `by_T${i + 1}`)],
     ...d.rules.map((r) => [r.rule, r.mulligans, r.keep7, r.min_lands, r.max_lands, ...r.result.by_turn.map((x) => x.toFixed(4))])];
 }
@@ -970,7 +1074,7 @@ function drawOptimize(o) {
     if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table>`;
     h += `<h3>Whole-deck search</h3><p class="hint">Plays 60 random lists built from the best adds and the least useful cards, fits what each add and cut is worth together, builds the best list on that model and checks it against the swaps above. About a minute.</p><button class="ghost" id="deeprun" type="button">Search whole lists</button><div id="deepout"></div>`;
     h += `<h3>Search combinations of these swaps</h3><p class="hint">Plays random subsets of the swaps and fits how much each swap and each pair adds, then picks the best set. Finds swaps that only work together, or that get in each other's way.</p><button class="ghost" id="combrun" type="button">Search combinations</button><div id="combout"></div>`;
-    h += `<h3>Check the swaps with the rules engine</h3><p class="hint">Plays the old and new lists under the full rules (same shuffles) to see if the simulator's gain holds up: 300 games each.</p><button class="ghost" id="engswap" type="button">Check swaps with the rules engine</button><div id="engswapout"></div>`;
+    h += `<h3>Rules engine verdict</h3><p class="hint">Each swap is played under the full rules on the same shuffles as your list, in batches, until it is clearly better, clearly worse or clearly makes no difference (up to 1,500 games). Swaps the engine finds worse are left out of the engine-checked list.</p><div id="engjudge"><p class="hint">Waiting for the simulator's plan…</p></div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button><button class="ghost" id="againopt">Keep optimizing from this list</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
   }
@@ -1003,15 +1107,6 @@ function drawOptimize(o) {
       if (d.dropped && d.dropped.length) h2 += `<p class="hint">Leave out: ${d.dropped.map((n) => chip(n, "out")).join(" ")}</p>`;
       if (d.pairs && d.pairs.length) h2 += `<p class="hint">Pairs that interact: ${d.pairs.map((p) => `${esc(p.a)} + ${esc(p.b)} (${p.effect > 0 ? "help each other" : "get in each other's way"})`).join("; ")}</p>`;
       $("combout").innerHTML = h2;
-    };
-    $("engswap").onclick = async () => {
-      $("engswap").disabled = true; $("engswapout").innerHTML = `<p class="hint">Playing both lists under the full rules…</p>`;
-      const a = simArgs().join(" ") + " --games 300 " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");
-      const d = await one(0, "engine", a);
-      $("engswap").disabled = false;
-      if (!d || !d.b) { $("engswapout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
-      const T2 = d.turns, x = d.engine.wins_by_turn[T2 - 1], y = d.b.wins_by_turn[T2 - 1];
-      $("engswapout").innerHTML = `<p>Rules engine, games won by turn ${T2}: now ${pct(x)} → with the swaps ${pct(y)} (${pts(y - x)}). ${Math.abs(y - x) < 0.04 ? '<span class="hint">Within the engine\'s noise at 300 games.</span>' : ""}</p>`;
     };
     $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
     $("againopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "Optimizing again from the new list…"; $("run").click(); };
@@ -1096,7 +1191,10 @@ async function analyze() {
           const a = sa + " " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");
           cmp = await parallelSim("compare", a, games, seed);
         }
-        drawOptimize({ meta, plan, cmp, values, adds }); tabState("optimize", "done");
+        drawOptimize({ meta, plan, cmp, values, adds });
+        LASTOPT = { meta, values, adds, plan };
+        if (plan.swaps.length) { say("Optimize: checking each swap with the rules engine…"); await judgeSwaps(plan); }
+        tabState("optimize", "done");
         if (ADV) {
           const vals = Object.fromEntries(values.map((v) => [v.card, v.delta[T - 1]]));
           const again = await one(0, "advice", sa, { bracket: $("bracket").value, budget: $("oprice").value || null, nogc: $("onogc").checked, values: vals, request: ASK });

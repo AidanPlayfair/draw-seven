@@ -47,6 +47,31 @@ class TestRustParity(unittest.TestCase):
         for x, y in zip(a.progress_by_turn, b.progress_by_turn):
             self.assertAlmostEqual(x, y, places=9)
 
+    def test_options_and_records_match(self):
+        """Mulligan options, opening hands, stall reasons and stuck cards are the same in both engines."""
+        d = json.load(open(os.path.join(ROOT, "bench", "loo", "engine_decks.json")))[2]
+        main = [c["name"] for c in d["cards"] if not c.get("deleted") and c["name"] not in d["commanders"] for _ in range(c.get("q", 1))]
+        for opts in ({}, {"keep_all": True}, {"force_mull": 1}, {"keep_rule": {"min_lands": 3, "max_lands": 4, "min_cheap": 1, "cheap_mv": 2}}):
+            kw = dict(games=6, turns=8, seed=5, opponents=3, life=40, draw_first=True, per_game=True, **opts)
+            a = fast.run_games(main, d["commanders"], **kw)
+            b = run.run_games(main, d["commanders"], **kw)
+            self.assertEqual(a.per_game, b.per_game, opts)
+            self.assertEqual(a.stall, b.stall, opts)
+            self.assertEqual(a.dead, b.dead, opts)
+        self.assertTrue(all(len(pg["hand"]) == 7 for pg in b.per_game if pg["mulls"] <= 1))
+
+
+class TestEngineRecords(unittest.TestCase):
+    def test_keep_all_never_mulligans(self):
+        d = json.load(open(os.path.join(ROOT, "bench", "loo", "engine_decks.json")))[0]
+        main = [c["name"] for c in d["cards"] if not c.get("deleted") and c["name"] not in d["commanders"] for _ in range(c.get("q", 1))]
+        r = run.run_games(main, d["commanders"], games=4, turns=4, seed=2, opponents=3, life=40, keep_all=True, per_game=True)
+        self.assertTrue(all(pg["mulls"] == 0 and len(pg["hand"]) == 7 for pg in r.per_game))
+        self.assertEqual(set(r.stall), set(run.STALLS))
+        self.assertTrue(all(len(pg["stall"]) == 4 for pg in r.per_game))
+        r = run.run_games(main, d["commanders"], games=4, turns=4, seed=2, opponents=3, life=40, force_mull=2, per_game=True)
+        self.assertTrue(all(pg["mulls"] == 2 and len(pg["hand"]) == 6 for pg in r.per_game))    # one mulligan is free
+
 
 if __name__ == "__main__":
     unittest.main()

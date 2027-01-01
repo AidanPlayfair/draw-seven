@@ -462,17 +462,34 @@ Combos have to actually work. When a known combo's pieces are out (from Commande
 the engine searches short sequences of casting and activating on copies of the game. A sequence that wins is
 played; one that returns the board to where it started with something gained (mana, damage, tokens, counters)
 is a loop, and it's repeated until the game is won. Devoted Druid + Vizier of Remedies + Walking Ballista, or
-Thassa's Oracle + Demonic Consultation, win because the rules let them, not because a list says so.
+Thassa's Oracle + Demonic Consultation, win because the rules let them, not because a list says so. Any of your
+permanents' abilities can start a line (a sac outlet, an untapper), and when no line wins outright, one that gets
+closer to a combo (a tutor burst that finds missing pieces) is played and the search carries on from there.
+Profile slots marked `@lib` (a card the line tutors) don't have to be drawn first. Long setups the engine's player
+doesn't plan yet, like Uugguu's (a type-changer, a sac outlet and a death trigger together) or Tayam's self-mill
+loop, still win less often in the engine than in the simulator.
 
 Where it's used:
 
 * **Simulate tab → "Check with the rules engine"**: win rates by turn under the full rules next to the
-  simulator's, how the engine's games were won, and every card it couldn't run exactly.
+  simulator's, how the engine's games were won, and every card it couldn't run exactly. **Why games stall**:
+  for each turn, the share of games where you cast nothing and why (no land to play, spells cost more than your
+  lands, castable-looking spells left in hand, no spells left), the biggest cause on turns 2–5 with what would
+  help, and the cards that sat in hand 3+ turns most often.
+* **Optimize → rules engine verdict** (automatic): every swap the simulator picks is played under the full rules
+  on the same shuffles as your list, in batches of 100, until it's clearly better, clearly worse (past 2.6
+  standard errors) or clearly no different (95% range within ±0.5 points), up to 1,500 games. Swaps the engine
+  finds worse are left out, the rest are checked together, and that list can go straight into the decklist box.
+* **Simulate → "Test the mana base with the rules engine"**: ±1 and ±2 lands (basics in the colour your spells
+  are shortest of, for your least valuable spells), moving a basic between colours, and a ramp package, each
+  tested the same way, with how each change moves the stalled turns.
+* **Mulligan → "Learn keep rules with the rules engine"**: about 2,000 games keeping any seven and 1,000
+  taking a mulligan; each seven is scored by how its game went, and the keep rule (land range, cheap spells) that
+  beats the average mulligan most is checked against the engine's own rule on fresh games.
 * **`engine` command**: the same from the command line, also with `--add`/`--cut` to check a swap.
   `python3 -m goldfish.cli engine examples/druid-combo-60.txt --games 200`
 * **The keep-or-cut model steers the engine's player**: cards the model rates highly for this deck are
   cast and tutored for first.
-* **Optimize → "Check swaps with the rules engine"**: plays the old and new lists under the full rules.
 * **The simulator reads cheats from Forge**: what a "put onto the battlefield" card can cheat in (its
   creature type, colour or mana value limit) comes from Forge's script when there is one.
 
