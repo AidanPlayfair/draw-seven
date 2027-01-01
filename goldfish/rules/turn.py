@@ -60,6 +60,7 @@ def take_turn(g):
     g.spells_cast_turn = 0
     g.cast_log = []
     g.entered_log = []
+    g.died_log = [o for o in g.died_log if o.died_at >= g.turn - 1]
     g.attackers_declared = 0
     g.dmg_dealt_turn = 0
     for p in g.players:

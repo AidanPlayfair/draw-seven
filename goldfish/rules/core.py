@@ -120,6 +120,9 @@ class Chars:
                  "triggers", "statics", "replacements", "svars", "cmc", "mana_cost", "loyalty", "no_abilities",
                  "all_creature_types", "hidden", "cant_attack", "may_play")
 
+    def __deepcopy__(self, memo):
+        return self                  # snapshots (last known information) are never changed once taken
+
     def copy(self):
         c = Chars()
         for k in Chars.__slots__:
@@ -233,6 +236,7 @@ class Game:
         self._once = set()
         self._active_effects = None
         self._computing = {}
+        self._basecache = {}
         self.monarch = False
         self.disruption = 0.0                 # chance per opponent per turn to draw an answer
         self.answers = {}                     # opponent id -> ["counter"|"removal", ...] held (max 2)
@@ -348,12 +352,26 @@ class Game:
         return [e for e in self.effects if e.get("pump")]
 
     def _base_cached(self, o: Obj) -> Chars:
-        key = ("base", o.id)
-        c = self._chcache.get(key)
+        """Printed characteristics: depend only on the card, copy and face-down state, so kept across changes."""
+        key = (o.id, id(o.cd), id(o.copy_of), o.face_down)
+        c = self._basecache.get(key)
         if c is None:
             c = base_chars(o)
-            self._chcache[key] = c
+            self._basecache[key] = c
         return c
+
+    def __deepcopy__(self, memo):
+        """Copies for the combo search: caches aren't copied, card definitions and the AI are shared."""
+        import copy as _copy
+        new = self.__class__.__new__(self.__class__)
+        memo[id(self)] = new
+        skip = ("_chcache", "_computing", "_active_effects", "log", "_basecache", "ai")
+        for k, v in self.__dict__.items():
+            if k not in skip:
+                setattr(new, k, _copy.deepcopy(v, memo))
+        new._chcache, new._chver, new._active_effects, new._computing = {}, -1, None, {}
+        new.log, new._basecache, new.ai = [], dict(self._basecache), self.ai
+        return new
 
     def _affects(self, e: dict, o: Obj, c: Chars) -> bool:
         p = e["p"]
@@ -392,18 +410,24 @@ class Game:
         return True
 
     def _compute(self, o: Obj) -> Chars:
-        c = base_chars(o)
+        base = self._base_cached(o)
         effs = self._effects_now() if self._active_effects is None or self._active_effects else self._active_effects
-        if not effs:
-            if o.zone == "Battlefield":
+        mine = [e for e in effs if self._affects_quick(e, o)] if effs else []
+        if not mine:
+            if o.zone == "Battlefield" and base.power is not None and o.counters:
+                c = base.copy()
                 self._counters_pt(o, c)
-            return c
-        mine = [e for e in effs if self._affects_quick(e, o)]
+                return c
+            return base                                     # nothing changes it: share the printed characteristics
+        c = base.copy()
         # layer 1 copy effects are applied as copy_of; 4 types, 5 colours, 6 abilities, 7a-7c P/T
         for layer in (4, 5, 6, 7.1, 7.2, 7.3):
             for e in mine:
                 p = e["p"]
-                if not _has_layer(p, layer, e):
+                lay = e.get("_layers")
+                if lay is None:
+                    lay = e["_layers"] = {x for x in (4, 5, 6, 7.1, 7.2, 7.3) if _has_layer(p, x, e)}
+                if layer not in lay:
                     continue
                 if not self._affects(e, o, c):
                     continue
@@ -1892,6 +1916,8 @@ class Game:
     def resolve_top(self):
         s = self.stack.pop()
         self.ver_action += 1
+        if len(self._once) > 64:
+            self._once = set()                  # "once per batch" keys only matter for the current action
         if s["kind"] == "ability":
             it = s["item"]
             if it.get("py"):

@@ -17,9 +17,20 @@ import os
 import re
 
 
+class P(dict):
+    """A parsed script line. Never changed after parsing, so copies of a game share it."""
+    __slots__ = ()
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def __copy__(self):
+        return self
+
+
 def params(line: str) -> dict:
     """'AB$ Mana | Cost$ T | Produced$ R' -> {'_kind': 'AB', '_api': 'Mana', 'Cost': 'T', 'Produced': 'R'}."""
-    out = {}
+    out = P()
     for i, part in enumerate(line.split(" | ")):
         part = part.strip()
         if "$" not in part:

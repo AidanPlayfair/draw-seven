@@ -176,7 +176,10 @@ def run_line(g, pieces: set, max_loops: int = 250) -> bool:
             if not apply(g, _remap_live(g, act)):
                 return True
         return True
+    need = max_loops
     for i in range(max_loops):
+        if i >= need:
+            return True
         before = _gain(g)
         sig = _sig(g)
         for act in path:
@@ -186,8 +189,19 @@ def run_line(g, pieces: set, max_loops: int = 250) -> bool:
                 return True
         if g.won:
             return True
-        if _sig(g) != sig or not _better(before, _gain(g)):
+        after = _gain(g)
+        if _sig(g) != sig or not _better(before, after):
             return i > 0
+        if i == 0:                                     # repeat only as often as winning could need
+            left = sum(max(0, p.life) for p in g.opps if not p.lost)
+            dmg = after["opp"] - before["opp"]
+            mana = after["pool"] - before["pool"]
+            if dmg > 0:
+                need = min(max_loops, int(left / dmg) + 2)
+            elif mana > 0:
+                need = min(max_loops, int((2 * left + 12) / mana) + 2)
+            elif after["tokens"] > before["tokens"] or after["power"] > before["power"]:
+                need = min(max_loops, 60)
     return True
 
 
