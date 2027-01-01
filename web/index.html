@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>draw-seven</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#2f5d50">
 <style>
   :root {
     --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6860; --line: #e2dfd7;
@@ -313,6 +316,7 @@ const FILES = [
   "goldfish/cli.py", "goldfish/web.py", "goldfish/analysis.py", "goldfish/edhtop16.py", "goldfish/engines.py", "goldfish/battle.py", "goldfish/autoprofile.py", "docs/PROFILE_GUIDE.md", "profiles/uugguu.toml", "profiles/tayam.toml", "profiles/tannuk.toml", "examples/tannuk.txt", "profiles/template.toml", "profiles/druid-combo.toml", "examples/uugguu.txt", "examples/tayam.txt", "examples/druid-combo-60.txt", "examples/sealed-pool-fdn.txt", "goldfish/limited.py", "goldfish/aireads.py", "goldfish/deckai.py", "goldfish/cutnet.py", "goldfish/forge.py", "goldfish/tune.py", "goldfish/rules/keywords.py", "goldfish/rules/__init__.py", "goldfish/rules/core.py", "goldfish/rules/carddata.py", "goldfish/rules/effects.py", "goldfish/rules/actions.py", "goldfish/rules/turn.py", "goldfish/rules/ai.py", "goldfish/rules/combo.py", "goldfish/rules/run.py", "goldfish/handcheck.py", "goldfish/intent.py",
 ];
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js"); } catch {} }
 const base = new URL(".", location.href).href;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -756,13 +760,44 @@ function drawSim(d) {
     hbars(roles.map((ro) => ({ label: esc(ro), value: (r.role_games[lt][ro] || 0) / r.games, text: `${pct((r.role_games[lt][ro] || 0) / r.games, 0)} <span class="hint">· ${d.deck_roles[ro]}</span>`, cls: "soft" })), 1);
   h += `<h3>Rules engine check</h3><p class="hint">Plays games under the full Magic rules, using <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>'s card scripts: the stack, triggers, replacement effects, layers, combat. Combos have to actually work to count: the engine searches for the line and plays it out. Much slower than the simulator, so it runs fewer games.</p>
     <div class="row tight"><div style="flex:0 0 110px"><input id="enggames" type="number" min="20" step="20" value="120" aria-label="Engine games"></div><button class="ghost" id="engrun" type="button">Check with the rules engine</button></div><div id="engout"></div>
+    <h3>Share this result</h3><p class="hint">Optional: opens a GitHub issue on the project with this list and its results, so the models can be checked against more decks. Nothing is sent unless you submit the issue.</p><button class="ghost" id="sharerun" type="button">Share with the project</button>
     <h3>Mana base check</h3><p class="hint">Win rate with fewer and more lands (basics in the colour your spells need most, replacing the spells the simulator uses least), and how often each colour is there by each turn.</p>
     <button class="ghost" id="landrun" type="button">Test land counts</button><div id="landout"></div>`;
+  h += historyHtml(r.by_turn[T - 1], T);
   $("r-sim").innerHTML = h;
+  document.querySelectorAll(".histload").forEach((b) => b.onclick = () => { const e = HIST[+b.dataset.i]; $("deck").value = e.deck; store("deck", e.deck); $("status").textContent = "Loaded that version into the decklist box."; });
   $("engrun").onclick = runEngine;
   $("landrun").onclick = runLands;
+  $("sharerun").onclick = () => {
+    const body = "Results shared from the draw-seven page.\n\n```\n" + $("deck").value.trim().slice(0, 5000) + "\n```\n\nSettings: " + simArgs().join(" ") +
+      "\n\nSimulator, share of games set up to win by turn: " + r.by_turn.map((v, i) => `T${i + 1} ${(100 * v).toFixed(1)}%`).join(", ") +
+      ($("engout").innerText ? "\n\nRules engine check:\n" + $("engout").innerText.slice(0, 1500) : "");
+    window.open("https://github.com/AidanPlayfair/draw-seven/issues/new?labels=shared-result&title=" + encodeURIComponent("Shared result: " + (d.format || "deck")) + "&body=" + encodeURIComponent(body), "_blank", "noopener");
+  };
   CSV.sim = [["section", "name", "value"], ...r.by_turn.map((v, i) => ["win_by_turn", i + 1, v.toFixed(4)]),
     ...kits.map(([k, v]) => ["first_win_line", k, (v / r.games).toFixed(4)]), ...roles.map((ro) => ["role_in_deck", ro, d.deck_roles[ro]])];
+}
+let HIST = [];
+function deckCounts(t) { const m = {}; for (const l of t.split("\n")) { const x = l.match(/^\s*(\d+)x?\s+(.+?)\s*$/); if (x) m[x[2]] = (m[x[2]] || 0) + +x[1]; } return m; }
+function historyHtml(rate, T) {
+  try { HIST = JSON.parse(store("history") || "[]"); } catch { HIST = []; }
+  const deck = $("deck").value.trim();
+  if (deck && (!HIST.length || HIST[0].deck !== deck || HIST[0].T !== T)) {
+    HIST.unshift({ when: new Date().toISOString().slice(0, 16).replace("T", " "), deck, rate, T });
+    HIST = HIST.slice(0, 20);
+    store("history", JSON.stringify(HIST));
+  }
+  if (HIST.length < 2) return "";
+  const rows = HIST.slice(0, 10).map((e, i) => {
+    let diff = "";
+    if (i + 1 < HIST.length) {
+      const a = deckCounts(HIST[i + 1].deck), b = deckCounts(e.deck);
+      const add = Object.keys(b).filter((k) => (b[k] || 0) > (a[k] || 0)), cut = Object.keys(a).filter((k) => (a[k] || 0) > (b[k] || 0));
+      diff = [...add.slice(0, 4).map((x) => "+" + x), ...cut.slice(0, 4).map((x) => "−" + x)].join(", ") + (add.length + cut.length > 8 ? "…" : "");
+    }
+    return `<tr><td>${esc(e.when)}${i === 0 ? " (now)" : ""}</td><td class="n">${pct(e.rate)} by T${e.T}</td><td>${esc(diff)}</td><td>${i ? `<button class="link histload" data-i="${i}">load</button>` : ""}</td></tr>`;
+  }).join("");
+  return `<details><summary>Version history (${HIST.length})</summary><p class="hint">Saved in this browser each time you run a changed list.</p><div class="scroll"><table><tr><th>When</th><th class="n">Result</th><th>Changes from the version before</th><th></th></tr>${rows}</table></div></details>`;
 }
 async function runLands() {
   const btn = $("landrun"); btn.disabled = true;
@@ -803,6 +838,8 @@ async function runEngine() {
   if (hw.length) h += `<h3>How the engine's games were won</h3>` + hbars(hw.map(([k, v]) => ({ label: esc(k), value: v / tot, text: pct(v / tot) })));
   const gl = Object.entries(gaps).sort();
   if (gl.length) h += `<details><summary>Not run exactly (${gl.length} card${gl.length > 1 ? "s" : ""})</summary>${gl.map(([k, v]) => `<p class="hint">${chip(k)} ${esc(v.join(", "))}</p>`).join("")}</details>`;
+  const sample = ok[0].sample || [];
+  if (sample.length) h += `<details><summary>Watch a sample game (turn by turn)</summary><pre>${esc(sample.join("\n"))}</pre></details>`;
   $("engout").innerHTML = h;
   CSV.sim.push(...wins.map((v, i) => ["engine_win_by_turn", i + 1, v.toFixed(4)]));
 }
@@ -878,6 +915,15 @@ function drawTop16(d) {
   if (d.rare.length) h += `<h3>In your list, rare in tournament lists</h3><p class="hint">Under 10% of tournament lists, or not in their top 100.</p><div class="chips">${d.rare.map((m) => chip(m.name, "plain") ).join("")}</div>`;
   return h + `<p class="hint">Source: <a href="${d.url}" target="_blank" rel="noopener">EDH Top 16</a> (${esc(d.source)}).</p>`;
 }
+function whyTag(meta, s) {
+  const c = (meta.cards || []).find((x) => x.name === s.cut);
+  const why = [];
+  if (c && !c.used) why.push("cut: never part of a win here");
+  else if ((s.cut_value || 0) <= 0.005) why.push("cut: made no measurable difference");
+  const roles = (meta.candidate_roles || {})[s.add];
+  if (roles && roles.length) why.push("add: " + roles.slice(0, 2).join(", "));
+  return why.length ? `<span class="tag" title="Why this swap">${esc(why.join(" · "))}</span>` : "";
+}
 function drawOptimize(o) {
   const { meta, plan, cmp, values } = o, T = meta.turn;
   let h = "";
@@ -903,11 +949,11 @@ function drawOptimize(o) {
     h += `<h3>Swaps</h3><p class="hint">Estimated gain of each add on its own, by turn ${T}. Gains overlap, so the checked total above is the one to trust.</p>`;
     const SURE = { clear: "clearly better", likely: "probably better", unclear: "can't tell yet" };
     h += `<p class="hint">Each swap's gain is ± its 95% range from the games played. "Can't tell yet" means the difference is within noise: more games, or the rules engine check, would settle it.</p>`;
-    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
+    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${whyTag(meta, s)}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
     const up = (plan.upgrade_path || []).filter((x) => x.price);
     if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table>`;
     h += `<h3>Check the swaps with the rules engine</h3><p class="hint">Plays the old and new lists under the full rules (same shuffles) to see if the simulator's gain holds up. Slow: 60 games each.</p><button class="ghost" id="engswap" type="button">Check swaps with the rules engine</button><div id="engswapout"></div>`;
-    h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button></div>`;
+    h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button><button class="ghost" id="againopt">Keep optimizing from this list</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
   }
   if (values && values.length) {
@@ -929,6 +975,7 @@ function drawOptimize(o) {
       $("engswapout").innerHTML = `<p>Rules engine, games won by turn ${T2}: now ${pct(x)} → with the swaps ${pct(y)} (${pts(y - x)}). ${Math.abs(y - x) < 0.08 ? '<span class="hint">Within the engine\'s noise at 60 games.</span>' : ""}</p>`;
     };
     $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
+    $("againopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "Optimizing again from the new list…"; $("run").click(); };
     $("useopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "The optimized list is in the decklist box. Run again to analyse it."; };
   }
   CSV.optimize = [["add", "cut", "estimated_gain_points", "plus_minus_95", "sureness"], ...plan.swaps.map((s) => [s.add, s.cut, (100 * s.gain).toFixed(2), s.se != null ? (196 * s.se).toFixed(2) : "", s.sure || ""])];

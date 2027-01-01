@@ -273,6 +273,21 @@ Swaps between one and two standard errors automatically get three times the game
 (default), *earliest wins* (earlier turns count more), or *the whole curve* (every turn counts the same).
 For resilience, optimise with opponents interacting (above).
 
+## Understanding results, history and offline use
+
+* **Watch a sample game**: after a rules engine check, one game turn by turn (what was cast, combo lines found,
+  what the opponents answered).
+* **Why this swap**: each swap says why the cut goes (never part of a win, or no measurable difference) and
+  what the add does.
+* **Keep optimizing from this list**: runs the whole analysis again on the optimized list (repeat to climb).
+* **Version history**: every changed list you run is saved in your browser with its result and what changed;
+  load any earlier version back.
+* **Installable and offline**: add the page to your home screen; after the first visit it works offline.
+* **Share with the project** (opt-in): opens a GitHub issue with the list and its results; nothing is sent
+  unless you submit it.
+* **New sets**: a weekly job repacks Forge's card scripts, so new cards run in the rules engine as soon as
+  Forge has them.
+
 ## Output: charts, CSV and share links
 
 * `--csv FILE` on `sim`, `compare`, `optimize` and `mulligan`; `--json` for scripts.

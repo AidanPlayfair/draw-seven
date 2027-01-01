@@ -499,7 +499,7 @@ def cmd_engine(args):
             if time.time() - last[0] > 2:
                 last[0] = time.time()
                 print(f"  {label}: game {i}/{n}", file=sys.stderr, flush=True)
-        return run_games(main, d.commanders, games=args.games, turns=T, seed=args.seed, opponents=opps, life=life,
+        return run_games(main, d.commanders, games=args.games, turns=T, seed=args.seed, opponents=opps, life=life, logs=1,
                          on_play=sim.on_play, draw_first=sim.fmt.multiplayer, combos=combos, cards=cards, time_limit=args.time_limit, progress=tick,
                          disruption=DISRUPTION.get(getattr(args, "disruption", "none"), 0.0), priors=priors)
     fast, _ = run_parallel(sim, min(2000, max(400, args.games * 4)), args.seed, args.workers)
@@ -519,7 +519,8 @@ def cmd_engine(args):
         rb = play(d2, label)
     cov = coverage(set(deck.main) | set(deck.commanders))
     if args.json:
-        print(json.dumps({"kind": "engine", "turns": T, "engine": r.to_dict(), "fast": fast.cumulative()[:T],
+        sample = [l for l in (r.logs[0] if r.logs else []) if " moved " not in l][:400]
+        print(json.dumps({"kind": "engine", "turns": T, "engine": r.to_dict(), "fast": fast.cumulative()[:T], "sample": sample,
                           "label": label, "b": rb.to_dict() if rb else None,
                           "coverage": {"ok": len(cov["ok"]), "partial": cov["partial"], "missing": cov["missing"]}}))
         return

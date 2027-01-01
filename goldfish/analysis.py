@@ -163,6 +163,7 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None) 
     filler = next((x["name"] for x in cards if not x["used"] and not x["land"] and not x["interaction"]), None) \
         or next((x["name"] for x in cards if not x["used"] and not x["land"]), None)
     flags = {n: {"gc": bool(db.get(n).game_changer), "fast": n in FAST_MANA_GC, "price": db.get(n).price} for n in cands}
+    cand_roles = {n: sorted(role_tags(db.get(n))) for n in cands}
     bracket = None
     if rules:
         bracket = {"number": ctx.bracket, "name": rules["name"], "gc_limit": rules["gc"], "fast_limit": rules["fast"],
@@ -170,7 +171,7 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None) 
                    "fast": ctx.fast_now, "two_card": ctx.two_card,
                    "game_changers": sorted(n for n in deck.main if db.get(n) and db.get(n).game_changer)}
     return {"kind": "meta", "turn": ctx.turn, "cards": cards, "candidates": cands, "filler": filler,
-            "flags": flags, "bracket": bracket,
+            "flags": flags, "bracket": bracket, "candidate_roles": cand_roles,
             "commanders": deck.commanders, "format": fmt.name, "singleton": bool(fmt.commander),
             "interaction": sum(x["count"] for x in cards if x["interaction"]),
             "interaction_floor": interaction_floor(ctx.bracket or ctx.deck_bracket) if fmt.edhrec else None,

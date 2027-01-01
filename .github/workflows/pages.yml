@@ -49,7 +49,7 @@ jobs:
       - name: Build site
         run: |
           mkdir -p _site/data
-          cp web/index.html _site/
+          cp web/index.html web/manifest.json web/sw.js web/icon.svg _site/
           cp -r goldfish profiles examples docs _site/
           find _site -name __pycache__ -prune -exec rm -rf {} +
           cp data-cache/*.json _site/data/ 2>/dev/null || true
