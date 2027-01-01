@@ -69,11 +69,12 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--per-bracket", type=int, default=600)
     ap.add_argument("--threads", type=int, default=3)
+    ap.add_argument("--orders", default="-updatedAt,-viewCount", help="Archidekt sort orders to page through, e.g. -createdAt")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     ids = []
     for b in (1, 2, 3, 4, 5, None):
-        for order in ("-updatedAt", "-viewCount"):
+        for order in a.orders.split(","):
             got = deck_ids(b, order, a.per_bracket // 2)
             ids += got
             print(f"bracket {b} {order}: {len(got)}", file=sys.stderr, flush=True)

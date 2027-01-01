@@ -1012,7 +1012,7 @@ function drawAdvice(d) {
   }
   if (d.cuts.length) {
     const ex = (d.cuts.find((c) => c.experts) || {}).experts;
-    const how = ex ? "Ranked by a small model trained on 160,000 Commander and tournament decks to tell the cards players chose from ones they passed on, together with each card's roles and fit to your themes"
+    const how = ex ? "Ranked by a small model trained on 225,000 Commander and tournament decks (through 2026) to tell the cards players chose from ones they passed on, together with each card's roles and fit to your themes"
       + (ex.length ? `; the ${ex.join(", ")} expert${ex.length > 1 ? "s" : ""} weighed in, from how much the deck leans into ${ex.length > 1 ? "those themes" : "that theme"}` : "") + ". "
       : "By fit to the deck's themes and roles. ";
     h += `<h3>Weakest fits</h3><p class="hint">${how}${d.measured ? "Includes the simulator's test of each card (Optimize tab), so cards your winning lines need rank last." : "Cards in the simulator's winning lines are never listed. Run with Optimize on to add the simulator's test of each card."}</p>`;

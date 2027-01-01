@@ -34,17 +34,22 @@ TEST_FROM = "2024-03"      # 60-card decks from this month on are the test set; 
 TRAIN_TO = "2024-01"
 
 
-def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int | None = None, gap: bool = True) -> list[dict]:
+def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int | None = None, gap: bool = True,
+              recent_from: str | None = None) -> list[dict]:
     """Constructed tournament decks from MTGODecklistCache (MTGO leagues/challenges, melee.gg, Manatraders,
     TopDeck): every source under ROOT's parent. Identical lists in the same format are kept once."""
-    base = os.path.dirname(root.rstrip("/")) if os.path.basename(root.rstrip("/")) == "mtgo.com" else root
-    paths = sorted(glob.glob(os.path.join(base, "*", "*", "*", "*", "*.json")))
+    paths = []
+    for r in root.split(","):                       # several MTGODecklistCache-style roots, comma-separated
+        r = r.rstrip("/")
+        base = os.path.dirname(r) if os.path.basename(r) in ("mtgo.com", "mtgo.com_limited_data") else r
+        paths += glob.glob(os.path.join(base, "*", "*", "*", "*", "*.json"))
+    paths.sort()
     seen = set()
     tr, te = [], []
     for p in paths:
-        if "limited" in p:
-            continue
         name = os.path.basename(p).lower()
+        if any(w in name for w in ("draft", "sealed", "cube")):
+            continue                                   # mtgo.com_limited_data holds constructed events too
         fmt = "premodern" if "premodern" in name else next((f for f in FORMATS if f in name), None)
         if not fmt:
             continue
@@ -73,8 +78,44 @@ def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int
             (te if rec["test"] else tr).append(rec)
     rng.shuffle(tr)
     rng.shuffle(te)
+    if recent_from:                                    # every recent deck first, then older ones at random
+        tr.sort(key=lambda d: d["date"] < recent_from)
     nt = test_cap if test_cap is not None else max(1, cap // 5)
     return tr[: cap - min(nt, len(te))] + te[:nt]
+
+
+def load_tournament_commander(root: str, db: BulkDB) -> list[dict]:
+    """cEDH and other Commander tournament decks in the same caches (melee.gg, TopDeck): the commander is
+    listed in the sideboard."""
+    out, seen = [], set()
+    for r in root.split(","):
+        r = r.rstrip("/")
+        base = os.path.dirname(r) if os.path.basename(r) in ("mtgo.com", "mtgo.com_limited_data") else r
+        for p in glob.glob(os.path.join(base, "*", "*", "*", "*", "*.json")):
+            name = os.path.basename(p).lower()
+            if not ("cedh" in name or "commander" in name) or "duel" in name or "pauper" in name or "limited" in p:
+                continue
+            try:
+                d = json.load(open(p))
+            except Exception:
+                continue
+            for k in d.get("Decks") or []:
+                cards = Counter()
+                for e in k.get("Mainboard") or []:
+                    c = db.get(e.get("CardName") or "")
+                    if c:
+                        cards[c.name] += int(e.get("Count") or 1)
+                cmds = [db.get(e.get("CardName") or "") for e in k.get("Sideboard") or []]
+                cmds = [c.name for c in cmds if c is not None and ("Legendary" in c.type_line or "Background" in c.type_line)][:2]
+                if not cmds or sum(cards.values()) + len(cmds) < 98:
+                    continue
+                key = frozenset(cards) | frozenset(cmds)
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append({"id": f"tour:{name}:{k.get('Player')}", "src": "tournament", "commanders": cmds, "cards": dict(cards),
+                            "bracket": 5 if "cedh" in name else None})
+    return out
 
 
 def colours_of(deck, db):
@@ -343,6 +384,7 @@ def feature_names():
 
 
 def main():
+    global TRAIN_TO, TEST_FROM
     ap = argparse.ArgumentParser()
     ap.add_argument("--bulk", required=True)
     ap.add_argument("--archidekt", required=True)
@@ -354,6 +396,9 @@ def main():
     ap.add_argument("--testcmd", type=int, default=2000)
     ap.add_argument("--coplay-sample", type=int, default=30000, help="decks per family used to count co-play")
     ap.add_argument("--loo", default=os.path.join(ROOT, "bench", "loo"))
+    ap.add_argument("--train-to", default=TRAIN_TO, help="60-card training decks end before this month (YYYY-MM)")
+    ap.add_argument("--test-from", default=TEST_FROM, help="60-card test decks start at this month")
+    ap.add_argument("--recent-from", default="", help="take every training deck from this month on before older ones")
     ap.add_argument("--final", action="store_true", help="train on every deck, test months and test commanders included "
                     "(after the benchmark run); skips the evaluation")
     ap.add_argument("--save-coplay", default="", help="pickle the training co-play here (for tools/cutnet_loo scoring)")
@@ -369,18 +414,25 @@ def main():
     t0 = time.time()
     db = BulkDB(a.bulk)
     test_cmds = first_test_commanders()
-    cmd = load_archidekt(a.archidekt, db) + load_averages(db)
+    cmd = load_archidekt(a.archidekt, db) + load_averages(db) + load_tournament_commander(a.mtgo, db)
     for d in cmd:
         d["fmt"] = "commander"
         d["test"] = is_test(d["commanders"], test_cmds)
     if a.maxcmd:
         rng.shuffle(cmd)
         cmd = cmd[: a.maxcmd]
-    m60 = load_mtgo(a.mtgo, db, a.max60 + a.test60, rng, test_cap=a.test60, gap=not a.final)
+    TRAIN_TO, TEST_FROM = a.train_to, a.test_from
+    m60 = load_mtgo(a.mtgo, db, a.max60 + a.test60, rng, test_cap=a.test60, gap=not a.final, recent_from=a.recent_from or None)
     tcmd = [d for d in cmd if d["test"]]
     rng.shuffle(tcmd)
     keep_t = {d["id"] for d in tcmd[: a.testcmd]} | {d["id"] for d in tcmd if d.get("src") == "edhrec-average"}
     cmd = [d for d in cmd if not d["test"] or d["id"] in keep_t]
+    loo_ids = set()
+    for p in glob.glob(os.path.join(a.loo, "values-*.jsonl")):
+        loo_ids |= {json.loads(l)["id"] for l in open(p)}
+    if loo_ids and not a.final:                        # the simulator test decks stay out of training
+        m60 = [d for d in m60 if d["test"] or d["id"] not in loo_ids]
+        cmd = [d for d in cmd if d["test"] or d["id"] not in loo_ids]
     if a.final:
         for d in cmd + m60:
             d["test"] = False

@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--loo", default=os.path.join(ROOT, "bench", "loo"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--train-to", default=None)
+    ap.add_argument("--test-from", default=None)
     a = ap.parse_args()
     rng = random.Random(a.seed)
     db = BulkDB(a.bulk)
@@ -41,6 +43,11 @@ def main():
     for d in cmd:
         d["fmt"] = "commander"
         d["test"] = is_test(d["commanders"], tc)
+    import cutnet_train
+    if a.train_to:
+        cutnet_train.TRAIN_TO = a.train_to
+    if a.test_from:
+        cutnet_train.TEST_FROM = a.test_from
     m60 = load_mtgo(a.mtgo, db, 60000 + a.test60, rng, test_cap=a.test60)
     cp = pickle.load(open(a.coplay, "rb"))
     cop_c, cop_6 = deckai.CoPlay(data=cp["c"]), deckai.CoPlay(data=cp["6"])

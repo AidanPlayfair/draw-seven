@@ -71,35 +71,35 @@ pattern, hand-written or drafted.
 A mixture of theme experts (goldfish/cutnet.py): one general scorer plus one per deck theme, each gated by
 how strongly the deck leans into that theme.
 
-**Training set (v2):** 165,170 examples: about 12,250 Commander decks (from 18,700 Archidekt lists
-fetched plus EDHREC averages; commanders in the test split held out), 150,000 constructed tournament decks (every MTGO league and
-challenge 2015-2023 plus melee.gg/Manatraders events, identical lists once each, Modern, Standard, Pioneer, Legacy, Pauper,
-Vintage), and 386 EDHREC upgrade pairs. Test: 2,000 Commander decks of unseen commanders; 3,000 constructed decks
-from March 2024 on (training stops at December 2023).
+**Training set (v3):** 218,044 examples: about 15,200 Commander decks (23,700 Archidekt lists fetched,
+including 5,000 of the newest, plus EDHREC averages; commanders in the test split held out), 200,000 constructed
+tournament decks (MTGO leagues and challenges 2015-2025 from both MTGODecklistCache repositories, melee.gg,
+Manatraders, TopDeck, CardsRealm and GetPaird events, identical lists once each, every 2025 deck first), and 386
+EDHREC upgrade pairs. Test: 2,000 Commander decks of unseen commanders; 3,000 constructed decks from March 2026 on
+(training stops at December 2025). 577,000 distinct constructed decks were available, 66,000 of them from 2026.
 
-**Same held-out decks, old model (v1, 7.5k examples) vs new (v2):** cut precision with 8 (Commander) / 4 (60-card)
-popularity-matched cards mixed in.
+**Same 2026 test decks, v2 (trained to Dec 2023) vs v3 (trained to Dec 2025):** cut precision with 8 (Commander) /
+4 (60-card) popularity-matched cards mixed in.
 
-| | v1 | v2 | formula | popularity |
-|---|---|---|---|---|
-| Commander (1981 decks) | 41.1% | 44.5% | 24.8% | 11.5% |
-| 60-card (3000 decks) | 66.4% | 71.2% | 54.1% | 22.9% |
-| EDHREC upgrade cuts (165 pairs) | 38.3% | 37.0% | | |
+| | v2 | v3 | v3 + formula (shipped) | formula | popularity |
+|---|---|---|---|---|---|
+| Commander (1977 decks) | 45.3% | 45.8% | 40.7% | 24.4% | 11.8% |
+| 60-card (2999 decks) | 70.5% | 72.6% | 68.1% | 56.4% | 21.6% |
+| EDHREC upgrade cuts (165 pairs) | 37.1% | 37.2% | 36.6% | 33.9% | |
 
-**Simulator test (new):** 49 Commander and 35 60-card held-out decks, every nonland card
-replaced by a blank in turn and goldfished on the same shuffles (250 games). "Safe" = share of the K lowest-ranked
-cards whose removal slows the deck no more than its median card; "harmful" = share among its most important
-quarter; rho = rank correlation with the slow-down. Interaction is left out (a goldfish can't value it).
+**Simulator test:** 49 Commander and 35 60-card held-out decks (kept out of training), every nonland
+card replaced by a blank in turn and goldfished on the same shuffles (250 games). "Safe" = share of the K lowest-ranked
+cards whose removal slows the deck no more than its median card; "harmful" = share among its most important quarter;
+rho = rank correlation with the slow-down. Interaction is left out (a goldfish can't value it).
 
 | | model | formula | shipped (model + formula) | random |
 |---|---|---|---|---|
-| Commander safe / harmful / rho | 55% / 21% / 0.13 | 64% / 18% / 0.16 | 61% / 18% / 0.17 | 54% / 26% / 0.01 |
-| 60-card safe / harmful / rho | 66% / 26% / 0.07 | 69% / 22% / 0.15 | 69% / 24% / 0.06 | 63% / 29% / 0.01 |
+| Commander safe / harmful / rho | 59% / 19% / 0.15 | 65% / 17% / 0.17 | 61% / 18% / 0.17 | 49% / 29% / -0.05 |
+| 60-card safe / harmful / rho | 64% / 26% / 0.05 | 69% / 21% / 0.15 | 66% / 21% / 0.09 | 60% / 24% / 0.04 |
 
 The two tests disagree: the model is much better at telling what strong players choose, the hand-written formula
 (roles, real cost, themes) is better at what keeps the goldfish fast. The page therefore ranks by both, each
-standardised per deck: 39.6% / 66.8% on the decks test (Commander / 60-card) and close to the formula on
-the simulator test. The numbers above are from the benchmark run. The model the page ships was then retrained on every deck,
-test months (to April 2025) and test commanders included (`--final`), so it knows the newest cards; it has no
-held-out score of its own. The model alone gains little on the simulator test from the bigger training set; that test is
-small (about 50 + 35 decks) and only measures goldfish speed.
+standardised per deck. The simulator test is small (about 50 + 35 decks) and only measures goldfish speed.
+
+The model the page ships was then retrained on every deck, 2026 and test commanders included (`--final`), so it
+knows the newest cards; it has no held-out score of its own.
