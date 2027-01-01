@@ -10,7 +10,21 @@ in Python; see forge.py for the script format. Anything the engine can't run yet
 
 It's much slower than the simulator in sim.py, so the tool uses it where exactness matters more than volume:
 a precise check of a deck, re-ranking the shortlist of cards to add, and finding cards the simulator misreads.
+
+run_games uses the Rust build of this engine (engine/, see fast.py) when it's available: the same games, much
+faster. The Python code here stays the reference implementation.
 """
 
 from .core import Game, Obj, RulesError                              # noqa: F401
-from .run import run_games, EngineResult, coverage                  # noqa: F401
+from .run import run_games as run_games_py, EngineResult, coverage  # noqa: F401
+
+
+def run_games(*args, **kwargs) -> EngineResult:
+    """Play goldfish games (see run.run_games): with the Rust engine when available, else in Python."""
+    from . import fast
+    if fast.available():
+        try:
+            return fast.run_games(*args, **kwargs)
+        except Exception:                                      # noqa: BLE001  fall back to the reference engine
+            pass
+    return run_games_py(*args, **kwargs)

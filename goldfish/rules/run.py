@@ -24,12 +24,13 @@ class EngineResult:
     losses: int = 0
     seconds: float = 0.0
     logs: list = field(default_factory=list)
+    engine: str = "python"                                  # or "rust" (engine/, via fast.py)
 
     def to_dict(self):
         return {"games": self.games, "turns": self.turns, "wins_by_turn": self.wins_by_turn, "damage_by_turn": self.damage_by_turn,
                 "progress_by_turn": self.progress_by_turn, "how": dict(self.how.most_common(8)),
                 "unsupported": {k: sorted(v) for k, v in self.unsupported.items()}, "losses": self.losses,
-                "seconds": round(self.seconds, 2)}
+                "seconds": round(self.seconds, 2), "engine": self.engine}
 
 
 def _mulligan(g: Game, ai: GoldfishAI, commander: bool):

@@ -80,13 +80,14 @@ def main():
             fl = [fo.get(n, 0.0) for n in ex["names"]]
             for k, m in models.items():
                 s, _ = m.scores(ex["X"], ex["gate"])
+                s = cutnet.engine_blend(m, ex["X"], s)
                 sb = cutnet.staple_blend(s, cards, cop)
                 rows[k].append(prec_at_k(dict(zip(ex["names"], sb)), ex))
                 for al in (0.5, 1.0, 2.0):
                     rows.setdefault(f"{k}+formula{al:g}", []).append(prec_at_k(dict(zip(ex["names"], cutnet.with_formula(sb, fl, al))), ex))
             rows["formula"].append(prec_at_k(fo, ex))
             rows["popularity"].append(prec_at_k({n: -(db.get(n).edhrec_rank or 30000) for n in ex["names"]}, ex))
-        res[kind] = {"decks": len(te), **{k: round(sum(x) / len(x), 4) for k, x in rows.items()}}
+        res[kind] = {"decks": len(te), **{k: round(sum(x) / max(1, len(x)), 4) for k, x in rows.items()}}
         print(kind, res[kind], flush=True)
     rows = {k: [] for k in models}
     rows["formula"] = []
@@ -97,11 +98,12 @@ def main():
         rows["formula"].append(prec_at_k(fo, ex))
         for k, m in models.items():
             s, _ = m.scores(ex["X"], ex["gate"])
+            s = cutnet.engine_blend(m, ex["X"], s)
             sb = cutnet.staple_blend(s, cards, cop_c)
             rows[k].append(prec_at_k(dict(zip(ex["names"], sb)), ex))
             for al in (0.5, 1.0, 2.0):
                 rows.setdefault(f"{k}+formula{al:g}", []).append(prec_at_k(dict(zip(ex["names"], cutnet.with_formula(sb, fl, al))), ex))
-    res["upgrade_cuts"] = {"pairs": len(vers), **{k: round(sum(x) / len(x), 4) for k, x in rows.items()}}
+    res["upgrade_cuts"] = {"pairs": len(vers), **{k: round(sum(x) / max(1, len(x)), 4) for k, x in rows.items()}}
     print("upgrade", res["upgrade_cuts"], flush=True)
     res["leave_one_out"] = {}
     for k, m in models.items():

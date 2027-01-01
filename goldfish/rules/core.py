@@ -240,6 +240,7 @@ class Game:
         self.monarch = False
         self.disruption = 0.0                 # chance per opponent per turn to draw an answer
         self.answers = {}                     # opponent id -> ["counter"|"removal", ...] held (max 2)
+        self._activating = set()              # mana sources being activated (their costs can't use them again)
         for n in deck:
             cd = card_def(n)
             if cd is None:

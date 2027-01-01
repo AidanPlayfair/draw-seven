@@ -65,6 +65,8 @@ def main():
     ap.add_argument("--decks-file", help="JSON list of decks (bench/loo/engine_decks.json) instead of --archidekt")
     ap.add_argument("--shard", default="0/1", help="i/n: label every n-th deck starting at i (for several machines)")
     ap.add_argument("--time-limit", type=float, default=6.0, help="seconds per variant before it stops early")
+    ap.add_argument("--seed", type=int, default=7, help="shuffle seed (a second seed measures how repeatable the labels are)")
+    ap.add_argument("--limit", type=int, default=0, help="only the first N decks")
     a = ap.parse_args()
     global TIME_LIMIT
     TIME_LIMIT = a.time_limit
@@ -91,7 +93,7 @@ def main():
         if len(decks) >= a.decks:
             break
     with Pool(a.workers) as pool, open(a.out, "a") as f:
-        for i, r in enumerate(pool.imap_unordered(one_deck, [(d, a.games, 7, TIME_LIMIT) for d in decks])):
+        for i, r in enumerate(pool.imap_unordered(one_deck, [(d, a.games, a.seed, TIME_LIMIT) for d in (decks[:a.limit] if a.limit else decks)])):
             if "skipped" in r:
                 print("skipped (slow)", r["commanders"], r["skipped"], flush=True)
                 continue

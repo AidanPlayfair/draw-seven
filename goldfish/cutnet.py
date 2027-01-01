@@ -200,6 +200,19 @@ def load(path: str | None = None):
     return _MODEL[p]
 
 
+def engine_blend(m, X, s):
+    """Blend the engine head (what the rules engine measures, tools/cutnet_engine.py) into the model's scores."""
+    if getattr(m, "engine_w", None) is None or not m.engine_blend or len(X) <= 2:
+        return s
+    import numpy as np
+    head = np.array([list(x) + [1.0] for x in X], dtype=np.float32) @ m.engine_w
+    raw = [float(x) for x in s]
+    mu = sum(raw) / len(raw)
+    sd = (sum((x - mu) ** 2 for x in raw) / len(raw)) ** 0.5 or 1.0
+    comb = zs([a + m.engine_blend * b for a, b in zip(zs(raw), zs(list(head)))])
+    return [mu + sd * z for z in comb]                   # back on the model's own scale for the staple blend
+
+
 def keep_scores(v, fmt: str = "commander", coplay=None, vecs=None, model=None) -> dict[str, dict]:
     """name -> {"score": keep score, "experts": themes whose expert weighed in most}. Empty without a model."""
     m = model or load()
@@ -211,14 +224,7 @@ def keep_scores(v, fmt: str = "commander", coplay=None, vecs=None, model=None) -
         return {}
     X = [features(ctx, c) for c in cards]
     s, g = m.scores(X, ctx.gate_input())
-    if getattr(m, "engine_w", None) is not None and m.engine_blend and len(cards) > 2:
-        import numpy as np
-        head = np.array([x + [1.0] for x in X], dtype=np.float32) @ m.engine_w
-        raw = [float(x) for x in s]
-        mu = sum(raw) / len(raw)
-        sd = (sum((x - mu) ** 2 for x in raw) / len(raw)) ** 0.5 or 1.0
-        comb = zs([a + m.engine_blend * b for a, b in zip(zs(raw), zs(list(head)))])
-        s = [mu + sd * z for z in comb]                  # back on the model's own scale for the staple blend
+    s = engine_blend(m, X, s)
     s = staple_blend(s, cards, coplay)
     top = [THEMES[i] for i in sorted(range(len(THEMES)), key=lambda i: -g[i]) if g[i] > 0.5][:3]
     return {c.name: {"score": s[i], "experts": top} for i, c in enumerate(cards)}

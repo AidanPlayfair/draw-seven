@@ -68,6 +68,8 @@ def mana_sources(g, me: Player, exclude=None, convoke=False):
             continue
         if exclude is not None and o is exclude:
             continue
+        if o.id in g._activating:                      # paying for its own activation further up
+            continue
         c = g.ch(o)
         for ch in c.abilities:
             if not ch:
@@ -257,10 +259,14 @@ def activate_mana(g, me, o, p, cost: Cost, ch) -> bool:
         g.add_mana(cols + ("C" if cols != "C" else ""), 1, None, o)
         return True
     if cost.mana:
-        sub = plan_payment(g, me, cost.mana, exclude=o)
-        if sub is None:
-            return False
-        execute_plan(g, me, sub)
+        g._activating.add(o.id)                        # filter sources can't pay for each other forever
+        try:
+            sub = plan_payment(g, me, cost.mana, exclude=o)
+            if sub is None:
+                return False
+            execute_plan(g, me, sub)
+        finally:
+            g._activating.discard(o.id)
         if not spend_pool(g, me, cost.mana, None):
             return False
     if cost.tap:

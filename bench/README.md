@@ -192,20 +192,34 @@ anything interactive; don't read its numbers as predicted tournament results.
 ## Keep-or-cut model trained on rules-engine results (`cutnet_engine.json`, tools/engine_loo.py, tools/cutnet_engine.py)
 
 Labels: the rules engine's leave-one-out value of every nonland card in 58 Archidekt Commander decks
-(brackets 2–4), 40 games per card on the same shuffles as the full list, opponents interacting (typical),
-scored by average progress toward lethal by turns 6 and 8 (`bench/loo/engine.jsonl`). A ridge "engine head"
-on the model's card features was fitted and blended into the keep score, judged by 5-fold deck-grouped
-cross-validation (mean within-deck rank correlation with the engine's values on unseen decks):
+(brackets 2–4), scored by average progress toward lethal by turns 6 and 8 with opponents interacting
+(typical). First run: 40 games per card (`bench/loo/engine.jsonl`, Python engine). Second run: 600 games per
+card with the Rust engine (`bench/loo/engine600.jsonl`, 3,787 card values, no deck skipped). A ridge "engine
+head" on the model's card features is blended into the keep score and judged by 5-fold deck-grouped
+cross-validation (mean within-deck rank correlation with the engine's values on decks it never saw):
 
-| Keep score | Correlation with engine values |
-|---|---|
-| current model | 0.037 |
-| engine head alone | 0.050 |
-| model + head (best blend) | 0.054 |
+| Keep score | 40 games | 600 games |
+|---|---|---|
+| current model | 0.037 | 0.080 |
+| model + head, blend 0.5 | — | 0.156 |
+| model + head, blend 2.0 | 0.054 | 0.231 |
+| engine head alone | 0.050 | 0.249 |
 
-**Not shipped.** The labels are mostly noise at this size: playing six decks again on new shuffles, the
-two sets of card values correlated at 0.13 on average (−0.34 to 0.75). Taking out one card of 99 changes a
-goldfish by less than 40 games can measure. Labels good enough to learn from need roughly 10–20 times the
-games per card (days of compute here), or decks with fewer, higher-impact cards. The tools and the hook in
-`goldfish/cutnet.py` (an `engine_head` entry in `data/cutnet.json` is blended in when present) stay, so this
-can be rerun with more compute.
+Label reliability: 14 decks played again on new shuffles (seed 8) agree with the seed-7 values at 0.18 on
+average (−0.29 to 0.67), up from 0.13 at 40 games. One card of 99 still moves a goldfish very little.
+
+Against real decks (tools/cutnet_compare.py, 1,979 held-out Commander decks and 165 version-to-version
+upgrades), the head pulls the other way on cuts:
+
+| Blend | Finds the real cuts | Picks the real upgrades |
+|---|---|---|
+| 0 (current) | 0.466 | 0.384 |
+| 0.1 | 0.462 | 0.390 |
+| 0.25 | 0.440 | 0.393 |
+| 0.5 | 0.391 | 0.395 |
+| 2.0 | 0.234 | 0.358 |
+
+**Not shipped.** What the engine measures (goldfish speed) and what strong players cut disagree, and the
+small gain on upgrades is within noise for 165 pairs. The hook stays: an `engine_head` entry in
+`data/cutnet.json` is blended in by `cutnet.engine_blend` when present, and tools/cutnet_compare.py now
+scores it the same way.

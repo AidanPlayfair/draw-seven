@@ -1,12 +1,35 @@
 {
  "decks": 58,
  "cv": {
-  "0.0": 0.0371,
-  "0.25": 0.0463,
-  "0.5": 0.0502,
-  "1.0": 0.052,
-  "2.0": 0.0539,
-  "head": 0.0503
+  "0.0": 0.0799,
+  "0.25": 0.126,
+  "0.5": 0.1564,
+  "1.0": 0.1982,
+  "2.0": 0.2313,
+  "head": 0.2487
  },
- "best_blend": 2.0
+ "best_blend": 2.0,
+ "label_reliability": {
+  "decks": 14,
+  "seed7_vs_seed8_mean_spearman": 0.183,
+  "min": -0.289,
+  "max": 0.673
+ },
+ "real_decks": {
+  "commander_cut_precision": {
+   "current": 0.4661,
+   "blend0.1": 0.4617,
+   "blend0.25": 0.4401,
+   "blend0.5": 0.3909,
+   "blend2.0": 0.2344
+  },
+  "upgrade_pairs": {
+   "current": 0.3841,
+   "blend0.1": 0.3903,
+   "blend0.25": 0.3934,
+   "blend0.5": 0.3946,
+   "blend2.0": 0.3578
+  }
+ },
+ "shipped": false
 }

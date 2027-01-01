@@ -476,9 +476,17 @@ Where it's used:
 * **The simulator reads cheats from Forge**: what a "put onto the battlefield" card can cheat in (its
   creature type, colour or mana value limit) comes from Forge's script when there is one.
 
-It's slower than the simulator (roughly 0.05–0.5 s a game instead of ~1,200 games a second), so it runs
-fewer games, and its player is a simple goldfish AI: a big gap between the two can mean a line the AI
-doesn't know how to play, not only a card the simulator misreads. Cards Forge hasn't scripted yet are
+**It runs in Rust.** `engine/` is a line-by-line Rust port of `goldfish/rules/`, compiled to WebAssembly for
+the page and to a native binary for the command line and tools. It plays the same games: with the same seed
+every game ends the same way, turn by turn (checked on 2,320 games across 58 Commander decks plus the example
+combo decks, `tools/engine_parity.py`; `tests/test_engine_rust.py` runs in CI). It's 15–40 times faster than
+the Python engine (about 1 ms a game natively, 2 ms in the browser; combo decks gain the most). The Python
+code stays the reference: `run_games` uses Rust when it's there and falls back to Python otherwise
+(`GOLDFISH_ENGINE=python` forces Python). Build it with `cargo build --release --manifest-path engine/Cargo.toml`.
+
+It's still slower than the simulator (~1,200 games a second), so it runs fewer games, and its player is a
+simple goldfish AI: a big gap between the two can mean a line the AI doesn't know how to play, not only a
+card the simulator misreads. Cards Forge hasn't scripted yet are
 played as vanilla cards from their Scryfall type, cost and stats, and listed. Benchmarks: [bench/README.md](bench/README.md).
 
 Forge's scripts are packed into `data/forge/` by `tools/forge_pack.py` (1,024 shards; the page fetches only

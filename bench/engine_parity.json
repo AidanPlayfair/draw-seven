@@ -1,0 +1,766 @@
+{
+ "summary": {
+  "decks": 58,
+  "identical_share": 1.0,
+  "mean_abs_score_diff": 0.0,
+  "speedup": 17.9
+ },
+ "decks": [
+  {
+   "commanders": [
+    "Atraxa, Grand Unifier"
+   ],
+   "py_score": 0.0243,
+   "rs_score": 0.0243,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.013,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Goreclaw, Terror of Qal Sisma"
+   ],
+   "py_score": 0.0677,
+   "rs_score": 0.0677,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0156,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Alena, Kessig Trapper",
+    "Gilanra, Caller of Wirewood"
+   ],
+   "py_score": 0.0763,
+   "rs_score": 0.0763,
+   "py_wins": 0.025,
+   "rs_wins": 0.025,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0179,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "The Swarmlord"
+   ],
+   "py_score": 0.0537,
+   "rs_score": 0.0537,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0156,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Ruby, Daring Tracker"
+   ],
+   "py_score": 0.0264,
+   "rs_score": 0.0264,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0136,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Clavile\u00f1o, First of the Blessed"
+   ],
+   "py_score": 0.0525,
+   "rs_score": 0.0525,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0156,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Atraxa, Praetors' Voice"
+   ],
+   "py_score": 0.0728,
+   "rs_score": 0.0728,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0161,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Neerdiv, Devious Diver"
+   ],
+   "py_score": 0.0254,
+   "rs_score": 0.0254,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0143,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Isshin, Two Heavens as One"
+   ],
+   "py_score": 0.0891,
+   "rs_score": 0.0891,
+   "py_wins": 0.05,
+   "rs_wins": 0.05,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0168,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Ingris Stingerquill"
+   ],
+   "py_score": 0.2465,
+   "rs_score": 0.2465,
+   "py_wins": 0.15,
+   "rs_wins": 0.15,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0314,
+   "rs_s_per_game": 0.0016
+  },
+  {
+   "commanders": [
+    "Tymna the Weaver",
+    "Ikra Shidiqi, the Usurper"
+   ],
+   "py_score": 0.0357,
+   "rs_score": 0.0357,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0175,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Aang, at the Crossroads // Aang, Destined Savior"
+   ],
+   "py_score": 0.0289,
+   "rs_score": 0.0289,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0167,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Y'shtola, Night's Blessed"
+   ],
+   "py_score": 0.0178,
+   "rs_score": 0.0178,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0137,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Smaug the Impenetrable"
+   ],
+   "py_score": 0.0649,
+   "rs_score": 0.0649,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0133,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Narci, Fable Singer"
+   ],
+   "py_score": 0.0198,
+   "rs_score": 0.0198,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0167,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Ezio Auditore da Firenze"
+   ],
+   "py_score": 0.032,
+   "rs_score": 0.032,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0165,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Choco, Seeker of Paradise"
+   ],
+   "py_score": 0.0287,
+   "rs_score": 0.0287,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.015,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Emiel the Blessed"
+   ],
+   "py_score": 0.041,
+   "rs_score": 0.041,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0142,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Wyleth, Soul of Steel"
+   ],
+   "py_score": 0.0273,
+   "rs_score": 0.0273,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0153,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Wilhelt, the Rotcleaver"
+   ],
+   "py_score": 0.0841,
+   "rs_score": 0.0841,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0174,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Veyran, Voice of Duality"
+   ],
+   "py_score": 0.0395,
+   "rs_score": 0.0395,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0155,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Yarok, the Desecrated"
+   ],
+   "py_score": 0.032,
+   "rs_score": 0.032,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0167,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Pearl-Ear, Imperial Advisor"
+   ],
+   "py_score": 0.0351,
+   "rs_score": 0.0351,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.014,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Terra, Magical Adept // Esper Terra"
+   ],
+   "py_score": 0.0235,
+   "rs_score": 0.0235,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.034,
+   "rs_s_per_game": 0.0015
+  },
+  {
+   "commanders": [
+    "Rakdos, Lord of Riots"
+   ],
+   "py_score": 0.0479,
+   "rs_score": 0.0479,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0138,
+   "rs_s_per_game": 0.0007
+  },
+  {
+   "commanders": [
+    "Ziatora, the Incinerator"
+   ],
+   "py_score": 0.0503,
+   "rs_score": 0.0503,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0158,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Queen Kayla bin-Kroog"
+   ],
+   "py_score": 0.065,
+   "rs_score": 0.065,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0132,
+   "rs_s_per_game": 0.0007
+  },
+  {
+   "commanders": [
+    "Saheeli, Radiant Creator"
+   ],
+   "py_score": 0.0301,
+   "rs_score": 0.0301,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0173,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Chainer, Nightmare Adept"
+   ],
+   "py_score": 0.0376,
+   "rs_score": 0.0376,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0118,
+   "rs_s_per_game": 0.0007
+  },
+  {
+   "commanders": [
+    "Norman Osborn // Green Goblin"
+   ],
+   "py_score": 0.048,
+   "rs_score": 0.048,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0143,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Chatterfang, Squirrel General"
+   ],
+   "py_score": 0.0495,
+   "rs_score": 0.0495,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0198,
+   "rs_s_per_game": 0.0011
+  },
+  {
+   "commanders": [
+    "Doran, Besieged by Time"
+   ],
+   "py_score": 0.0133,
+   "rs_score": 0.0133,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0157,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Shroofus Sproutsire"
+   ],
+   "py_score": 0.0402,
+   "rs_score": 0.0402,
+   "py_wins": 0.025,
+   "rs_wins": 0.025,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0478,
+   "rs_s_per_game": 0.0029
+  },
+  {
+   "commanders": [
+    "Lurrus of the Dream-Den"
+   ],
+   "py_score": 0.0508,
+   "rs_score": 0.0508,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0139,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Myrkul, Lord of Bones"
+   ],
+   "py_score": 0.0261,
+   "rs_score": 0.0261,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0135,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Edgar Markov"
+   ],
+   "py_score": 0.0846,
+   "rs_score": 0.0846,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.022,
+   "rs_s_per_game": 0.0012
+  },
+  {
+   "commanders": [
+    "Six"
+   ],
+   "py_score": 0.0409,
+   "rs_score": 0.0409,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0315,
+   "rs_s_per_game": 0.0015
+  },
+  {
+   "commanders": [
+    "Aang, at the Crossroads // Aang, Destined Savior"
+   ],
+   "py_score": 0.0575,
+   "rs_score": 0.0575,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0156,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Inspirit, Flagship Vessel"
+   ],
+   "py_score": 0.0284,
+   "rs_score": 0.0284,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0186,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Zabaz, the Glimmerwasp"
+   ],
+   "py_score": 0.0799,
+   "rs_score": 0.0799,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0164,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Karn, Legacy Reforged"
+   ],
+   "py_score": 0.015,
+   "rs_score": 0.015,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0148,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Tam, the Possibility"
+   ],
+   "py_score": 0.0222,
+   "rs_score": 0.0222,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0137,
+   "rs_s_per_game": 0.0007
+  },
+  {
+   "commanders": [
+    "Homer, the Hermit"
+   ],
+   "py_score": 0.0175,
+   "rs_score": 0.0175,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0156,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Hakbal of the Surging Soul"
+   ],
+   "py_score": 0.0663,
+   "rs_score": 0.0663,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0167,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Sonic the Hedgehog"
+   ],
+   "py_score": 0.0274,
+   "rs_score": 0.0274,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0145,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Kynaios and Tiro of Meletis"
+   ],
+   "py_score": 0.0248,
+   "rs_score": 0.0248,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0144,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "God-Eternal Kefnet"
+   ],
+   "py_score": 0.0144,
+   "rs_score": 0.0144,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0183,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "The Scarab God"
+   ],
+   "py_score": 0.0367,
+   "rs_score": 0.0367,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0187,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Oviya, Automech Artisan"
+   ],
+   "py_score": 0.0778,
+   "rs_score": 0.0778,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.018,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Anti-Venom, Horrifying Healer"
+   ],
+   "py_score": 0.0192,
+   "rs_score": 0.0192,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0124,
+   "rs_s_per_game": 0.0007
+  },
+  {
+   "commanders": [
+    "Animar, Soul of Elements"
+   ],
+   "py_score": 0.0312,
+   "rs_score": 0.0312,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0164,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Valgavoth, Harrower of Souls"
+   ],
+   "py_score": 0.0513,
+   "rs_score": 0.0513,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0145,
+   "rs_s_per_game": 0.0008
+  },
+  {
+   "commanders": [
+    "Sai, Master Thopterist"
+   ],
+   "py_score": 0.048,
+   "rs_score": 0.048,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0199,
+   "rs_s_per_game": 0.0011
+  },
+  {
+   "commanders": [
+    "Katara, the Fearless"
+   ],
+   "py_score": 0.0377,
+   "rs_score": 0.0377,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0162,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Syr Konrad, the Grim"
+   ],
+   "py_score": 0.0273,
+   "rs_score": 0.0273,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0173,
+   "rs_s_per_game": 0.0009
+  },
+  {
+   "commanders": [
+    "Nicol Bolas, the Ravager // Nicol Bolas, the Arisen"
+   ],
+   "py_score": 0.0389,
+   "rs_score": 0.0389,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0172,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "The Ur-Dragon"
+   ],
+   "py_score": 0.0268,
+   "rs_score": 0.0268,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0175,
+   "rs_s_per_game": 0.001
+  },
+  {
+   "commanders": [
+    "Pantlaza, Sun-Favored"
+   ],
+   "py_score": 0.0362,
+   "rs_score": 0.0362,
+   "py_wins": 0.0,
+   "rs_wins": 0.0,
+   "identical_games": 40,
+   "games": 40,
+   "py_s_per_game": 0.0176,
+   "rs_s_per_game": 0.001
+  }
+ ]
+}
