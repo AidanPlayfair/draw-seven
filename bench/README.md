@@ -99,5 +99,7 @@ quarter; rho = rank correlation with the slow-down. Interaction is left out (a g
 The two tests disagree: the model is much better at telling what strong players choose, the hand-written formula
 (roles, real cost, themes) is better at what keeps the goldfish fast. The page therefore ranks by both, each
 standardised per deck: 39.6% / 66.8% on the decks test (Commander / 60-card) and close to the formula on
-the simulator test. The model alone gains little on the simulator test from the bigger training set; that test is
+the simulator test. The numbers above are from the benchmark run. The model the page ships was then retrained on every deck,
+test months (to April 2025) and test commanders included (`--final`), so it knows the newest cards; it has no
+held-out score of its own. The model alone gains little on the simulator test from the bigger training set; that test is
 small (about 50 + 35 decks) and only measures goldfish speed.

@@ -34,7 +34,7 @@ TEST_FROM = "2024-03"      # 60-card decks from this month on are the test set; 
 TRAIN_TO = "2024-01"
 
 
-def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int | None = None) -> list[dict]:
+def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int | None = None, gap: bool = True) -> list[dict]:
     """Constructed tournament decks from MTGODecklistCache (MTGO leagues/challenges, melee.gg, Manatraders,
     TopDeck): every source under ROOT's parent. Identical lists in the same format are kept once."""
     base = os.path.dirname(root.rstrip("/")) if os.path.basename(root.rstrip("/")) == "mtgo.com" else root
@@ -50,7 +50,7 @@ def load_mtgo(root: str, db: BulkDB, cap: int, rng: random.Random, test_cap: int
             continue
         parts = p.split(os.sep)
         ym = f"{parts[-4]}-{parts[-3]}"
-        if TRAIN_TO <= ym < TEST_FROM:
+        if gap and TRAIN_TO <= ym < TEST_FROM:
             continue                                   # gap between training and test months
         try:
             d = json.load(open(p))
@@ -354,6 +354,8 @@ def main():
     ap.add_argument("--testcmd", type=int, default=2000)
     ap.add_argument("--coplay-sample", type=int, default=30000, help="decks per family used to count co-play")
     ap.add_argument("--loo", default=os.path.join(ROOT, "bench", "loo"))
+    ap.add_argument("--final", action="store_true", help="train on every deck, test months and test commanders included "
+                    "(after the benchmark run); skips the evaluation")
     ap.add_argument("--save-coplay", default="", help="pickle the training co-play here (for tools/cutnet_loo scoring)")
     ap.add_argument("--maxcmd", type=int, default=0)
     ap.add_argument("--epochs", type=int, default=6)
@@ -374,11 +376,14 @@ def main():
     if a.maxcmd:
         rng.shuffle(cmd)
         cmd = cmd[: a.maxcmd]
-    m60 = load_mtgo(a.mtgo, db, a.max60 + a.test60, rng, test_cap=a.test60)
+    m60 = load_mtgo(a.mtgo, db, a.max60 + a.test60, rng, test_cap=a.test60, gap=not a.final)
     tcmd = [d for d in cmd if d["test"]]
     rng.shuffle(tcmd)
     keep_t = {d["id"] for d in tcmd[: a.testcmd]} | {d["id"] for d in tcmd if d.get("src") == "edhrec-average"}
     cmd = [d for d in cmd if not d["test"] or d["id"] in keep_t]
+    if a.final:
+        for d in cmd + m60:
+            d["test"] = False
     print(f"decks: {len(cmd)} Commander ({sum(d['test'] for d in cmd)} test), {len(m60)} 60-card "
           f"({sum(d['test'] for d in m60)} test) [{time.time() - t0:.0f}s]", flush=True)
     tr_c, tr_6 = [d for d in cmd if not d["test"]], [d for d in m60 if not d["test"]]
@@ -427,6 +432,13 @@ def main():
     w["meta"] = {"features": feature_names(), "themes": cutnet.THEMES, "trained": time.strftime("%Y-%m-%d"),
                  "train_decks": len(exs["train"])}
     model = cutnet.CutNet(w)
+    if a.final:
+        w["meta"]["final"] = "trained on every deck; held-out results are in bench/cutnet.json from the benchmark run"
+        json.dump(w, open(a.out, "w"))
+        if a.coplay60:
+            json.dump(deckai.CoPlay([set(d["cards"]) for d in smp(m60)]).compact(), open(a.coplay60, "w"))
+        print(f"wrote {a.out} [{time.time() - t0:.0f}s]")
+        return
     res = {}
     for kind in ("commander", "60"):
         te = [ex for ex in exs["test"] if (ex["fmt"] == "commander") == (kind == "commander")]
