@@ -1,0 +1,29 @@
+{
+ "decks": 700,
+ "formats": {
+  "legacy": {
+   "decks": 88,
+   "spearman_speed_vs_match_wr": -0.029,
+   "version_pairs": 11,
+   "faster_version_did_better": 0.545
+  },
+  "modern": {
+   "decks": 197,
+   "spearman_speed_vs_match_wr": 0.143,
+   "version_pairs": 82,
+   "faster_version_did_better": 0.463
+  },
+  "pauper": {
+   "decks": 152,
+   "spearman_speed_vs_match_wr": 0.073,
+   "version_pairs": 132,
+   "faster_version_did_better": 0.508
+  },
+  "standard": {
+   "decks": 255,
+   "spearman_speed_vs_match_wr": 0.038,
+   "version_pairs": 280,
+   "faster_version_did_better": 0.6
+  }
+ }
+}

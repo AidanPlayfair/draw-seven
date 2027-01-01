@@ -167,3 +167,24 @@ What the gaps mean:
 * The engine's player is a simple goldfish AI, so neither column is the truth; a big disagreement is a
   place to look. Bugs found this way so far were fixed in both engines (delayed triggers firing early,
   commanders that exile themselves, cheat limits now read from Forge in the simulator).
+
+## Calibration against real results (`calibration.json`, tools/calibrate.py)
+
+Does a faster goldfish mean a deck does better in real events? 700 lists from melee.gg events in 2025–2026
+with round-by-round standings, each played in the simulator (speed: games set up to win by turns 3–5, with
+automatic win lines), compared with the player's match win rate.
+
+| Format | Decks | Rank correlation, speed vs match win rate | Pairs of versions of the same deck (50+ of 60 cards shared) | Faster version had the better record |
+|---|---|---|---|---|
+| Standard | 255 | 0.04 | 280 | **60%** |
+| Pauper | 152 | 0.07 | 132 | 51% |
+| Modern | 197 | 0.14 | 82 | 46% |
+| Legacy | 88 | −0.03 | 11 | 55% |
+
+Across formats, goldfish speed barely predicts results (correlations near zero): what wins events depends on
+interaction, matchups and play, which a goldfish doesn't see. Comparing versions of the same deck (what the
+optimizer does) works a little better: over all 505 pairs the faster version had the better record 55% of the
+time (Standard 60%, about three standard errors above a coin flip; the others are within noise). Match records
+from 4–8 rounds are themselves very noisy, so this is a floor, not a ceiling. Takeaway: use the tool to compare
+versions of your deck and to find cards that never do anything, with the opponents-interact setting on for
+anything interactive; don't read its numbers as predicted tournament results.
