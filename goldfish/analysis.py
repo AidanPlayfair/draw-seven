@@ -377,7 +377,8 @@ def mana_variants(ctx: Ctx, meta_d: dict | None, value_list: list[dict], add_lis
     # colours by shortfall: pips per source (most short first)
     cols = [c for c in ident if c in "WUBRG"] or ["C"]
     short = sorted(cols, key=lambda c: -(need[c] + 1) / (src[c] + 1))
-    value = {v["card"]: opt.objective_score(v["delta"], "reliable") for v in value_list or []}
+    # a card's measured delta is the change when it's taken out: the least valuable card has the highest score
+    value = {v["card"]: -opt.objective_score(v["delta"], "reliable") for v in value_list or []}
     nonland = [n for n in deck.main if db.get(n) is not None and not db.get(n).is_land and n not in deck.commanders]
     if value:
         cut_order = sorted((n for n in nonland if n in value), key=lambda n: value[n])

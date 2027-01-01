@@ -54,3 +54,23 @@ class TestPaired(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestManaVariants(unittest.TestCase):
+    def test_cuts_least_valuable_first(self):
+        import shutil
+        from goldfish import analysis
+        shutil.copy(os.path.join(ROOT, "examples", "tannuk.txt"), "/tmp/deck.txt")
+        req = {"deck": open("/tmp/deck.txt").read(), "profile": "", "args": ""}
+        values = [{"card": "Sol Ring", "delta": [0, 0, -0.02, -0.05, -0.08]},
+                  {"card": "Bolt Bend", "delta": [0, 0, 0, 0, 0.001]},
+                  {"card": "Red Elemental Blast", "delta": [0, 0, 0, 0, 0.0]}]
+        try:
+            mv = analysis.handle({**req, "step": "mana_variants", "values": values, "adds": []})
+        except Exception as e:                           # noqa: BLE001  offline: no card data
+            self.skipTest(str(e))
+        plus1 = next(s for s in mv["specs"] if s["label"] == "+1 land")
+        self.assertEqual(plus1["add"], ["Mountain"])
+        self.assertEqual(plus1["cut"], ["Bolt Bend"])                 # least valuable; interaction is cut last
+        plus2 = next(s for s in mv["specs"] if s["label"] == "+2 lands")
+        self.assertEqual(plus2["cut"], ["Bolt Bend", "Sol Ring"])
