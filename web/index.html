@@ -957,7 +957,8 @@ async function runEngineMull() {
     `<tr><td>${x.lands}</td><td class="n">${pct(x.share, 0)}</td><td class="n">${pct(x.wins, 0)}</td><td class="n">${x.score.toFixed(2)}</td><td>${x.hands < 20 ? '<span class="hint">too few</span>' : x.keep ? "keep" : '<span class="warn">mulligan</span>'}</td></tr>`).join("") + `</table></div>`;
   h += `<p class="hint">A mulligan averages ${d.mulligan_score.toFixed(2)} progress; keeping every seven ${d.keep_all_score.toFixed(2)}. ${d.games} games kept any seven.</p>`;
   const c = d.check;
-  h += `<p>Learned rule vs the engine's rule on fresh games: ${verdictTag(c.verdict)} ${pts(c.win_gain)} games won by turn ${T} <span class="hint">±${(196 * c.win_se).toFixed(1)}, ${c.games} paired games</span></p>`;
+  h += `<p>Learned rule vs the engine's own rule (2–5 lands and a spell costing 3 or less) on fresh games: ${verdictTag(c.verdict)} ${pts(c.win_gain)} games won by turn ${T} <span class="hint">±${(196 * c.win_se).toFixed(1)}</span> · progress ${pts(c.gain)} <span class="hint">±${(196 * c.se).toFixed(1)}, ${c.games} paired games</span></p>`;
+  h += `<p class="lead">${c.verdict === "better" ? "Use the learned rule." : c.verdict === "worse" ? "The engine's own rule does better on fresh games: keep using it (the table still shows which land counts hold up)." : "Either rule is fine: they make no clear difference."}</p>`;
   $("engmullout").innerHTML = h + `<p class="hint">${engineName(d.engine)}.</p>`;
 }
 function drawMull(d) {
