@@ -327,7 +327,7 @@ def cmd_optimize(args):
                                                args.workers, replace=args.replace, colors=colors, progress=_progress)
         except ValueError as e:
             sys.exit(str(e))
-        vs.sort(key=lambda v: (-v.gain(turn), -v.gain(max(1, turn - 1))))
+        vs.sort(key=lambda v: -opt.objective_score(v.delta[:turn], args.objective))
         out["base"] = base.to_dict()
         out["adds"] = [{"card": v.label, "by_turn": v.result.cumulative(), "delta": v.delta, "se": v.se,
                         "sure": opt.sureness(v.gain(turn), v.se[turn - 1]) if v.se else "unclear"} for v in vs]
@@ -346,7 +346,7 @@ def cmd_optimize(args):
         print(f"Measuring each card's value (leave-one-out, {args.games} games each)…", file=sys.stderr)
         base, vs = opt.card_values(cards, cmd_card, db, prof, args.games, args.seed, args.workers,
                                    include_lands=args.include_lands, colors=colors, progress=_progress)
-        vs.sort(key=lambda v: (-v.gain(turn), -v.gain(max(1, turn - 1))))
+        vs.sort(key=lambda v: -opt.objective_score(v.delta[:turn], args.objective))
         out["values"] = [{"card": v.label, "delta": v.delta, "se": v.se,
                           "sure": opt.sureness(v.gain(turn), v.se[turn - 1]) if v.se else "unclear"} for v in vs]
         if not args.json:
@@ -780,6 +780,8 @@ def build_parser():
     p.add_argument("--replace", metavar="CARD", help="card the candidates replace when the deck is full")
     p.add_argument("--cuts", action="store_true", help="also rank every card by leave-one-out value")
     p.add_argument("--include-lands", action="store_true", help="include lands in --cuts")
+    p.add_argument("--objective", choices=["reliable", "fast", "balanced"], default="reliable",
+                   help="what 'better' means: most wins by the last turn (default), earliest wins, or the whole curve")
     p.add_argument("--show", type=int, default=15)
     _add_filter_args(p)
     p.set_defaults(fn=cmd_optimize, games=1500)

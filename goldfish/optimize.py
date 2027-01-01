@@ -82,6 +82,27 @@ def sureness(delta: float, se: float) -> str:
     return "clear" if z >= 2 else "likely" if z >= 1 else "unclear"
 
 
+OBJECTIVES = {
+    "reliable": "most games set up by the last turn",
+    "fast": "earliest wins (earlier turns count more)",
+    "balanced": "the whole curve (every turn counts the same)",
+}
+
+
+def objective_score(delta: list[float], kind: str = "reliable") -> float:
+    """One number for a change in the win-by-turn curve, by what the player wants from the deck."""
+    T = len(delta)
+    if not T:
+        return 0.0
+    if kind == "fast":
+        w = [2 ** t for t in range(T)][::-1]           # turn 1 counts most
+        w = [x for x in w]
+        return sum(d * x for d, x in zip(delta, w)) / sum(w) * 2
+    if kind == "balanced":
+        return sum(delta) / T * 1.5
+    return delta[T - 1] + 0.25 * delta[max(0, T - 2)]
+
+
 TOPUP = 8        # up to this many borderline variants get extra games
 
 

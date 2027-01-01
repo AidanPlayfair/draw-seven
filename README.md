@@ -258,6 +258,9 @@ game-by-game differences. The Optimize tab and the `optimize` command show each 
 call every swap *clearly better* (over two standard errors), *probably better* (over one) or *can't tell yet*.
 Swaps between one and two standard errors automatically get three times the games before they're shown.
 
+**What "better" means** (More settings → Optimise for, or `--objective`): *most wins by the last turn*
+(default), *earliest wins* (earlier turns count more), or *the whole curve* (every turn counts the same).
+
 ## Output: charts, CSV and share links
 
 * `--csv FILE` on `sim`, `compare`, `optimize` and `mulligan`; `--json` for scripts.

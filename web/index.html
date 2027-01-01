@@ -226,6 +226,7 @@
       <div class="row">
         <div><label for="mininter">Min. interaction to keep</label><input id="mininter" type="number" min="0" placeholder="current count"></div>
         <div><label for="maxswaps">Max swaps</label><input id="maxswaps" type="number" min="0" max="30" value="8"></div>
+        <div><label for="objective">Optimise for</label><select id="objective"><option value="reliable">Most wins by the last turn</option><option value="fast">Earliest wins</option><option value="balanced">Whole curve</option></select></div>
         <div><label for="oprice">Max price (USD)</label><input id="oprice" type="number" min="0" step="1" placeholder="any"></div>
       </div>
       <details>
@@ -583,7 +584,7 @@ document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setTab(t.data
 const tabState = (r, s) => { const t = document.querySelector(`.tab[data-r="${r}"]`); t.dataset.state = s; };
 
 const FIELDS = ["lopts", "lset", "lratings", "format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts",
-  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep"];
+  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep", "objective"];
 const CHECKS = ["lnosplash", "nomull", "auto", "nocolors", "onogc", "skipmull", "skipopt"];
 for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
@@ -965,7 +966,7 @@ async function analyze() {
         values = values.map((v) => better.get(v.card) || v);
       }
       const mi = $("mininter").value === "" ? null : +$("mininter").value;
-      const plan = parseOut(await call(0, { req: analysisReq("plan", { meta, values, adds, min_interaction: mi, max_swaps: +$("maxswaps").value || 0, keep: lines("keep") }) }));
+      const plan = parseOut(await call(0, { req: analysisReq("plan", { meta, values, adds, min_interaction: mi, max_swaps: +$("maxswaps").value || 0, keep: lines("keep"), objective: $("objective").value }) }));
       if (!plan) { note("r-optimize", lastErr()); tabState("optimize", "err"); }
       else {
         let cmp = null;

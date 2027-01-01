@@ -211,13 +211,14 @@ def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int)
 
 
 def plan(meta_d: dict, value_list: list[dict], add_list: list[dict], min_interaction: int | None,
-         max_swaps: int = 8, min_gain: float = 0.005, keep: set[str] | None = None, noise: float = 0.005) -> dict:
+         max_swaps: int = 8, min_gain: float = 0.005, keep: set[str] | None = None, noise: float = 0.005,
+         objective: str = "reliable") -> dict:
     """Pair the best adds with the least valuable cards. Unused cards are worth 0 (they act as blanks)."""
     T = meta_d["turn"]
     keep = set(keep or ())
 
-    def score(delta):        # games set up by the last turn, with the turn before as a tiebreak
-        return delta[T - 1] + 0.25 * delta[max(0, T - 2)]
+    def score(delta):        # by default: games set up by the last turn, with the turn before as a tiebreak
+        return opt.objective_score(delta[:T], objective)
     val = {v["card"]: -score(v["delta"]) for v in value_list}          # how much worse without it
     val_se = {v["card"]: (v.get("se") or [0] * T)[T - 1] for v in value_list}
     add_se = {a["card"]: (a.get("se") or [0] * T)[T - 1] for a in add_list}
@@ -304,7 +305,7 @@ def handle(req: dict) -> dict:
         return adds(ctx, req.get("names") or [], req.get("replace"), games, seed)
     if step == "plan":
         p = plan(req["meta"], req.get("values") or [], req.get("adds") or [], req.get("min_interaction"),
-                 int(req.get("max_swaps", 8)), keep=set(req.get("keep") or ()))
+                 int(req.get("max_swaps", 8)), keep=set(req.get("keep") or ()), objective=req.get("objective") or "reliable")
         p["deck_text"] = apply_swaps(ctx.deck, p["swaps"]).to_text()
         return p
     raise ValueError(f"unknown step {step!r}")
