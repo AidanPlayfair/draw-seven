@@ -14,7 +14,7 @@ BASICS = {"plains": "W", "island": "U", "swamp": "B", "mountain": "R", "forest":
 
 
 class GoldfishAI:
-    def __init__(self, combos=None, keep_cards: set | None = None, max_actions: int = 160, search=True):
+    def __init__(self, combos=None, keep_cards: set | None = None, max_actions: int = 160, search=True, priors=None):
         # a combo is a list of slots, each a set of cards that can fill it (or a plain list of card names)
         self.combos = []
         for c in combos or []:
@@ -27,6 +27,7 @@ class GoldfishAI:
         self.search = search
         self._vcache = {}
         self._searched = set()
+        self.priors = priors or {}          # card -> keep-or-cut model score (z-scored within the deck)
 
     def __deepcopy__(self, memo):
         return self
@@ -83,6 +84,7 @@ class GoldfishAI:
                 v += 2.0
         if "instant" in c.types or "sorcery" in c.types:
             v -= 0.3
+        v += 0.8 * self.priors.get(o.name, 0.0)
         self._vcache[key] = v
         return v + self._combo_bonus(g, o) + (self._tutor_bonus(g, o) if o.zone != "Battlefield" else 0)
 

@@ -449,6 +449,9 @@ Where it's used:
   simulator's, how the engine's games were won, and every card it couldn't run exactly.
 * **`engine` command**: the same from the command line, also with `--add`/`--cut` to check a swap.
   `python3 -m goldfish.cli engine examples/druid-combo-60.txt --games 200`
+* **The keep-or-cut model steers the engine's player**: cards the model rates highly for this deck are
+  cast and tutored for first.
+* **Optimize → "Check swaps with the rules engine"**: plays the old and new lists under the full rules.
 * **The simulator reads cheats from Forge**: what a "put onto the battlefield" card can cheat in (its
   creature type, colour or mana value limit) comes from Forge's script when there is one.
 

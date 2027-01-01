@@ -340,7 +340,7 @@ onmessage = async (e) => {
   await ready;
   const { id, file, req } = e.data;
   if (file) { postMessage({ id, text: py.FS.readFile("/app/" + file, { encoding: "utf8" }) }); return; }
-  if (req && req.command === "advice" && !self.npReady) { try { await py.loadPackage("numpy"); } catch {} self.npReady = true; }   // card similarity
+  if (req && (req.command === "advice" || req.command === "engine") && !self.npReady) { try { await py.loadPackage("numpy"); } catch {} self.npReady = true; }   // card similarity
   py.globals.set("REQ", py.toPy(req));
   try { postMessage({ id, res: JSON.parse(py.runPython("handle(REQ)")) }); }
   catch (err) { postMessage({ id, res: { out: "", log: "Error: " + err } }); }

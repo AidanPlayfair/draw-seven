@@ -459,6 +459,22 @@ def _engine_inputs(args, deck, prof, db, sim):
     return combos, cards
 
 
+def _model_priors(deck, db) -> dict:
+    """The keep-or-cut model's view of each card in this deck (z-scored), to steer the engine's player."""
+    try:
+        from . import cutnet, deckai
+        v = deckai.DeckView(deck.commanders, dict(deck.main), db, None)
+        keep = cutnet.keep_scores(v, "commander" if deck.commanders else "60")
+    except Exception:                                      # noqa: BLE001  no numpy or no model
+        return {}
+    vals = {n: d["score"] for n, d in keep.items() if isinstance(d, dict) and "score" in d}
+    if len(vals) < 5:
+        return {}
+    m = sum(vals.values()) / len(vals)
+    sd = (sum((x - m) ** 2 for x in vals.values()) / len(vals)) ** 0.5 or 1.0
+    return {n: (x - m) / sd for n, x in vals.items()}
+
+
 def cmd_engine(args):
     """Play goldfish games with the full rules engine (Forge card scripts), next to the fast simulator."""
     from .rules import run_games, coverage
@@ -473,6 +489,7 @@ def cmd_engine(args):
     combos, cards = _engine_inputs(args, deck, prof, db, sim)
     opps = sim.fmt.opponents if sim.fmt.multiplayer else 1
     life = prof.life or sim.fmt.life
+    priors = _model_priors(deck, db)
 
     def play(d, label):
         main = [n for n, k in d.main.items() for _ in range(k)]
@@ -484,7 +501,7 @@ def cmd_engine(args):
                 print(f"  {label}: game {i}/{n}", file=sys.stderr, flush=True)
         return run_games(main, d.commanders, games=args.games, turns=T, seed=args.seed, opponents=opps, life=life,
                          on_play=sim.on_play, draw_first=sim.fmt.multiplayer, combos=combos, cards=cards, time_limit=args.time_limit, progress=tick,
-                         disruption=DISRUPTION.get(getattr(args, "disruption", "none"), 0.0))
+                         disruption=DISRUPTION.get(getattr(args, "disruption", "none"), 0.0), priors=priors)
     fast, _ = run_parallel(sim, min(2000, max(400, args.games * 4)), args.seed, args.workers)
     r = play(deck, "rules engine")
     rb = None
