@@ -329,7 +329,8 @@ def cmd_optimize(args):
             sys.exit(str(e))
         vs.sort(key=lambda v: (-v.gain(turn), -v.gain(max(1, turn - 1))))
         out["base"] = base.to_dict()
-        out["adds"] = [{"card": v.label, "by_turn": v.result.cumulative(), "delta": v.delta} for v in vs]
+        out["adds"] = [{"card": v.label, "by_turn": v.result.cumulative(), "delta": v.delta, "se": v.se,
+                        "sure": opt.sureness(v.gain(turn), v.se[turn - 1]) if v.se else "unclear"} for v in vs]
         out["replaced"] = replaced
         if not args.json:
             where = f"in place of {replaced}" if replaced else "in an empty slot"
@@ -346,11 +347,13 @@ def cmd_optimize(args):
         base, vs = opt.card_values(cards, cmd_card, db, prof, args.games, args.seed, args.workers,
                                    include_lands=args.include_lands, colors=colors, progress=_progress)
         vs.sort(key=lambda v: (-v.gain(turn), -v.gain(max(1, turn - 1))))
-        out["values"] = [{"card": v.label, "delta": v.delta} for v in vs]
+        out["values"] = [{"card": v.label, "delta": v.delta, "se": v.se,
+                          "sure": opt.sureness(v.gain(turn), v.se[turn - 1]) if v.se else "unclear"} for v in vs]
         if not args.json:
             print(f"\nLeast valuable cards (change in games set up by turn {turn} if replaced by a blank):")
             for v in vs[: args.show]:
-                print(f"  {v.label[:40]:<40}{100 * v.gain(turn - 1):>+8.1f} by T{turn - 1} {100 * v.gain(turn):>+8.1f} by T{turn}")
+                print(f"  {v.label[:40]:<40}{100 * v.gain(turn - 1):>+8.1f} by T{turn - 1} {100 * v.gain(turn):>+8.1f} by T{turn}"
+                      f"  ±{100 * 1.96 * (v.se or [0] * turn)[turn - 1]:.1f} ({opt.sureness(v.gain(turn), (v.se or [0] * turn)[turn - 1])})")
             print("\nMost valuable:")
             for v in vs[::-1][: min(8, args.show)]:
                 print(f"  {v.label[:40]:<40}{100 * v.gain(turn):>+8.1f} by T{turn}")

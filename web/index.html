@@ -877,14 +877,16 @@ function drawOptimize(o) {
   }
   if (plan.swaps.length) {
     h += `<h3>Swaps</h3><p class="hint">Estimated gain of each add on its own, by turn ${T}. Gains overlap, so the checked total above is the one to trust.</p>`;
-    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}</div><div class="pos">+${(100 * s.gain).toFixed(1)}</div></div>`).join("")}</div>`;
+    const SURE = { clear: "clearly better", likely: "probably better", unclear: "can't tell yet" };
+    h += `<p class="hint">Each swap's gain is ± its 95% range from the games played. "Can't tell yet" means the difference is within noise: more games, or the rules engine check, would settle it.</p>`;
+    h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
   }
   if (values && values.length) {
-    const vals = values.map((v) => ({ card: v.card, v: -(v.delta[T - 1]) })).sort((x, y) => y.v - x.v);
-    h += `<h3>Cards the deck relies on most</h3><p class="hint">How many fewer games are set up by turn ${T} without each one.</p>`;
-    h += hbars(vals.slice(0, 15).map((x) => ({ label: chip(x.card), value: Math.max(0, x.v), text: (100 * x.v).toFixed(1) })));
+    const vals = values.map((v) => ({ card: v.card, v: -(v.delta[T - 1]), se: v.se ? v.se[T - 1] : null })).sort((x, y) => y.v - x.v);
+    h += `<h3>Cards the deck relies on most</h3><p class="hint">How many fewer games are set up by turn ${T} without each one, ± the 95% range.</p>`;
+    h += hbars(vals.slice(0, 15).map((x) => ({ label: chip(x.card), value: Math.max(0, x.v), text: (100 * x.v).toFixed(1) + (x.se != null ? ` <span class="hint">±${(196 * x.se).toFixed(1)}</span>` : "") })));
   }
   const inter = meta.cards.filter((c) => c.interaction);
   if (inter.length) h += `<h3>Interaction kept (${inter.length})</h3><div class="chips">${inter.map((c) => chip(c.name, plan.swaps.some((s) => s.cut === c.name) ? "out" : "")).join("")}</div>`;
@@ -893,7 +895,7 @@ function drawOptimize(o) {
     $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
     $("useopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "The optimized list is in the decklist box. Run again to analyse it."; };
   }
-  CSV.optimize = [["add", "cut", "estimated_gain_points"], ...plan.swaps.map((s) => [s.add, s.cut, (100 * s.gain).toFixed(2)])];
+  CSV.optimize = [["add", "cut", "estimated_gain_points", "plus_minus_95", "sureness"], ...plan.swaps.map((s) => [s.add, s.cut, (100 * s.gain).toFixed(2), s.se != null ? (196 * s.se).toFixed(2) : "", s.sure || ""])];
 }
 const note = (id, msg) => { $(id).innerHTML = `<p class="hint">${esc(msg)}</p>`; };
 

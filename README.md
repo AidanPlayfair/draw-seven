@@ -251,6 +251,13 @@ It prints the lines to put in your profile's `[mulligan]` section.
 
 Both commands accept `--max-price`, `--no-game-changers` and `--gc-limit`.
 
+## How sure a result is
+
+Card tests and swaps are played on the same shuffles, so each difference comes with a standard error from the
+game-by-game differences. The Optimize tab and the `optimize` command show each value ± its 95% range and
+call every swap *clearly better* (over two standard errors), *probably better* (over one) or *can't tell yet*.
+Swaps between one and two standard errors automatically get three times the games before they're shown.
+
 ## Output: charts, CSV and share links
 
 * `--csv FILE` on `sim`, `compare`, `optimize` and `mulligan`; `--json` for scripts.

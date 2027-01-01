@@ -25,6 +25,7 @@ class Variant:
     label: str
     result: Result
     delta: list[float]          # change in cumulative win rate per turn vs baseline (fraction)
+    se: list | None = None      # standard error of each delta (same shuffles, game by game)
 
     def gain(self, turn: int) -> float:
         return self.delta[turn - 1]
@@ -52,6 +53,38 @@ def _delta(a: Result, b: Result) -> list[float]:
     return [y - x for x, y in zip(a.cumulative(), b.cumulative())]
 
 
+def paired_se(a: Result, b: Result) -> list[float]:
+    """Standard error of b - a by turn. Both played the same shuffles, so it's the spread of the
+    game-by-game differences, much smaller than two independent runs would give."""
+    T = a.max_turn
+    n = min(len(a.outcomes), len(b.outcomes))
+    if n < 2:
+        p = a.cumulative()[-1] if a.games else 0.0
+        return [math.sqrt(max(p * (1 - p), 0.01) * 2 / max(1, a.games))] * T
+    out = []
+    for t in range(1, T + 1):
+        s = s2 = 0
+        for x, y in zip(a.outcomes[:n], b.outcomes[:n]):
+            d = (1 if 0 < y <= t else 0) - (1 if 0 < x <= t else 0)
+            s += d
+            s2 += d * d
+        m = s / n
+        var = max(s2 / n - m * m, 0.0)
+        out.append(math.sqrt(var / n) if var > 0 else 0.5 / n)
+    return out
+
+
+def sureness(delta: float, se: float) -> str:
+    """'clear' (over 2 standard errors), 'likely' (over 1), or 'unclear'."""
+    if se <= 0:
+        return "clear" if abs(delta) > 0 else "unclear"
+    z = abs(delta) / se
+    return "clear" if z >= 2 else "likely" if z >= 1 else "unclear"
+
+
+TOPUP = 8        # up to this many borderline variants get extra games
+
+
 SCREEN_SE = 0.5  # variants whose short-run change is under this many standard errors keep the short result
 SCREEN = True    # test every variant on a sixth of the games first; only the ones that move get the full count
 
@@ -64,7 +97,7 @@ def screened(run, base, variants, games, seed):
     g0 = min(games, max(150, games // 6))
     if not SCREEN or g0 * 2 > games:
         b = base(games)
-        return [(n, r, _delta(b, r), True) for n, r in ((n, run(c, games)) for n, c in variants)]
+        return _topup(run, base, variants, [(n, r, _delta(b, r), True, paired_se(b, r)) for n, r in ((n, run(c, games)) for n, c in variants)], games)
     b0 = base(g0)
     cum = b0.cumulative()
     T = len(cum)
@@ -76,7 +109,7 @@ def screened(run, base, variants, games, seed):
         d0 = _delta(b0, r0)
         moved = abs(d0[T - 1]) + 0.25 * abs(d0[max(0, T - 2)]) if T else 0.0
         if moved < SCREEN_SE * se:
-            out.append((n, r0, d0, False))
+            out.append((n, r0, d0, False, paired_se(b0, r0)))
         else:
             full.append((n, c))
             out.append(None)
@@ -87,7 +120,27 @@ def screened(run, base, variants, games, seed):
         for i, x in enumerate(out):
             if x is None:
                 n, _ = next(it)
-                out[i] = (n, res[n], _delta(b, res[n]), True)
+                out[i] = (n, res[n], _delta(b, res[n]), True, paired_se(b, res[n]))
+    return _topup(run, base, variants, out, games)
+
+
+def _topup(run, base, variants, out, games):
+    """Variants whose change is between one and two standard errors get three times the games."""
+    T = len(out[0][2]) if out else 0
+    if not T or not TOPUP:
+        return out
+    cards = dict(variants)
+    border = [i for i, (n, r, d, full, se) in enumerate(out) if full and se[T - 1] > 0 and 1 <= abs(d[T - 1]) / se[T - 1] < 2]
+    border.sort(key=lambda i: -abs(out[i][2][T - 1]))
+    border = border[:TOPUP]
+    if not border:
+        return out
+    g2 = games * 3
+    b = base(g2)
+    for i in border:
+        n = out[i][0]
+        r = run(cards[n], g2)
+        out[i] = (n, r, _delta(b, r), True, paired_se(b, r))
     return out
 
 
@@ -117,7 +170,7 @@ def card_values(cards, commander, db: CardDB, profile: Profile, games=2000, seed
             done[0] += 1
             progress(done[0], len(variants), "")
         return r
-    out = [Variant(n, r, d) for n, r, d, _ in screened(run, base_run, variants, games, seed)]
+    out = [Variant(n, r, d, se) for n, r, d, _, se in screened(run, base_run, variants, games, seed)]
     return base_run(games), out
 
 
@@ -145,7 +198,7 @@ def best_adds(cards, commander, db: CardDB, profile: Profile, candidates: list[s
         if g not in bases:
             bases[g] = _run(cards, commander, db, profile, g, seed, workers, colors=colors)
         return bases[g]
-    out = [Variant(n, r, d) for n, r, d, _ in screened(
+    out = [Variant(n, r, d, se) for n, r, d, _, se in screened(
         lambda c, g: _run(c, commander, db, profile, g, seed, workers, colors=colors), base_run, variants, games, seed)]
     return base, out, replaced
 

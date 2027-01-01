@@ -54,6 +54,7 @@ class Result:
     # role -> games with at least one card of that role seen by turn T, and total cards seen
     role_games: dict = field(default_factory=dict)     # T -> Counter
     role_cards: dict = field(default_factory=dict)     # T -> Counter
+    outcomes: list = field(default_factory=list)       # each game's first winning turn (0: none), in game order
 
     def cumulative(self) -> list[float]:
         out, c = [], 0
@@ -71,6 +72,7 @@ class Result:
 
     def merge(self, other: "Result"):
         self.games += other.games
+        self.outcomes.extend(other.outcomes)
         self.first_win.update(other.first_win)
         self.by_kit.update(other.by_kit)
         for src, dst in ((other.role_games, self.role_games), (other.role_cards, self.role_cards)):
@@ -2622,6 +2624,7 @@ class Simulator:
         for _ in range(games):
             t, k = self.play(rng, res=res)
             res.games += 1
+            res.outcomes.append(t or 0)
             if t:
                 res.first_win[t] += 1
                 res.by_kit[k] += 1
@@ -2651,6 +2654,7 @@ def _worker_run(args):
                 continue
             t, k = sim.play(random.Random(s), index_order=idx, res=res)
             res.games += 1
+            res.outcomes.append(t or 0)
             if t:
                 res.first_win[t] += 1
                 res.by_kit[k] += 1
@@ -2678,7 +2682,7 @@ def run_parallel(sim_a: Simulator, games: int, seed: int = 1, workers: int = 1,
         from multiprocessing import get_context
         ctx = get_context("fork")
         pool = ctx.Pool(workers, initializer=_worker_init, initargs=(sim_a, sim_b))
-        outs = pool.imap_unordered(_worker_run, jobs)
+        outs = pool.imap(_worker_run, jobs)             # in order: outcomes line up game by game
     for a, b in outs:
         ra.merge(a)
         if rb is not None and b is not None:

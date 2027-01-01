@@ -183,7 +183,9 @@ def values(ctx: Ctx, names: list[str], games: int, seed: int) -> dict:
         v[v.index(n)] = EMPTY
         variants.append((n, v))
     res = opt.screened(lambda c, g: ctx.run(c, g, seed), lambda g: ctx.base(g, seed), variants, games, seed)
-    out = [{"card": n, "delta": d, "games": games if full else r.games} for n, r, d, full in res]
+    T = len(res[0][2]) if res else 0
+    out = [{"card": n, "delta": d, "games": r.games, "se": se, "sure": opt.sureness(d[T - 1], se[T - 1]) if T else "unclear"}
+           for n, r, d, full, se in res]
     return {"kind": "values", "base": ctx.base(games, seed).cumulative(), "games": games, "values": out}
 
 
@@ -202,7 +204,9 @@ def adds(ctx: Ctx, names: list[str], replace: str | None, games: int, seed: int)
         v[slot] = n
         variants.append((n, v))
     res = opt.screened(lambda c, g: ctx.run(c, g, seed), lambda g: ctx.base(g, seed), variants, games, seed)
-    out = [{"card": n, "delta": d} for n, r, d, full in res]
+    T = len(res[0][2]) if res else 0
+    out = [{"card": n, "delta": d, "se": se, "sure": opt.sureness(d[T - 1], se[T - 1]) if T else "unclear"}
+           for n, r, d, full, se in res]
     return {"kind": "adds", "base": base.cumulative(), "adds": out, "replace": replace}
 
 
@@ -215,6 +219,8 @@ def plan(meta_d: dict, value_list: list[dict], add_list: list[dict], min_interac
     def score(delta):        # games set up by the last turn, with the turn before as a tiebreak
         return delta[T - 1] + 0.25 * delta[max(0, T - 2)]
     val = {v["card"]: -score(v["delta"]) for v in value_list}          # how much worse without it
+    val_se = {v["card"]: (v.get("se") or [0] * T)[T - 1] for v in value_list}
+    add_se = {a["card"]: (a.get("se") or [0] * T)[T - 1] for a in add_list}
     cards = {c["name"]: c for c in meta_d["cards"]}
     inter = meta_d["interaction"]
     # default: keep what the deck has, but never below what most decks at its bracket run
@@ -258,7 +264,10 @@ def plan(meta_d: dict, value_list: list[dict], add_list: list[dict], min_interac
                 continue
             if g - max(v, 0.0) < min_gain:
                 break
-            swaps.append({"add": add, "cut": cut, "gain": g, "cut_value": v,
+            se = (add_se.get(add, 0) ** 2 + (val_se.get(cut, 0) if cards[cut]["used"] else 0) ** 2) ** 0.5
+            net = g - max(v, 0.0)
+            swaps.append({"add": add, "cut": cut, "gain": g, "cut_value": v, "se": se,
+                          "sure": opt.sureness(net, se),
                           "note": "Game Changer for a Game Changer" if need_gc else ("fast mana for fast mana" if need_fast else "")})
             used_cuts.add(cut)
             inter -= 1 if cc["interaction"] else 0
