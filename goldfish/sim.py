@@ -1503,7 +1503,7 @@ class Simulator:
                 for n2 in [y.name for y in perms] + (["__cmd__"] if cast["__cmd__"] else []):
                     e = fx(n2)
                     for spec in e.get("tokens", ()):
-                        if spec[0] == "upkeep":
+                        if spec[0] == "upkeep" and lands_before >= (spec[4].get("min_lands", 0) if len(spec) > 4 else 0):
                             make_tokens(spec, n2, st)
                     for ce in e.get("counters", ()):
                         if ce["when"] == "upkeep":
@@ -1704,7 +1704,7 @@ class Simulator:
                     if e.get("mill_mult"):
                         v += milled * life / opp_lib() * 0.5 + 2
                     if "cheat" in e:
-                        bc = self._cheat_target(e["cheat"]["from"], hand, cast, died)
+                        bc = self._cheat_target(e["cheat"]["from"], hand, cast, died, e["cheat"].get("kind"), e["cheat"]["mv"] if isinstance(e["cheat"].get("mv"), int) else None)
                         if bc is not None:
                             v += (bc.power or 0) * (swings + (combats if e["cheat"]["from"] == "hand" else 0)) + etb_value(bc)
                     if e.get("pinger"):
@@ -2068,7 +2068,7 @@ class Simulator:
                             perms.append(g2)
                             gear_wait.append(B[n3]["gear"])
                     if "cheat" in e and not e["cheat"]["repeat"]:
-                        bc = self._cheat_target(e["cheat"]["from"], hand, cast, died)
+                        bc = self._cheat_target(e["cheat"]["from"], hand, cast, died, e["cheat"].get("kind"), e["cheat"]["mv"] if isinstance(e["cheat"].get("mv"), int) else None)
                         if bc is not None:
                             cast[self._dn.get(bc.name, bc.name)] += 1
                             perms.append(bc)
@@ -2121,7 +2121,12 @@ class Simulator:
                 for x in list(perms):
                     ch = fx(x.name).get("cheat")
                     if ch and ch["repeat"] and mana >= 1 and (not x.is_type("creature") or cast_t.get(x.name, t) < t):
-                        bc = self._cheat_target("hand", hand, cast, died)
+                        lim = ch.get("mv")
+                        if lim == "counters":                  # Aether Vial: one counter a turn since it came in
+                            lim = t - cast_t.get(x.name, t)
+                        elif lim == "lt_attacker":             # Arni Metalbrow: cheaper than the attacking creature
+                            lim = max((self.card[y["name"]].mv for y in creatures if not y["token"] and self.card.get(y["name"])), default=0) - 1
+                        bc = self._cheat_target("hand", hand, cast, died, ch.get("kind"), lim)
                         if bc is not None:
                             mana -= 1
                             cast[self._dn.get(bc.name, bc.name)] += 1
@@ -2547,11 +2552,14 @@ class Simulator:
                 return c.is_type(k)
         return True
 
-    def _cheat_target(self, where: str, hand, cast, died):
-        """The best creature a cheat effect could put onto the battlefield right now."""
+    def _cheat_target(self, where: str, hand, cast, died, kind: str | None = None, max_mv: float | None = None):
+        """The best creature a cheat effect could put onto the battlefield right now (kind: a creature type or
+        card type it's limited to; max_mv: the highest mana value it can put in)."""
         if where == "hand":
             pool = [self.card[n] for n in set(hand) if self.card.get(n) is not None and self.card[n].is_type("creature")
-                    and cast[n] < hand.count(n) and n != "__cmd__"]
+                    and cast[n] < hand.count(n) and n != "__cmd__"
+                    and (not kind or kind in self.card[n].type_line.lower())
+                    and (max_mv is None or self.card[n].mv <= max_mv)]
         elif where == "graveyard":
             if any(n in self._gy_tutors and cast[n] for n in hand) or any(n in self._gy_tutors for n in hand):
                 pool = [c for c in self._big if cast[self._dn.get(c.name, c.name)] == 0]          # Entomb, Buried Alive

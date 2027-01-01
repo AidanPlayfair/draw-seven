@@ -426,13 +426,24 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         if re.search(r"put (a|up to (one|two)) land cards? from your hand onto the battlefield", s):
             e["land_ramp"] = 1
         # ------------------------------------------------------------ cheating creatures in
-        if re.search(r"put (a|an|up to one|any number of)( [a-z]+)? (creature|permanent) cards? (with mana value[^.]*? )?from your hand onto the battlefield", s):
+        m = re.search(r"put (a|an|up to one|any number of)( [a-z]+)? (creature|permanent) cards? (with mana value[^.]*? )?from your hand onto the battlefield", s)
+        if m:
             e["cheat"] = {"from": "hand", "repeat": not oneshot and "sacrifice ~" not in s}
+            kind = (m.group(2) or "").strip()
+            if kind and kind not in ("nonland", "permanent", "creature"):
+                e["cheat"]["kind"] = kind                           # Warren Instigator: Goblins; Minion of the Mighty: Dragons
+            mv = m.group(4) or ""
+            if re.search(r"equal to the number of [a-z]+ counters|remove x [a-z]+ counters", s + " " + mv):
+                e["cheat"]["mv"] = "counters"                       # Aether Vial, Mercadian Lift: one more each turn
+            elif "less than that creature's" in mv:
+                e["cheat"]["mv"] = "lt_attacker"                    # Arni Metalbrow
+            elif (mm := re.search(r"mana value (\d+) or less", mv)):
+                e["cheat"]["mv"] = int(mm.group(1))
         if re.search(r"(return|put) (target|enchanted|a|up to one target|all) creature cards? (from (a|your|all) graveyards? )?(to|onto) the battlefield|return enchanted creature card to the battlefield", s) and \
                 re.search(r"graveyard", o):
             e["cheat"] = {"from": "graveyard", "repeat": False}
         if re.search(r"search your library for (a|an) ([a-z ]+)?creature card[^.]*put (it|that card) onto the battlefield", s) and \
-                not re.search(r"mana value (less than|equal to|\d)|sacrifice (six|\w+) creatures named", s):
+                not re.search(r"mana value (less than|equal to|\d)|sacrifice (six|\w+) creatures named", s) and "cards named ~" not in o:
             e["cheat"] = {"from": "library", "repeat": False}
         if re.search(r"may put an? (artifact, )?creature[^.]*card from (their|your) hand onto the battlefield", s) and "cheat" not in e:
             e["cheat"] = {"from": "hand", "repeat": False}
@@ -694,6 +705,9 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
                 if m:
                     w = m.group(1)
                     e["burn"] = ("x" if w == "x" else num(w), "one")
+    m = re.search(r"at the beginning of your upkeep, if you control (\w+) or more lands", o)
+    if m and e.get("tokens"):                              # Dragonmaster Outcast: only with six lands
+        e["tokens"] = [sp[:4] + ({**sp[4], "min_lands": num(m.group(1))},) if sp[0] == "upkeep" else sp for sp in e["tokens"]]
     return e
 
 

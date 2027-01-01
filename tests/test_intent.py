@@ -209,3 +209,15 @@ class TestCutNet(unittest.TestCase):
         ks = cutnet.keep_scores(v, "60")
         self.assertEqual(set(ks), {"Sol Ring", "Shock", "Ogre"})
         self.assertEqual(len(cutnet.features(cutnet.DeckCtx(v, "60"), cards["Ogre"])), len(cutnet.load().mu))
+
+
+class TestCheatLimits(unittest.TestCase):
+    def r(self, name, tl, oracle, mv=2):
+        return battle._read(name, tl, oracle, None, None, (), "", mv)
+
+    def test_kinds_and_mana_values(self):
+        self.assertEqual(self.r("Warren Instigator", "Creature — Goblin Berserker", "Double strike\nWhenever this creature deals damage to an opponent, you may put a Goblin creature card from your hand onto the battlefield.")["cheat"]["kind"], "goblin")
+        self.assertEqual(self.r("Aether Vial", "Artifact", "At the beginning of your upkeep, you may put a charge counter on this artifact.\n{T}: You may put a creature card with mana value equal to the number of charge counters on this artifact from your hand onto the battlefield.", 1)["cheat"]["mv"], "counters")
+        self.assertNotIn("cheat", self.r("Dragon's Approach", "Sorcery", "Dragon's Approach deals 3 damage to each opponent. You may exile this spell and four cards named Dragon's Approach from your graveyard. If you do, search your library for a Dragon creature card, put it onto the battlefield, then shuffle.", 3))
+        t = self.r("Dragonmaster Outcast", "Creature — Human Shaman", "At the beginning of your upkeep, if you control six or more lands, create a 5/5 red Dragon creature token with flying.", 1)["tokens"]
+        self.assertEqual(t[0][4]["min_lands"], 6)
