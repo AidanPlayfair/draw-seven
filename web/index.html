@@ -240,6 +240,8 @@
           <div><label for="ogames">Games per card test</label><input id="ogames" type="number" min="200" step="100" value="800"></div>
           <div><label for="ncand">Cards to try adding</label><input id="ncand" type="number" min="1" max="60" value="20"></div>
         </div>
+        <label for="owned">Cards you own <span class="hint">— optional: paste a collection export (one card per line, counts allowed); only these are suggested</span></label>
+        <textarea id="owned" rows="2" spellcheck="false" placeholder="1 Sol Ring&#10;Arcane Signet"></textarea>
         <label for="keep">Never cut <span class="hint">(one per line)</span></label>
         <textarea id="keep" rows="2" spellcheck="false" placeholder="Cyclonic Rift"></textarea>
         <label class="check"><input type="checkbox" id="onogc"> No Game Changers in recommendations</label>
@@ -586,7 +588,7 @@ document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setTab(t.data
 const tabState = (r, s) => { const t = document.querySelector(`.tab[data-r="${r}"]`); t.dataset.state = s; };
 
 const FIELDS = ["lopts", "lset", "lratings", "format", "playdraw", "deck", "wins", "dmg", "pow", "cdmg", "life", "opps", "alts", "adds", "cuts",
-  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep", "objective", "disrupt"];
+  "games", "turns", "seed", "theme", "ncand", "oprice", "bracket", "mininter", "maxswaps", "ogames", "keep", "objective", "disrupt", "owned"];
 const CHECKS = ["lnosplash", "nomull", "auto", "nocolors", "onogc", "skipmull", "skipopt"];
 for (const id of FIELDS) {
   const v = store(id); if (v !== null && v !== undefined) $(id).value = v;
@@ -902,6 +904,9 @@ function drawOptimize(o) {
     const SURE = { clear: "clearly better", likely: "probably better", unclear: "can't tell yet" };
     h += `<p class="hint">Each swap's gain is ± its 95% range from the games played. "Can't tell yet" means the difference is within noise: more games, or the rules engine check, would settle it.</p>`;
     h += `<div class="swaps">${plan.swaps.map((s) => `<div class="swap"><div>${chip(s.add, "in")}<span class="arrow">for</span>${chip(s.cut, "out")}${s.note ? `<span class="tag">${esc(s.note)}</span>` : ""}${s.sure ? `<span class="tag${s.sure === "unclear" ? " warn" : ""}">${SURE[s.sure]}</span>` : ""}</div><div class="pos">+${(100 * (s.gain - Math.max(0, s.cut_value || 0))).toFixed(1)}${s.se != null ? ` <span class="hint">±${(196 * s.se).toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>`;
+    const up = (plan.upgrade_path || []).filter((x) => x.price);
+    if (up.length > 1) h += `<h3>Upgrade path</h3><p class="hint">The same swaps, best value per dollar first.</p><table><tr><th>Add</th><th>for</th><th class="n">Price</th><th class="n">Points per $</th></tr>${up.map((x) => `<tr><td>${chip(x.add, "in")}</td><td>${chip(x.cut, "out")}</td><td class="n">${money(x.price)}</td><td class="n">${x.per_dollar != null ? x.per_dollar.toFixed(2) : "—"}</td></tr>`).join("")}</table>`;
+    h += `<h3>Check the swaps with the rules engine</h3><p class="hint">Plays the old and new lists under the full rules (same shuffles) to see if the simulator's gain holds up. Slow: 60 games each.</p><button class="ghost" id="engswap" type="button">Check swaps with the rules engine</button><div id="engswapout"></div>`;
     h += `<h3>Optimized list</h3><div class="row tight"><button class="ghost" id="copyopt">Copy list</button><button class="ghost" id="useopt">Put it in the decklist box</button></div>`;
     h += `<details><summary>Show list</summary><pre id="optlist">${esc(plan.deck_text)}</pre></details>`;
   }
@@ -914,6 +919,15 @@ function drawOptimize(o) {
   if (inter.length) h += `<h3>Interaction kept (${inter.length})</h3><div class="chips">${inter.map((c) => chip(c.name, plan.swaps.some((s) => s.cut === c.name) ? "out" : "")).join("")}</div>`;
   $("r-optimize").innerHTML = h;
   if (plan.swaps.length) {
+    $("engswap").onclick = async () => {
+      $("engswap").disabled = true; $("engswapout").innerHTML = `<p class="hint">Playing both lists under the full rules…</p>`;
+      const a = simArgs().join(" ") + " --games 60 " + plan.swaps.map((s) => `--add ${q(s.add)} --cut ${q(s.cut)}`).join(" ");
+      const d = await one(0, "engine", a);
+      $("engswap").disabled = false;
+      if (!d || !d.b) { $("engswapout").innerHTML = `<p class="warn">${esc(lastErr())}</p>`; return; }
+      const T2 = d.turns, x = d.engine.wins_by_turn[T2 - 1], y = d.b.wins_by_turn[T2 - 1];
+      $("engswapout").innerHTML = `<p>Rules engine, games won by turn ${T2}: now ${pct(x)} → with the swaps ${pct(y)} (${pts(y - x)}). ${Math.abs(y - x) < 0.08 ? '<span class="hint">Within the engine\'s noise at 60 games.</span>' : ""}</p>`;
+    };
     $("copyopt").onclick = async () => { try { await navigator.clipboard.writeText(plan.deck_text); $("status").textContent = "Optimized list copied."; } catch { $("status").textContent = "Couldn't copy: open Show list."; } };
     $("useopt").onclick = () => { $("deck").value = plan.deck_text; store("deck", plan.deck_text); $("status").textContent = "The optimized list is in the decklist box. Run again to analyse it."; };
   }
@@ -964,7 +978,7 @@ async function analyze() {
     say("Optimize: preparing…");
     const extra = [t16 ? t16.missing.filter((m) => m.play >= 0.25).map((m) => m.name) : [], sg ? [...sg.adds, ...sg.fill].map((s) => s.name) : []];
     const limit = Math.max(1, +$("ncand").value || 20);
-    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, limit }) }).then(parseOut)));
+    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, limit, owned: lines("owned").map((l) => l.replace(/^\s*\d+x?\s+/, "").replace(/\s*\(.*$/, "").trim()) }) }).then(parseOut)));
     const meta = metas[0];
     if (!meta) { note("r-optimize", lastErr()); tabState("optimize", "err"); }
     else {

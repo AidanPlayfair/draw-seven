@@ -108,7 +108,7 @@ def is_interaction(c) -> bool:
     return bool(c and role_tags(c) & INTERACTION)
 
 
-def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
+def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None) -> dict:
     deck, db, prof = ctx.deck, ctx.db, ctx.prof
     flat = [n for x in extra for n in (x if isinstance(x, list) else [x])]
     db.ensure(set(flat) | set(ctx.near), prices=ctx.filters.max_price is not None)
@@ -141,6 +141,8 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
         if n in seen or n in in_deck or c is None or c.is_land:
             continue
         seen.add(n)
+        if owned is not None and n.lower() not in owned and n.split(" // ")[0].lower() not in owned:
+            continue
         if not set(c.color_identity) <= ctx.identity:
             continue
         if fmt.legality and c.legalities and c.legalities.get(fmt.legality) not in ("legal", "restricted"):
@@ -160,7 +162,7 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20) -> dict:
     # the slot each candidate is tested in: a card the simulator never uses (worth the same as a blank)
     filler = next((x["name"] for x in cards if not x["used"] and not x["land"] and not x["interaction"]), None) \
         or next((x["name"] for x in cards if not x["used"] and not x["land"]), None)
-    flags = {n: {"gc": bool(db.get(n).game_changer), "fast": n in FAST_MANA_GC} for n in cands}
+    flags = {n: {"gc": bool(db.get(n).game_changer), "fast": n in FAST_MANA_GC, "price": db.get(n).price} for n in cands}
     bracket = None
     if rules:
         bracket = {"number": ctx.bracket, "name": rules["name"], "gc_limit": rules["gc"], "fast_limit": rules["fast"],
@@ -299,7 +301,8 @@ def handle(req: dict) -> dict:
     step = req["step"]
     games, seed = int(req.get("games", 800)), int(req.get("seed", 1))
     if step == "meta":
-        return meta(ctx, req.get("extra") or [], int(req.get("limit", 20)))
+        owned = {x.strip().lower() for x in req.get("owned") or [] if x.strip()} or None
+        return meta(ctx, req.get("extra") or [], int(req.get("limit", 20)), owned)
     if step == "values":
         return values(ctx, req.get("names") or [], games, seed)
     if step == "adds":
@@ -308,5 +311,14 @@ def handle(req: dict) -> dict:
         p = plan(req["meta"], req.get("values") or [], req.get("adds") or [], req.get("min_interaction"),
                  int(req.get("max_swaps", 8)), keep=set(req.get("keep") or ()), objective=req.get("objective") or "reliable")
         p["deck_text"] = apply_swaps(ctx.deck, p["swaps"]).to_text()
+        # upgrade path: the same swaps, cheapest gain first (points per dollar)
+        fl = (req["meta"].get("flags") or {})
+        path = []
+        for sw in p["swaps"]:
+            price = (fl.get(sw["add"]) or {}).get("price")
+            net = sw["gain"] - max(0.0, sw.get("cut_value") or 0)
+            path.append({**sw, "price": price, "per_dollar": (100 * net / price) if price else None})
+        path.sort(key=lambda x: -(x["per_dollar"] if x["per_dollar"] is not None else 1e9))
+        p["upgrade_path"] = path
         return p
     raise ValueError(f"unknown step {step!r}")
