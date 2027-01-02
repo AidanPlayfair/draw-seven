@@ -698,7 +698,11 @@ def handle(req: dict) -> dict:
     games, seed = int(req.get("games", 800)), int(req.get("seed", 1))
     if step == "meta":
         owned = {x.strip().lower() for x in req.get("owned") or [] if x.strip()} or None
-        return meta(ctx, req.get("extra") or [], int(req.get("limit", 20)), owned, req.get("extra_names"))
+        # the page's suggestion lists come as "cands": "extra" carries on-device AI card readings (web.py)
+        cands = req.get("cands")
+        if cands is None and isinstance(req.get("extra"), list):
+            cands = req["extra"]
+        return meta(ctx, cands or [], int(req.get("limit", 20)), owned, req.get("extra_names"))
     if step == "values":
         return values(ctx, req.get("names") or [], games, seed)
     if step == "adds":

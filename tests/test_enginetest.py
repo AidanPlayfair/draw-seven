@@ -99,3 +99,18 @@ class TestRefineCandidates(unittest.TestCase):
         cuts = [s["cut"][0] for s in a["specs"] + b["specs"]]
         self.assertNotIn("Removal", cuts)                                    # interaction floor
         self.assertIn({"label": "Add 1 for Cut C", "add": ["Add 1"], "cut": ["Cut C"], "replaces": "Add 1 for Cut A"}, a["specs"])
+
+
+class TestMetaSuggestions(unittest.TestCase):
+    def test_suggestions_survive_ai_extra(self):
+        """The page's call() puts on-device AI readings in req["extra"]; suggestions must come through "cands"."""
+        from goldfish import analysis
+        req = {"deck": open(os.path.join(ROOT, "examples", "tannuk.txt")).read(), "profile": "", "args": "",
+               "extra": {}, "cands": [[], ["Chaos Warp", "Drakuseth, Maw of Flames"], []],
+               "extra_names": ["EDH Top 16 staples", "EDHREC recommendations", "gaps"]}
+        try:
+            m = analysis.handle({**req, "step": "meta"})
+        except Exception as e:                            # noqa: BLE001  offline: no card data
+            self.skipTest(str(e))
+        self.assertEqual(m["cand_sources"]["EDHREC recommendations"], 2)
+        self.assertIn("Chaos Warp", m["candidates"])

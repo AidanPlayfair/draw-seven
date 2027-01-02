@@ -1225,7 +1225,7 @@ async function analyze() {
       ADV && ADV.gaps ? ADV.gaps.flatMap((g) => (g.cards || []).map((c) => c.name)) : []];
     const extra_names = ["EDH Top 16 staples", "EDHREC recommendations", "cards for the deck's gaps (built-in model)"];
     const limit = Math.max(1, +$("ncand").value || 20);
-    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, extra_names, limit, owned: lines("owned").map((l) => l.replace(/^\s*\d+x?\s+/, "").replace(/\s*\(.*$/, "").trim()) }) }).then(parseOut)));
+    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { cands: extra, extra_names, limit, owned: lines("owned").map((l) => l.replace(/^\s*\d+x?\s+/, "").replace(/\s*\(.*$/, "").trim()) }) }).then(parseOut)));
     const meta = metas[0];
     if (!meta) { note("r-optimize", lastErr()); tabState("optimize", "err"); }
     else {
