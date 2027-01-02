@@ -180,5 +180,19 @@ class TestRulesEngine(unittest.TestCase):
         g.flush_triggers()
         self.assertTrue(any(o.name == "Ruby Medallion" for o in g.battlefield))
 
+    def test_breach_escape_costs_mana_and_three_cards(self):
+        G = ["Port Razer", "Bolt Bend", "Red Elemental Blast", "Jeska's Will", "Sol Ring"]
+        g = setup(bf=["Underworld Breach"] + ["Mountain"] * 4, lib=G)
+        for n in G:
+            o = next(x for x in g.me.library if x.name == n)
+            g.me.library.remove(o)
+            o.zone = "None"
+            g.move(o, "Graveyard")
+        g.bump()
+        r = card(g, "Port Razer")
+        self.assertIn("escape", A.castable_zones(g, g.me, r))
+        self.assertEqual(A.total_cost(g, g.me, r, "escape").mana, ["3", "R", "R"])   # not free
+        self.assertFalse(A.cast(g, r, how="escape"))                                  # 4 lands: can't pay 5
+
 if __name__ == "__main__":
     unittest.main()

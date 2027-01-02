@@ -172,9 +172,12 @@ NOT_KINDS = {"permanent", "samename", "sharescreaturetypewith", "ischosentype", 
 
 
 def valid_kind(change_type: str) -> dict:
-    """'Creature.Goblin+YouCtrl', 'Creature.cmcLE3', 'Creature.cmcEQX' -> {'kind': 'goblin', 'mv': 3 or 'x'}."""
-    out = {}
+    """'Creature.Goblin+YouCtrl', 'Creature.cmcLE3', 'Creature.cmcEQX' -> {'kind': 'goblin', 'mv': 3 or 'x'}.
+    Alternatives ('Creature.Red,Creature.Artifact', Purphoros) give 'red|artifact'; if any alternative is
+    unrestricted, so is the effect."""
+    alts = []
     for alt in change_type.split(","):
+        out = {}
         parts = alt.split(".")
         base = parts[0].lower()
         for q in ".".join(parts[1:]).split("+") if len(parts) > 1 else []:
@@ -193,7 +196,21 @@ def valid_kind(change_type: str) -> dict:
                 out["kind"] = COLORS.get(ql, ql)
         if base in CARD_TYPES and base != "creature":
             out.setdefault("kind", base)
-        break
+        alts.append(out)
+    if not alts:
+        return {}
+    out = dict(alts[0])
+    if len(alts) > 1:
+        kinds = [a.get("kind") for a in alts]
+        if all(kinds):
+            out["kind"] = "|".join(dict.fromkeys(kinds))
+        else:
+            out.pop("kind", None)
+        mvs = [a.get("mv") for a in alts]
+        if not all(isinstance(v, int) for v in mvs) and not all(v == mvs[0] for v in mvs):
+            out.pop("mv", None)
+        elif all(isinstance(v, int) for v in mvs):
+            out["mv"] = max(mvs)
     return out
 
 

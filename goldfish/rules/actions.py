@@ -585,12 +585,14 @@ def total_cost(g, me, o: Obj, how: str, x: int = 0, kick: bool = False, free=Fal
         alt = fs[1].get("MayPlayAltManaCost", "0")
         base = Cost("" if str(alt) in ("0", "") else str(alt))
     elif how == "flashback":
-        kw = next((k for k in c.keywords if k.startswith("Flashback")), None)
+        kw = next((k for k in g.ch(o).keywords if k.startswith("Flashback")), None)    # live: granted (Snapcaster)
         base = Cost(kw.split(":", 1)[1] if kw and ":" in kw else "")
         if not kw or ":" not in kw:
             base = Cost(" ".join(c.mana_cost))
     elif how == "escape":
-        kw = next((k for k in c.keywords if k.startswith("Escape:")), None)
+        kw = next((k for k in g.ch(o).keywords if k.startswith("Escape:")), None)      # live: granted (Underworld Breach)
+        if kw is None:
+            return None
         raw = kw.split(":", 1)[1] if kw else ""
         raw = raw.replace("CardManaCost", " ".join(c.mana_cost))
         base = Cost(raw)
@@ -679,7 +681,7 @@ def castable_zones(g, me, o: Obj) -> list[str]:
     elif o.zone == "Command" and o.commander:
         hows.append("command")
     elif o.zone == "Graveyard":
-        if any(k.startswith("Flashback") for k in c.keywords):
+        if any(k.startswith("Flashback") for k in g.ch(o).keywords):
             hows.append("flashback")
         if any(k.startswith("Escape:") for k in g.ch(o).keywords):
             hows.append("escape")

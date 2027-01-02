@@ -427,13 +427,16 @@ def _read(name, type_line, oracle, power, toughness, keywords, mana_cost, mv) ->
         if re.search(r"put (a|up to (one|two)) land cards? from your hand onto the battlefield", s):
             e["land_ramp"] = 1
         # ------------------------------------------------------------ cheating creatures in
-        m = re.search(r"put (a|an|up to one|any number of)( [a-z]+)? (creature|permanent) cards? (with mana value[^.]*? )?from your hand onto the battlefield", s)
+        m = re.search(r"put (a|an|up to one|any number of)( [a-z]+)? (creature|permanent) cards?(?: or an? ([a-z]+) creature card)? "
+                      r"(with mana value[^.]*? )?from your hand onto the battlefield", s)
         if m:
             e["cheat"] = {"from": "hand", "repeat": not oneshot and "sacrifice ~" not in s}
             kind = (m.group(2) or "").strip()
             if kind and kind not in ("nonland", "permanent", "creature"):
                 e["cheat"]["kind"] = kind                           # Warren Instigator: Goblins; Minion of the Mighty: Dragons
-            mv = m.group(4) or ""
+                if m.group(4):
+                    e["cheat"]["kind"] = kind + "|" + m.group(4)   # Purphoros: red creature or artifact creature
+            mv = m.group(5) or ""
             if re.search(r"equal to the number of [a-z]+ counters|remove x [a-z]+ counters", s + " " + mv):
                 e["cheat"]["mv"] = "counters"                       # Aether Vial, Mercadian Lift: one more each turn
             elif "less than that creature's" in mv:

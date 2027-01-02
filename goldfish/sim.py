@@ -34,6 +34,8 @@ def _kind_ok(c, kind) -> bool:
     """Whether a card meets a cheat's limit: a creature or card type, a colour, multicoloured or colourless."""
     if not kind:
         return True
+    if "|" in kind:                                   # Purphoros: a red creature card or an artifact creature card
+        return any(_kind_ok(c, k) for k in kind.split("|"))
     if kind in _COLOR_KIND:
         return _COLOR_KIND[kind] in (c.colors or "")
     if kind == "multicolored":

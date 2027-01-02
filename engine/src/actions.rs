@@ -1048,14 +1048,16 @@ pub fn total_cost(g: &mut Game, me: Pid, o: Oid, how: &str, x: i64, kick: bool, 
         let alt = fs.1.get("MayPlayAltManaCost").map(|v| v.to_string()).unwrap_or_else(|| "0".into());
         Cost::new(if alt == "0" || alt.is_empty() { "" } else { &alt })
     } else if how == "flashback" {
-        let kw = c.keywords.iter().find(|k| k.starts_with("Flashback"));
+        let live = g.ch(o).keywords.clone(); // live: granted (Snapcaster)
+        let kw = live.iter().find(|k| k.starts_with("Flashback"));
         match kw {
             Some(k) if k.contains(':') => Cost::new(k.split_once(':').unwrap().1),
             _ => Cost::new(&joined),
         }
     } else if how == "escape" {
-        let kw = c.keywords.iter().find(|k| k.starts_with("Escape:"));
-        let raw = kw.map(|k| k.split_once(':').unwrap().1.to_string()).unwrap_or_default();
+        let live = g.ch(o).keywords.clone(); // live: granted (Underworld Breach)
+        let kw = live.iter().find(|k| k.starts_with("Escape:"))?;
+        let raw = kw.split_once(':').unwrap().1.to_string();
         Cost::new(&raw.replace("CardManaCost", &joined))
     } else if how == "jumpstart" {
         Cost::new(&format!("{} Discard<1/Card>", joined))
@@ -1182,10 +1184,10 @@ pub fn castable_zones(g: &mut Game, _me: Pid, o: Oid) -> Vec<String> {
         }
         Zone::Command if ob.commander => hows.push("command".into()),
         Zone::Graveyard => {
-            if c.keywords.iter().any(|k| k.starts_with("Flashback")) {
+            let cc = g.ch(o);
+            if cc.keywords.iter().any(|k| k.starts_with("Flashback")) {
                 hows.push("flashback".into());
             }
-            let cc = g.ch(o);
             if cc.keywords.iter().any(|k| k.starts_with("Escape:")) {
                 hows.push("escape".into());
             }

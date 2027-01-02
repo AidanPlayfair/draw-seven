@@ -145,6 +145,15 @@ class TestNewFeatures(unittest.TestCase):
         auto_fill(p2, ["Jewel"], db, "R")                  # no warp: pay 6
         self.assertEqual(p2.draw["Jewel"], {"cost": 6, "cards": 3})
 
+    def test_cheat_kind_alternatives(self):
+        from goldfish import forge
+        from goldfish.sim import _kind_ok
+        self.assertEqual(forge.valid_kind("Creature.Red,Creature.Artifact"), {"kind": "red|artifact"})   # Purphoros
+        self.assertEqual(forge.valid_kind("Artifact,Creature"), {})
+        self.assertEqual(forge.valid_kind("Creature.Goblin+YouCtrl"), {"kind": "goblin"})
+        self.assertTrue(_kind_ok(Card("Big Robot", 7, "Artifact Creature — Golem"), "red|artifact"))
+        self.assertFalse(_kind_ok(Card("Elf", 1, "Creature — Elf", colors="G"), "red|artifact"))
+
     def test_conditional_combo(self):
         from goldfish.wincons import Combo
         c = Combo("1", ["A", "B"], {}, False, ["Near-infinite lifeloss"], prerequisites="sufficient creatures")
