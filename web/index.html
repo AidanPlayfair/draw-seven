@@ -1100,7 +1100,19 @@ function drawOptimize(o) {
     h += `<div class="big">${pct(a[T - 1])} → ${pct(b[T - 1])} <small>by turn ${T} (${pts(diff)} points, checked over ${cmp.a.games.toLocaleString()} paired games)</small></div>`;
     h += barChart([a, b], ["current list", "optimized list"], ["var(--muted)", "var(--accent)"]);
   } else if (!plan.swaps.length) {
-    h += `<div class="big">No changes <small>none of the ${meta.candidates.length} cards tried beat what they'd replace by enough to matter</small></div>`;
+    if (meta.candidates.length) h += `<div class="big">No changes <small>none of the ${meta.candidates.length} cards tried beat what they'd replace by enough to matter</small></div>`;
+    else {
+      const src = meta.cand_sources || {}, dr = Object.entries(meta.cand_dropped || {}).sort((a, b) => b[1] - a[1]);
+      const total = Object.values(src).reduce((a, b) => a + b, 0);
+      h += `<div class="big">No cards to try <small>${total ? `all ${total} suggestions were filtered out` : "no suggestions came in"}</small></div>`;
+      h += `<p class="hint">Suggestions found: ${Object.entries(src).map(([k, v]) => `${esc(k)} ${v}`).join(" · ") || "none"}.</p>`;
+      if (dr.length) h += `<p class="hint">Left out: ${dr.map(([k, v]) => `${v} ${esc(k)}`).join(" · ")}.</p>`;
+      const tips = [];
+      if (!total) tips.push("EDHREC and EDH Top 16 didn't answer and the built-in model found no gaps (check the Recommend tab for an error, or try again on a better connection)");
+      if ((meta.cand_dropped || {})["not in your collection"]) tips.push("clear \"Cards you own\" in More settings, or add more of your collection");
+      if ((meta.cand_dropped || {})["over your price limit or outside what you asked for"]) tips.push("raise the max price or loosen \"What do you want from this deck?\"");
+      if (tips.length) h += `<p class="lead">To get suggestions: ${tips.join("; ")}.</p>`;
+    }
   }
   h += tiles([[plan.swaps.length, "swaps"], [`${plan.interaction_after}`, `interaction (min ${plan.floor})`], [meta.candidates.length, "cards tried"]]);
   const br = meta.bracket;
@@ -1205,9 +1217,11 @@ async function analyze() {
   else {
     tabState("optimize", "run");
     say("Optimize: preparing…");
-    const extra = [t16 ? t16.missing.filter((m) => m.play >= 0.25).map((m) => m.name) : [], sg ? [...sg.adds, ...sg.fill].map((s) => s.name) : []];
+    const extra = [t16 ? t16.missing.filter((m) => m.play >= 0.25).map((m) => m.name) : [], sg ? [...sg.adds, ...sg.fill].map((s) => s.name) : [],
+      ADV && ADV.gaps ? ADV.gaps.flatMap((g) => (g.cards || []).map((c) => c.name)) : []];
+    const extra_names = ["EDH Top 16 staples", "EDHREC recommendations", "cards for the deck's gaps (built-in model)"];
     const limit = Math.max(1, +$("ncand").value || 20);
-    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, limit, owned: lines("owned").map((l) => l.replace(/^\s*\d+x?\s+/, "").replace(/\s*\(.*$/, "").trim()) }) }).then(parseOut)));
+    const metas = await Promise.all(Array.from({ length: n }, (_, i) => call(i, { req: analysisReq("meta", { extra, extra_names, limit, owned: lines("owned").map((l) => l.replace(/^\s*\d+x?\s+/, "").replace(/\s*\(.*$/, "").trim()) }) }).then(parseOut)));
     const meta = metas[0];
     if (!meta) { note("r-optimize", lastErr()); tabState("optimize", "err"); }
     else {

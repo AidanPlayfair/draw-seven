@@ -114,7 +114,7 @@ def is_interaction(c) -> bool:
     return bool(c and role_tags(c) & INTERACTION)
 
 
-def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None) -> dict:
+def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None, extra_names: list[str] | None = None) -> dict:
     deck, db, prof = ctx.deck, ctx.db, ctx.prof
     flat = [n for x in extra for n in (x if isinstance(x, list) else [x])]
     db.ensure(set(flat) | set(ctx.near), prices=ctx.filters.max_price is not None)
@@ -142,25 +142,49 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None) 
     order = []
     for i in range(max(map(len, sources)) if sources else 0):
         order += [src[i] for src in sources if i < len(src)]
+    names = ["combo pieces one card away", "cards your profile names"] + \
+        [(extra_names[i] if extra_names and i < len(extra_names) else f"suggestions ({i + 1})") for i in range(len(sources) - 2)]
+    found = {nm: 0 for nm in names}
+    for nm, src in zip(names, sources):
+        found[nm] += len({x for x in src if x not in in_deck})
+    dropped = {}
+    def drop(why):
+        dropped[why] = dropped.get(why, 0) + 1
     for n in order:
         c = db.get(n)
-        if n in seen or n in in_deck or c is None or c.is_land:
+        if n in seen or n in in_deck:
             continue
         seen.add(n)
+        if c is None:
+            drop("card data not found")
+            continue
+        if c.is_land:
+            drop("lands (tested in the mana base check)")
+            continue
         if owned is not None and n.lower() not in owned and n.split(" // ")[0].lower() not in owned:
+            drop("not in your collection")
             continue
         if not set(c.color_identity) <= ctx.identity:
+            drop("outside your colours")
             continue
         if fmt.legality and c.legalities and c.legalities.get(fmt.legality) not in ("legal", "restricted"):
+            drop("not legal in the format")
             continue
-        if not ctx.filters.ok(c, None) or (no_gc and c.game_changer):
+        if no_gc and c.game_changer:
+            drop("Game Changer (you asked for none)")
+            continue
+        if not ctx.filters.ok(c, None):
+            drop("over your price limit or outside what you asked for")
             continue
         if rules:     # bracket: what can never fit (Game Changers can still come in for a Game Changer)
             if c.game_changer and rules["gc"] == 0:
+                drop("Game Changer (not allowed at this bracket)")
                 continue
             if n in FAST_MANA_GC and rules["fast"] == 0:
+                drop("fast mana (not allowed at this bracket)")
                 continue
             if n in ctx.near_two and not rules["two_card"]:
+                drop("makes a two-card combo (not allowed at this bracket)")
                 continue
         cands.append(n)
     cands = cands[:limit]
@@ -181,7 +205,8 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None) 
             "commanders": deck.commanders, "format": fmt.name, "singleton": bool(fmt.commander),
             "interaction": sum(x["count"] for x in cards if x["interaction"]),
             "interaction_floor": interaction_floor(ctx.bracket or ctx.deck_bracket) if fmt.edhrec else None,
-            "near": [n for n in ctx.near if n in cands]}
+            "near": [n for n in ctx.near if n in cands],
+            "cand_sources": found, "cand_dropped": dropped, "cand_limit": limit}
 
 
 def values(ctx: Ctx, names: list[str], games: int, seed: int) -> dict:
@@ -673,7 +698,7 @@ def handle(req: dict) -> dict:
     games, seed = int(req.get("games", 800)), int(req.get("seed", 1))
     if step == "meta":
         owned = {x.strip().lower() for x in req.get("owned") or [] if x.strip()} or None
-        return meta(ctx, req.get("extra") or [], int(req.get("limit", 20)), owned)
+        return meta(ctx, req.get("extra") or [], int(req.get("limit", 20)), owned, req.get("extra_names"))
     if step == "values":
         return values(ctx, req.get("names") or [], games, seed)
     if step == "adds":
