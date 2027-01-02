@@ -329,6 +329,63 @@ def _colour_ok(c, v) -> bool:
     return m is None or _COLOUR[m.group(1)] in v.ci
 
 
+# what a card needs from the rest of the deck, read from its text: "put a multicolored creature card from your hand
+# onto the battlefield", "Dragon spells you cast cost {1} less", "whenever you cast an artifact spell", ...
+_NEED_RE = [
+    r"put (?:a|an|any number of|up to \w+) ([a-z \-]+?) cards? from your (?:hand|graveyard)",
+    r"(?:^|[.,;] )([a-z \-]+?) spells you cast cost",
+    r"(?:^|[.,;] )([a-z \-]+?) spells cost \{\d\} less",
+    r"whenever you cast (?:a|an) ([a-z \-]+?) spell",
+    r"(?:^|[.,;] )other ([a-z \-]+?) creatures you control get",
+    r"(?:^|[.,;] )([a-z \-]+?) creatures you control (?:get|have)",
+]
+_NEED_SKIP = {"a", "an", "the", "one", "each", "other", "another", "your", "spell", "spells", "card", "cards", "or", "and",
+              "permanent", "nonland", "noncreature", "creature", "token", "nontoken", "that", "with", "of", "mana", "value"}
+_NEED_WORDS = {"multicolored", "colorless", "legendary", "artifact", "enchantment", "instant", "sorcery", "planeswalker",
+               "white", "blue", "black", "red", "green", "historic"}
+
+
+def needs(c) -> list[str]:
+    """What kinds of card this one only works with ("multicolored creature", "dragon"), from its rules text. Only
+    specific asks count: a plain "creature card" or "spell" fits any deck."""
+    t = text_of(c)
+    out = []
+    for rx in _NEED_RE:
+        for m in re.finditer(rx, t):
+            words = m.group(1).split()
+            if any(w in ("or", "and") or w.startswith("non") and w != "noncreature" for w in words):
+                continue                                   # "artifact or creature": too loose to judge
+            spec = [w for w in words if w not in _NEED_SKIP]
+            if not spec or len(spec) > 2:
+                continue
+            if all(w in _NEED_WORDS or w.isalpha() for w in spec):
+                out.append(" ".join(_singular(w) if w not in _NEED_WORDS else w for w in spec)
+                           + (" creature" if "creature" in words else ""))
+    return sorted(set(out))
+
+
+def _matches(pred: str, c) -> bool:
+    from .profile import finds_match
+    if "historic" in pred.split():
+        rest = " ".join(w for w in pred.split() if w != "historic")
+        return (c.is_type("artifact") or "legendary" in c.type_line.lower() or c.is_type("saga")) and \
+            (not rest or finds_match(rest, c))
+    return finds_match(pred, c)
+
+
+def works_with(c, v: DeckView, min_cards: int = 4) -> tuple[bool, str]:
+    """Does the deck have enough of what this card needs? (Dragon Arch in a mono-coloured deck: no.)"""
+    need = needs(c)
+    if not need:
+        return True, ""
+    objs = [(v.db.get(n), q) for n, q in v.cards.items()] + [(x, 1) for x in v.cmd_cards]
+    for pred in need:
+        n = sum(q for x, q in objs if x is not None and x.name != c.name and _matches(pred, x))
+        if n < min_cards:
+            return False, f"needs {pred} cards; this deck has {n}"
+    return True, ""
+
+
 def fits(c, gap: dict, v: DeckView) -> bool:
     """Does this card do the job the gap asks for?"""
     from .suggest import role_tags
@@ -530,7 +587,7 @@ def candidates(v: DeckView, gap: dict, pool, coplay: CoPlay | None = None, budge
     for c in pool:
         if exclude and c.name in exclude:
             continue
-        if not fits(c, gap, v) or legal_for(c, v, budget, room):
+        if not fits(c, gap, v) or legal_for(c, v, budget, room) or not works_with(c, v)[0]:
             continue
         out.append(_score(c, gap, v, coplay, deck_names, edh))
     out.sort(key=lambda x: -x["score"])
@@ -975,7 +1032,7 @@ def advise(v: DeckView, db, edh: dict | None = None, coplay: CoPlay | None = Non
                 pass
         ranked = []
         for c in pool.values():
-            if fits(c, g, v) and not legal_for(c, v, budget, room) and not (avoid and avoided(c) & avoid):
+            if fits(c, g, v) and not legal_for(c, v, budget, room) and not (avoid and avoided(c) & avoid) and works_with(c, v)[0]:
                 if drop and set(theme_hits(c, v.tribe)) & drop and not set(theme_hits(c, v.tribe)) & (set(v.themes) - drop):
                     continue
                 ranked.append(_score(c, g, v, coplay, deck_names, edh))

@@ -336,12 +336,20 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
     pool = edhrec_cards(edh)
     db.ensure(pool.keys(), prices=filters.max_price is not None)
     in_deck = {n.lower() for n in deck.all_names()}
+    try:                                           # cards that need what the deck doesn't have (Dragon Arch, mono-colour)
+        from .deckai import DeckView, works_with
+        view = DeckView(deck.commanders, dict(deck.main), db, None)
+        def works(c):
+            return works_with(c, view)[0]
+    except Exception:                                  # noqa: BLE001
+        def works(c):
+            return True
     adds: list[Suggestion] = []
     for name, info in pool.items():
         c = db.get(name)
         if c is None or name.lower() in in_deck or c.is_land:
             continue
-        if not filters.ok(c, room):
+        if not filters.ok(c, room) or not works(c):
             continue
         if name in FAST_MANA_GC and fast_room is not None and fast_room <= 0:
             continue
@@ -370,7 +378,7 @@ def suggest(deck: Deck, db: CardDB, theme: str | None = None, count: int = 8,
                 for c in db.search(q, limit=6):
                     if c.name.lower() in in_deck or any(s.name == c.name for s in adds[:count] + fill):
                         continue
-                    if not filters.ok(c, room):
+                    if not filters.ok(c, room) or not works(c):
                         continue
                     fill.append(Suggestion(c.name, f"Scryfall: popular {t.lower()}" + (f" at MV {mvb}" if mvb else ""), c,
                                            1.0 / (1 + (c.edhrec_rank or 99999) / 1000)))

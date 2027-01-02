@@ -114,3 +114,19 @@ class TestMetaSuggestions(unittest.TestCase):
             self.skipTest(str(e))
         self.assertEqual(m["cand_sources"]["EDHREC recommendations"], 2)
         self.assertIn("Chaos Warp", m["candidates"])
+
+
+class TestWorksWith(unittest.TestCase):
+    def test_needs_what_the_deck_has(self):
+        from goldfish import cli, deckai
+        args = cli.build_parser().parse_args(["sim", os.path.join(ROOT, "examples", "tannuk.txt")])
+        deck, db = cli._load(args), cli._db(args)
+        db.ensure(["Dragon Arch", "Dragonspeaker Shaman", "Goblin Warchief", "Electroduplicate"])
+        if db.get("Dragon Arch") is None:
+            self.skipTest("offline: no card data")
+        v = deckai.DeckView(deck.commanders, dict(deck.main), db, 3)
+        self.assertEqual(deckai.needs(db.get("Dragon Arch")), ["multicolored creature"])
+        self.assertFalse(deckai.works_with(db.get("Dragon Arch"), v)[0])        # mono-red: no multicolored creatures
+        self.assertFalse(deckai.works_with(db.get("Goblin Warchief"), v)[0])    # one Goblin
+        self.assertTrue(deckai.works_with(db.get("Dragonspeaker Shaman"), v)[0])  # plenty of Dragons
+        self.assertTrue(deckai.works_with(db.get("Electroduplicate"), v)[0])    # any creature

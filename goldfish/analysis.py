@@ -147,6 +147,11 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None, 
     found = {nm: 0 for nm in names}
     for nm, src in zip(names, sources):
         found[nm] += len({x for x in src if x not in in_deck})
+    try:
+        from .deckai import DeckView, works_with
+        view = DeckView(deck.commanders, dict(deck.main), db, None)
+    except Exception:                                  # noqa: BLE001
+        view = None
     dropped = {}
     def drop(why):
         dropped[why] = dropped.get(why, 0) + 1
@@ -175,6 +180,10 @@ def meta(ctx: Ctx, extra: list[str], limit: int = 20, owned: set | None = None, 
             continue
         if not ctx.filters.ok(c, None):
             drop("over your price limit or outside what you asked for")
+            continue
+        ok, _why = works_with(c, view) if view is not None else (True, "")
+        if not ok:
+            drop("needs cards this deck doesn't have (e.g. multicolored creatures)")
             continue
         if rules:     # bracket: what can never fit (Game Changers can still come in for a Game Changer)
             if c.game_changer and rules["gc"] == 0:
