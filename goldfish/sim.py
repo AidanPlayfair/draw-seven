@@ -935,8 +935,9 @@ class Simulator:
         for n, d in self.p.draw.items():
             if n in pre:
                 cost = int(d.get("cost", 1))
+                need = int(d.get("needs", cost))     # mana that must be free to start (a warped Jewel: 3 in, 3 back)
                 for i in range(len(pools)):
-                    if pools[i] - spent[i] >= cost:
+                    if pools[i] - spent[i] >= need:
                         spent[i] += cost
                         k = int(d.get("cards", 1))
                         # draw engines: one draw per upkeep after the turn it's cast (cast turn i+1)

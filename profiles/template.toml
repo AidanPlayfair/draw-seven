@@ -20,6 +20,8 @@ max_lands = 4
 
 [draw]
 "Ponder" = { cost = 1, cards = 2 }
+# needs = mana that must be free to start, when more than the net cost (a warped Coveted Jewel: 3 in, 3 back)
+# "Coveted Jewel" = { cost = 0, needs = 3, cards = 3 }
 
 [[tutor]]
 name = "Demonic Tutor"

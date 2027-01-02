@@ -130,6 +130,21 @@ class TestNewFeatures(unittest.TestCase):
         self.assertEqual(p.tutors[0].name, "Tutor Spell")
         self.assertEqual(len(added), 2)
 
+    def test_warped_jewel_is_free_draw(self):
+        # a rock that draws, warped by a card that grants warp: needs 3 free, costs nothing net
+        from goldfish.profile import auto_fill
+        db = _db()
+        db.add(Card("Jewel", 6, "Artifact", "{6}", "", "", produced="WUBRG",
+                    oracle="When Jewel enters, draw three cards.\n{T}: Add three mana of any one color."))
+        db.add(Card("Granter", 4, "Legendary Creature — Dwarf", "{2}{R}{R}", "R", "R",
+                    oracle="Artifact cards and red creature cards in your hand have warp {2}{R}."))
+        p = Profile()
+        auto_fill(p, ["Jewel", "Granter"], db, "R")
+        self.assertEqual(p.draw["Jewel"], {"cost": 0, "needs": 3, "cards": 3})
+        p2 = Profile()
+        auto_fill(p2, ["Jewel"], db, "R")                  # no warp: pay 6
+        self.assertEqual(p2.draw["Jewel"], {"cost": 6, "cards": 3})
+
     def test_conditional_combo(self):
         from goldfish.wincons import Combo
         c = Combo("1", ["A", "B"], {}, False, ["Near-infinite lifeloss"], prerequisites="sufficient creatures")

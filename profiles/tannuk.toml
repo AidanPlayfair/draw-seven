@@ -55,7 +55,7 @@ max_turn = 8
 keep_if_any = [
   # acceleration
   "Sol Ring", "Arcane Signet", "Cursed Mirror", "Ruby Medallion", "The Fire Crystal", "Hazoret's Monument",
-  "Jeska's Will", "Ragavan, Nimble Pilferer",
+  "Jeska's Will", "Ragavan, Nimble Pilferer", "Coveted Jewel",
   # cheat engines
   "Sneak Attack", "Darksteel Monolith",
   # combo pieces that win with one more card
@@ -77,7 +77,7 @@ bottom_first = [
 "Arcane Signet"     = { cost = 2, gain = 1, colors = "R" }
 "Cursed Mirror"     = { cost = 3, gain = 1, colors = "R" }
 "Solemn Simulacrum" = { cost = 4, gain = 1, colors = "R" }   # the Mountain it fetches (warped for 3, the land stays)
-"Coveted Jewel"     = { cost = 6, gain = 3, colors = "R" }
+"Coveted Jewel"     = { cost = 6, gain = 3, colors = "R" }   # hard-cast it stays; warped it's a free draw 3 (below)
 # Alena (R equal to the biggest arrival this turn), treasures (Goldspan, Ragavan, Ancient Copper
 # Dragon) and Neheb's post-combat mana are read by the damage race.
 
@@ -91,9 +91,10 @@ bottom_first = [
 "Defiler of Instinct" = { cost = 4, amount = 1, finds = "red permanent" }   # pay 2 life: {R} less
 
 # --- card draw and card advantage ----------------------------------------------------------
-# Costs are what you'd usually pay: 3 for cards Tannuk can warp.
+# Costs are what you'd usually pay: 3 for cards Tannuk can warp. `needs` is the mana that must be free
+# to start when it's more than the net cost.
 [draw]
-"Coveted Jewel"         = { cost = 6, cards = 3 }
+"Coveted Jewel"         = { cost = 0, needs = 3, cards = 3 }   # warped: {2}{R} in, taps for 3 the same turn: three free cards
 "Jeska's Will"          = { cost = 3, cards = 3 }   # exile three, play them this turn
 "Combustible Gearhulk"  = { cost = 3, cards = 3 }   # warped; or the opponent takes the milled mana value
 "Memnarch, the Warden"  = { cost = 3, cards = 4 }   # warped, hasty: a card per artifact when it attacks

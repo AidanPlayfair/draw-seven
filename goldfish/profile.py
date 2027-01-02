@@ -320,6 +320,22 @@ def is_clone(c) -> bool:
                           r"create a token that's a copy of (target|another target) (nonlegendary )?creature", o))
 
 
+def _warp_for(c, names, db):
+    """The cheapest warp cost a card has in this deck: its own, or one a card in the deck gives cards in hand
+    (Tannuk: artifact and red creature cards have warp {2}{R}). None if it can't be warped."""
+    from . import battle
+    best = battle.read(c).get("warp")
+    tl = c.type_line.lower()
+    colors = {"w": "white", "u": "blue", "b": "black", "r": "red", "g": "green"}
+    words = set(tl.replace("—", " ").split()) | {colors[x.lower()] for x in (c.colors or []) if x.lower() in colors}
+    for n in names:
+        g = db.get(n)
+        gw = battle.read(g).get("grant_warp") if g is not None else None
+        if gw and any(set(k.split()) <= words for k in gw["kinds"]):
+            best = gw["cost"] if best is None else min(best, gw["cost"])
+    return best
+
+
 def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
     """Give cards the profile doesn't mention a role from their text, so the simulator can use them.
     Mana: rocks and dorks (with how much they make), moxes, rituals and other one-shot mana, land
@@ -470,6 +486,9 @@ def auto_fill(p: Profile, names, db, identity: str) -> list[str]:
             m = re.search(r"when ~ enters[^.]*draw (two|three) cards", o) if perm else None
             if m and n in p.rocks:                   # a rock that also draws (Coveted Jewel)
                 p.draw[n] = {"cost": mv, "cards": _NUM[m.group(1)]}
+                w = _warp_for(c, names, db)
+                if w is not None and w < mv:         # warped (Tannuk): it taps the turn it's out and pays itself back
+                    p.draw[n] = {"cost": max(0, w - int(p.rocks[n].get("gain", 1))), "needs": w, "cards": _NUM[m.group(1)]}
             continue
         # ---- tutors (instants, sorceries, and permanents that tutor when they enter)
         act = re.search(r"((?:\{[^}]+\}(?:, )?)+)(?:, [^:.]*)?: search your library", o) if perm else None
