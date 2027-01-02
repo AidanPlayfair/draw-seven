@@ -1115,6 +1115,10 @@ function drawOptimize(o) {
     }
   }
   h += tiles([[plan.swaps.length, "swaps"], [`${plan.interaction_after}`, `interaction (min ${plan.floor})`], [meta.candidates.length, "cards tried"]]);
+  if (meta.candidates.length && meta.cand_sources) {
+    const dr = Object.entries(meta.cand_dropped || {}).sort((a, b) => b[1] - a[1]);
+    h += `<details><summary>Where the ${meta.candidates.length} cards tried came from</summary><p class="hint">Suggestions: ${Object.entries(meta.cand_sources).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}. ${dr.length ? "Left out: " + dr.map(([k, v]) => `${v} ${esc(k)}`).join(" · ") + "." : ""} At most ${meta.cand_limit} are tried (More settings).</p></details>`;
+  }
   const br = meta.bracket;
   if (br) {
     const lim = (x) => (x == null ? "no limit" : x);
