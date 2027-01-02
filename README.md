@@ -373,7 +373,7 @@ Wins found by digging are labelled, e.g. "… (dug 2x with Tayam)" or "… (mill
 Devoted Druid)". A line's `earlier = [...]` marks pieces that must already be in play because they
 tap: Devoted Druid has to tap for mana, so it can't be summoning sick.
 
-`profiles/tannuk.toml` and `examples/tannuk.txt` are a mono-red warp/cheat example: rocks, a mulligan for a 33-land top-heavy list, and the Worldgorger (Kiki-Jiki or Flameshadow + Terror/Overlord/Craterclaw) and Blightsteel + Cybermen lines; everything else is the damage race.
+`profiles/tannuk.toml` and `examples/tannuk.txt` are a mono-red warp/cheat example, built card by card for the list: rocks, reducers, draw and cascade, a mulligan tuned by simulation for a 33-land top-heavy list, and 24 one-turn lines in four families, each hard-cast, warped (Tannuk) and through Sneak Attack: Worldgorger loops (Kiki-Jiki, Flameshadow Conjuring or The Fire Crystal copying it, with Terror of the Peaks or Overlord as the payoff), Port Razer infinite combats (Kiki-Jiki or Calamity), Orthion's five copies of Terror of the Peaks or Craterclaw Colossus, and Blightsteel + Cybermen Squadron. Everything else is the damage race.
 
 `profiles/tayam.toml` and `examples/tayam.txt` (the EDHREC cEDH average list) are a worked example:
 

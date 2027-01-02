@@ -245,3 +245,24 @@ sum of its cards' values, a ridge regression from the model's card features.
 **Shipped as a separate score.** The head is in `data/cutnet.json` with blend 0, so the keep score is unchanged;
 `cutnet.engine_scores` gives the engine's value of each card, used where the engine's view is the right one
 (the spells the rules-engine mana test swaps for lands when the optimizer hasn't measured them).
+
+## Tannuk profile: mulligan settings (1 January 2027 list)
+
+6,000 simulator games per setting, seed 7, share of games won by turns 6 / 7 / 8. `keep` is the
+keep score needed for a 7 (land count in range +1, a `keep_if_any` card +2).
+
+| min lands | max lands | keep | T6 | T7 | T8 |
+|---|---|---|---|---|---|
+| 2 | 4 | 1 | 13.4% | 35.9% | 61.5% |
+| 2 | 4 | 2 | 15.0% | 37.8% | 61.9% |
+| 2 | 4 | 3 | 15.8% | 40.1% | 65.4% |
+| 2 | 5 | 1 | 13.2% | 35.9% | 61.8% |
+| 2 | 5 | 2 | 15.0% | 37.8% | 61.9% |
+| **2** | **5** | **3** | **15.8%** | **40.2%** | **65.7%** |
+| 3 | 4 | 1 | 14.4% | 37.9% | 63.9% |
+| 3 | 4 | 3 | 14.3% | 37.5% | 63.8% |
+| 3 | 5 | 1 | 14.1% | 37.9% | 64.1% |
+| 3 | 5 | 3 | 14.5% | 37.8% | 64.1% |
+
+The profile uses 2 / 5 / 3. The previous profile got 58.0% by turn 8 (3,000 games, seed 1) against
+65.4% for the rebuilt one; the rules engine gets 47.2% by turn 8 with either.
