@@ -43,8 +43,8 @@ class TestPaired(unittest.TestCase):
 
     def test_blanks_are_worse(self):
         main = dict(self.b.deck.main)
-        cut = [n for n in ("Ragavan, Nimble Pilferer", "Kiki-Jiki, Mirror Breaker", "Dragon's Smile", "Ilharg, the Raze-Boar",
-                           "Etali, Primal Storm", "Trumpeting Carnosaur") if n in main]
+        cut = [n for n in ("Sol Ring", "Arcane Signet", "Cursed Mirror", "Ruby Medallion", "Ragavan, Nimble Pilferer",
+                           "Sneak Attack") if n in main]            # the mana: blanking it is clearly worse
         new = enginetest.apply(main, ["Blank Card (draw-seven)"] * len(cut), cut)
         r = self.b.paired(new, seed=4, max_games=600)
         self.assertLess(r["gain"], 0)

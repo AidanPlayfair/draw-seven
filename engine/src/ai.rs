@@ -498,7 +498,17 @@ pub fn main_phase(g: &mut Game) {
                     v -= 0.2;
                 }
                 if how == "warp" {
-                    v += if g.turn <= 3 { 0.3 } else { -0.5 };
+                    // later on, warp only when the full cost can't be paid (Tannuk: every fatty for 3)
+                    v += if g.turn <= 3 {
+                        0.3
+                    } else if A::can_cast(g, o, "hand", x, false, false).is_some() {
+                        -0.5
+                    } else {
+                        -0.1
+                    };
+                }
+                if how == "alt0" {
+                    v += 0.4; // free (Dragon's Smile, Warped Space, Monolith)
                 }
                 if v > 0.2 && best.as_ref().map(|b| v > b.0).unwrap_or(true) {
                     best = Some((v, Best::Cast(o, how.clone())));

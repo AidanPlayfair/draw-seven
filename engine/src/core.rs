@@ -243,6 +243,7 @@ pub struct Chars {
     pub hidden: Vec<String>,
     pub cant_attack: bool,
     pub may_play: Option<Params>,
+    pub free_play: Vec<(Oid, Params)>,
 }
 impl Chars {
     pub fn copy(&self) -> Chars {
@@ -268,6 +269,7 @@ impl Chars {
             hidden: self.hidden.clone(),
             cant_attack: self.cant_attack,
             may_play: self.may_play.clone(),
+            free_play: self.free_play.clone(),
         }
     }
     #[inline]
@@ -346,6 +348,7 @@ pub fn base_chars(o: &Obj) -> Chars {
         hidden: vec![],
         cant_attack: false,
         may_play: None,
+        free_play: vec![],
     };
     if cd.keywords.iter().any(|k| k.starts_with("Devoid")) {
         c.colors = 0;
@@ -626,6 +629,7 @@ pub struct Game {
     pub lands_played: i64,
     pub land_drops: i64,
     pub spells_cast_turn: i64,
+    pub free_used: HashMap<(Oid, i64), i64>,
     pub cast_log: Vec<Oid>,
     pub entered_log: Vec<Oid>,
     pub died_log: Vec<Oid>,
@@ -745,6 +749,7 @@ impl Game {
             lands_played: 0,
             land_drops: 1,
             spells_cast_turn: 0,
+            free_used: HashMap::new(),
             cast_log: vec![],
             entered_log: vec![],
             died_log: vec![],
@@ -1367,7 +1372,13 @@ impl Game {
                     }
                 }
                 if p.has("MayPlay") {
-                    c.may_play = Some(p.clone());
+                    // "pay {0} rather than pay the mana cost" (Dragon's Smile, Warped Space, Darksteel Monolith)
+                    if p.has("MayPlayAltManaCost") || p.has("MayPlayWithoutManaCost") {
+                        c.free_play.push((src, p.clone()));
+                    }
+                    if !p.has("MayPlayDontGrantZonePermissions") {
+                        c.may_play = Some(p.clone());
+                    }
                 }
             }
             71 => {

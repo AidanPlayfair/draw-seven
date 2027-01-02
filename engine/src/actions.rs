@@ -1043,6 +1043,10 @@ pub fn total_cost(g: &mut Game, me: Pid, o: Oid, how: &str, x: i64, kick: bool, 
     let joined = c.mana_cost.join(" ");
     let base = if free || how == "plotted" {
         Cost::new("")
+    } else if how == "alt0" {
+        let fs = free_source(g, me, o)?;
+        let alt = fs.1.get("MayPlayAltManaCost").map(|v| v.to_string()).unwrap_or_else(|| "0".into());
+        Cost::new(if alt == "0" || alt.is_empty() { "" } else { &alt })
     } else if how == "flashback" {
         let kw = c.keywords.iter().find(|k| k.starts_with("Flashback"));
         match kw {
@@ -1063,7 +1067,9 @@ pub fn total_cost(g: &mut Game, me: Pid, o: Oid, how: &str, x: i64, kick: bool, 
             | "miracle"
     ) {
         let pre = format!("{}:", how);
-        let kw = c.keywords.iter().find(|k| k.to_lowercase().starts_with(&pre))?;
+        // granted in hand (Tannuk's warp)
+        let kws = if g.objs[o].zone != Zone::Battlefield { g.ch(o).keywords.clone() } else { c.keywords.clone() };
+        let kw = kws.iter().find(|k| k.to_lowercase().starts_with(&pre))?;
         Cost::new(kw.split(':').nth(1).unwrap_or(""))
     } else if chain.first().map(|p| p.has("Cost")).unwrap_or(false) {
         let mut b = Cost::new(chain[0].s("Cost"));
@@ -1164,7 +1170,8 @@ pub fn castable_zones(g: &mut Game, _me: Pid, o: Oid) -> Vec<String> {
     match ob.zone {
         Zone::Hand => {
             hows.push("hand".into());
-            for k in c.keywords.iter() {
+            let live = g.ch(o); // live: keywords granted in hand count (Tannuk's warp)
+            for k in live.keywords.iter() {
                 let kl = k.to_lowercase();
                 for h in ["warp", "dash", "evoke", "blitz"] {
                     if kl.starts_with(&format!("{}:", h)) {
@@ -1207,7 +1214,26 @@ pub fn castable_zones(g: &mut Game, _me: Pid, o: Oid) -> Vec<String> {
         _ => {}
     }
     hows.extend(crate::keywords::extra_cast_hows(g, o, &c));
+    if !hows.is_empty() && free_source(g, _me, o).is_some() {
+        hows.push("alt0".into());
+    }
     hows
+}
+
+/// An unused 'pay {0} rather than pay the mana cost' permission for this card (Dragon's Smile,
+/// Warped Space, Darksteel Monolith): (source id, static) or None. Only on your own cards.
+pub fn free_source(g: &mut Game, me: Pid, o: Oid) -> Option<(Oid, Params)> {
+    if g.objs[o].owner != me {
+        return None;
+    }
+    let turn = g.turn;
+    for (sid, p) in g.ch(o).free_play.iter() {
+        let lim: i64 = p.get("MayPlayLimit").and_then(|v| v.parse().ok()).unwrap_or(99);
+        if *g.free_used.get(&(*sid, turn)).unwrap_or(&0) < lim {
+            return Some((*sid, p.clone()));
+        }
+    }
+    None
 }
 
 pub fn sorcery_ok(g: &Game, me: Pid, c: &Chars) -> bool {
@@ -1351,6 +1377,7 @@ pub fn cast(g: &mut Game, o: Oid, how: Option<&str>, free: bool, x: Option<i64>,
         "exile" => Zone::Exile,
         _ => origin,
     });
+    let fsrc = if how == "alt0" { free_source(g, me, o) } else { None };
     if !cost.mana.is_empty() && !pay_mana(g, me, &cost.mana, Some(o)) {
         g.objs[o].zone = origin;
         if origin == Zone::Battlefield {
@@ -1386,6 +1413,12 @@ pub fn cast(g: &mut Game, o: Oid, how: Option<&str>, free: bool, x: Option<i64>,
         ob.escaped = how == "escape";
         ob.casts += 1;
     }
+    if let Some((sid, _)) = &fsrc {
+        *g.free_used.entry((*sid, turn)).or_insert(0) += 1;
+    }
+    g.bump();
+    let live_kws: Vec<String> =
+        g.ch(o).keywords.iter().filter(|k| (*k == "Cascade" || *k == "Storm") && !c.keywords.contains(k)).cloned().collect(); // Wild-Magic Sorcerer
     if g.objs[o].commander && origin == Zone::Command {
         *g.cmd_tax.entry(o).or_insert(0) += 1;
     }
@@ -1418,7 +1451,7 @@ pub fn cast(g: &mut Game, o: Oid, how: Option<&str>, free: bool, x: Option<i64>,
     t.card = Some(o);
     t.activator = Some(Ent::P(me));
     g.fire(t);
-    cast_keywords(g, o, &c, &item);
+    cast_keywords(g, o, &c, &item, &live_kws);
     true
 }
 
@@ -1559,9 +1592,10 @@ fn pay_reductions(g: &mut Game, me: Pid, o: Oid, c: &Chars, cost: &Cost) {
     }
 }
 
-fn cast_keywords(g: &mut Game, o: Oid, c: &Chars, item: &SpellItem) {
+fn cast_keywords(g: &mut Game, o: Oid, c: &Chars, item: &SpellItem, extra_kws: &[String]) {
     let me = g.objs[o].owner;
-    if c.keywords.iter().any(|k| k == "Storm") {
+    let kws: Vec<String> = c.keywords.iter().cloned().chain(extra_kws.iter().cloned()).collect();
+    if kws.iter().any(|k| k == "Storm") {
         let n = g.spells_cast_turn - 1;
         for _ in 0..n.max(0) {
             let mut cx = item.ctx.clone();
@@ -1569,7 +1603,7 @@ fn cast_keywords(g: &mut Game, o: Oid, c: &Chars, item: &SpellItem) {
             g.stack.push(StackItem::Spell(SpellItem { obj: o, chain: item.chain.clone(), ctx: cx, dash: false, warp: false, copy: true }));
         }
     }
-    for k in (*c.keywords).clone() {
+    for k in kws {
         if k == "Cascade" {
             cascade(g, o, c);
         }

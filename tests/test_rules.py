@@ -116,5 +116,69 @@ class TestRulesEngine(unittest.TestCase):
         self.assertIn("Not A Real Card", cov["missing"])
 
 
+    # --- warp granted in hand, and casting from exile for free -----------------------------------
+    def _next_turn(self, g):
+        from goldfish.rules.turn import end_step_cleanup
+        end_step_cleanup(g)
+        g.turn += 1
+        g.cast_log, g.spells_cast_turn = [], 0
+        for o in g.battlefield:
+            o.tapped = False
+        g.bump()
+
+    def test_tannuk_grants_warp_in_hand(self):
+        g = setup(bf=["Tannuk, Steadfast Second"] + ["Mountain"] * 3, hand=["Blightsteel Colossus"])
+        b = card(g, "Blightsteel Colossus")
+        self.assertIn("warp", A.castable_zones(g, g.me, b))
+        self.assertTrue(A.cast(g, b, how="warp"))
+        g.flush_triggers()
+        self.assertEqual(b.zone, "Battlefield")
+        self._next_turn(g)
+        self.assertEqual(b.zone, "Exile")                       # exiled at end step
+        self.assertEqual(A.castable_zones(g, g.me, b), ["exile"])   # castable again, at full price
+
+    def test_dragons_smile_recasts_warped_card_free_once(self):
+        g = setup(bf=["Tannuk, Steadfast Second", "Dragon's Smile"] + ["Mountain"] * 6,
+                  hand=["Blightsteel Colossus", "Darksteel Colossus"])
+        b, d = card(g, "Blightsteel Colossus"), card(g, "Darksteel Colossus")
+        self.assertTrue(A.cast(g, b, how="warp"))
+        g.flush_triggers()
+        self.assertTrue(A.cast(g, d, how="warp"))
+        g.flush_triggers()
+        self._next_turn(g)
+        self.assertIn("alt0", A.castable_zones(g, g.me, b))
+        self.assertEqual(A.total_cost(g, g.me, b, "alt0").mana, [])
+        self.assertTrue(A.cast(g, b, how="alt0"))
+        g.flush_triggers()
+        self.assertNotIn("alt0", A.castable_zones(g, g.me, d))   # once each turn
+        self._next_turn(g)
+        self.assertEqual(b.zone, "Battlefield")                  # cast normally this time: it stays
+
+    def test_free_from_exile_does_not_grant_permission(self):
+        g = setup(bf=["Dragon's Smile"], hand=["Port Razer"])
+        r = card(g, "Port Razer")
+        g.me.hand.remove(r)
+        r.zone = "None"
+        g.move(r, "Exile")                                       # exiled, but nothing lets you cast it
+        g.bump()
+        self.assertEqual(A.castable_zones(g, g.me, r), [])
+
+    def test_darksteel_monolith_free_colorless_once(self):
+        g = setup(bf=["Darksteel Monolith"], hand=["Blightsteel Colossus", "Darksteel Colossus", "Port Razer"])
+        self.assertNotIn("alt0", A.castable_zones(g, g.me, card(g, "Port Razer")))   # red: not colorless
+        self.assertTrue(A.cast(g, card(g, "Blightsteel Colossus"), how="alt0"))
+        self.assertNotIn("alt0", A.castable_zones(g, g.me, card(g, "Darksteel Colossus")))
+
+    def test_wild_magic_sorcerer_cascades_first_exile_cast(self):
+        g = setup(bf=["Tannuk, Steadfast Second", "Wild-Magic Sorcerer"] + ["Mountain"] * 6, hand=["Port Razer"],
+                  lib=["Ruby Medallion", "Sol Ring"])
+        r = card(g, "Port Razer")
+        self.assertTrue(A.cast(g, r, how="warp"))
+        g.flush_triggers()
+        self._next_turn(g)
+        self.assertTrue(A.cast(g, r, how="exile"))
+        g.flush_triggers()
+        self.assertTrue(any(o.name == "Ruby Medallion" for o in g.battlefield))
+
 if __name__ == "__main__":
     unittest.main()

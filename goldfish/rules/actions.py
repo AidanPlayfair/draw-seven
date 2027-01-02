@@ -578,6 +578,12 @@ def total_cost(g, me, o: Obj, how: str, x: int = 0, kick: bool = False, free=Fal
     base = None
     if free:
         base = Cost("")
+    elif how == "alt0":
+        fs = free_source(g, me, o)
+        if fs is None:
+            return None
+        alt = fs[1].get("MayPlayAltManaCost", "0")
+        base = Cost("" if str(alt) in ("0", "") else str(alt))
     elif how == "flashback":
         kw = next((k for k in c.keywords if k.startswith("Flashback")), None)
         base = Cost(kw.split(":", 1)[1] if kw and ":" in kw else "")
@@ -596,7 +602,8 @@ def total_cost(g, me, o: Obj, how: str, x: int = 0, kick: bool = False, free=Fal
         base = Cost(" ".join(c.mana_cost) + " Discard<1/Land>")
     elif how in ("warp", "dash", "evoke", "surge", "spectacle", "emerge", "prowl", "blitz", "madness", "overload", "plot",
                  "foretell", "harmonize", "miracle"):
-        kw = next((k for k in c.keywords if k.lower().startswith(how + ":")), None)
+        kws = g.ch(o).keywords if o.zone != "Battlefield" else c.keywords   # granted in hand (Tannuk's warp)
+        kw = next((k for k in kws if k.lower().startswith(how + ":")), None)
         if not kw:
             return None
         base = Cost(kw.split(":")[1])
@@ -664,7 +671,7 @@ def castable_zones(g, me, o: Obj) -> list[str]:
     hows = []
     if o.zone == "Hand":
         hows.append("hand")
-        for k in c.keywords:
+        for k in g.ch(o).keywords:                  # live: keywords granted in hand count (Tannuk's warp)
             kl = k.lower()
             for h in ("warp", "dash", "evoke", "blitz"):
                 if kl.startswith(h + ":"):
@@ -689,7 +696,21 @@ def castable_zones(g, me, o: Obj) -> list[str]:
         hows.append("mayplay")
     from .keywords import extra_cast_hows
     hows += extra_cast_hows(g, o, c)
+    if hows and free_source(g, me, o) is not None:
+        hows.append("alt0")
     return hows
+
+
+def free_source(g, me, o: Obj):
+    """An unused 'pay {0} rather than pay the mana cost' permission for this card (Dragon's Smile,
+    Warped Space, Darksteel Monolith): (source id, static) or None. Only on your own cards you control."""
+    if o.owner is not me:
+        return None
+    for sid, p in g.ch(o).free_play:
+        lim = int(p.get("MayPlayLimit", "99"))
+        if g.free_used.get((sid, g.turn), 0) < lim:
+            return sid, p
+    return None
 
 
 def sorcery_ok(g, me, c) -> bool:
@@ -809,7 +830,8 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
     g._remove(o, origin)
     o.zone = "Stack"
     o.cast_from = {"hand": "Hand", "command": "Command", "flashback": "Graveyard", "escape": "Graveyard",
-                   "exile": "Exile", "mayplay": origin}.get(how, origin)
+                   "exile": "Exile", "mayplay": origin, "alt0": origin}.get(how, origin)
+    fsrc = free_source(g, me, o) if how == "alt0" else None
     paid_before = len(g.pool)
     if cost.mana and not pay_mana(g, me, cost.mana, o):
         o.zone = origin
@@ -831,6 +853,10 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
         o.chosen["blitz"] = True
     o.escaped = how == "escape"
     o.casts += 1
+    if fsrc is not None:
+        g.free_used[(fsrc[0], g.turn)] = g.free_used.get((fsrc[0], g.turn), 0) + 1
+    g.bump()
+    live_kws = [k for k in g.ch(o).keywords if k in ("Cascade", "Storm") and k not in c.keywords]   # Wild-Magic Sorcerer
     if o.commander and origin == "Command":
         g.cmd_tax[o.id] = g.cmd_tax.get(o.id, 0) + 1
     item = {"kind": "spell", "obj": o, "chain": chain, "ctx": dict(ctx, targets=targets, host=o),
@@ -851,7 +877,7 @@ def cast(g, o: Obj, how: str | None = None, free=False, x: int | None = None, ki
     g.bump()
     g.say("cast", o.name, "for", " ".join(cost.mana) or "0", f"({how})")
     g.fire("SpellCast", Card=o, Activator=me)
-    _cast_keywords(g, o, c, item)
+    _cast_keywords(g, o, c, item, live_kws)
     return True
 
 
@@ -944,9 +970,9 @@ def _pay_reductions(g, me, o, c, cost):
             x.tapped = True
 
 
-def _cast_keywords(g, o, c, item):
+def _cast_keywords(g, o, c, item, extra_kws=()):
     me = o.owner
-    kws = c.keywords
+    kws = list(c.keywords) + list(extra_kws)
     if any(k == "Storm" for k in kws):
         n = g.spells_cast_turn - 1
         for _ in range(n):

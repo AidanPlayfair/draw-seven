@@ -36,6 +36,9 @@
 #         - Craterclaw Colossus: five enter triggers, each giving the team trample and +X/+0
 #           (X = artifacts, ~6+): five 7-power tokens get +30 or more each.
 #    d. Blightsteel Colossus with myriad from Cybermen Squadron: 11 infect at every opponent.
+#    e. Any of these with a piece warped on an earlier turn and cast back free from exile (Dragon's
+#       Smile, Warped Space): the damage race already does this for attackers; these lines do it
+#       for combo pieces.
 #
 # Cost conventions: a warped piece costs 3 and needs Tannuk out (commander = true, no setup: warped
 # permanents are exiled at end step). Hard-cast pieces can be set up on earlier turns. Sneak Attack
@@ -105,6 +108,10 @@ bottom_first = [
 # Worldgorger payoffs, hard-cast (can be out from an earlier turn) or warped the same turn.
 PAYOFF   = { "Terror of the Peaks" = 5, "Overlord of the Boilerbilges" = 4 }   # Overlord impending for 4
 PAYOFF_W = { "Terror of the Peaks" = 3, "Overlord of the Boilerbilges" = 3 }
+# Once a turn, a spell cast from exile costs {0}: a piece warped on an earlier turn (and exiled at
+# that end step) comes back free and for good. Dragon's Smile is hard-cast (a warped Smile is gone
+# at end step); Warped Space is the Room's second door, cast for {4}{R}{R}.
+FREE_EXILE = { "Dragon's Smile" = 7, "Charred Foyer // Warped Space" = 6 }
 
 # --- a. Worldgorger loops --------------------------------------------------------------------
 [[kit]]
@@ -259,6 +266,36 @@ setup = ["Sneak Attack"]
 name = "Blightsteel + Cybermen Squadron (Darksteel Monolith)"
 slots = [{ "Darksteel Monolith" = 8 }, { "Cybermen Squadron" = 3 }, { "Blightsteel Colossus" = 0 }]
 setup = ["Darksteel Monolith"]
+
+# --- e. a piece back free from exile -------------------------------------------------------
+# The first piece was warped on an earlier turn (3 mana, paid then), so on the combo turn it costs
+# nothing; the second piece is warped. One free cast a turn per Smile / Warped Space.
+[[kit]]
+name = "Kiki-Jiki + Port Razer (one back free from exile)"
+slots = ["@FREE_EXILE", { "Kiki-Jiki, Mirror Breaker" = 3 }, { "Port Razer" = 3 }]
+setup = ["Dragon's Smile", "Charred Foyer // Warped Space", "Kiki-Jiki, Mirror Breaker"]
+
+[[kit]]
+name = "Calamity + Port Razer (one back free from exile)"
+slots = ["@FREE_EXILE", { "Calamity, Galloping Inferno" = 3 }, { "Port Razer" = 3 }]
+setup = ["Dragon's Smile", "Charred Foyer // Warped Space", "Calamity, Galloping Inferno"]
+
+[[kit]]
+name = "Blightsteel + Cybermen Squadron (one back free from exile)"
+slots = ["@FREE_EXILE", { "Blightsteel Colossus" = 3 }, { "Cybermen Squadron" = 3 }]
+setup = ["Dragon's Smile", "Charred Foyer // Warped Space", "Blightsteel Colossus"]
+
+[[kit]]
+name = "Orthion x5 Terror of the Peaks (one back free from exile)"
+extra = 9
+slots = ["@FREE_EXILE", { "Terror of the Peaks" = 3 }, { "Orthion, Hero of Lavabrink" = 3 }]
+setup = ["Dragon's Smile", "Charred Foyer // Warped Space", "Terror of the Peaks"]
+
+[[kit]]
+name = "Orthion x5 Craterclaw Colossus (one back free from exile)"
+extra = 9
+slots = ["@FREE_EXILE", { "Craterclaw Colossus" = 3 }, { "Orthion, Hero of Lavabrink" = 3 }]
+setup = ["Dragon's Smile", "Charred Foyer // Warped Space", "Craterclaw Colossus"]
 
 # --- non-combo wins ---------------------------------------------------------------------------
 [win_states]

@@ -3,7 +3,7 @@
   "decks": 58,
   "identical_share": 1.0,
   "mean_abs_score_diff": 0.0,
-  "speedup": 18.1
+  "speedup": 18.2
  },
  "decks": [
   {
@@ -16,7 +16,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0137,
+   "py_s_per_game": 0.0132,
    "rs_s_per_game": 0.0008
   },
   {
@@ -29,7 +29,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0164,
+   "py_s_per_game": 0.0159,
    "rs_s_per_game": 0.0009
   },
   {
@@ -43,7 +43,7 @@
    "rs_wins": 0.025,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.019,
+   "py_s_per_game": 0.0184,
    "rs_s_per_game": 0.0011
   },
   {
@@ -56,8 +56,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0164,
-   "rs_s_per_game": 0.001
+   "py_s_per_game": 0.016,
+   "rs_s_per_game": 0.0009
   },
   {
    "commanders": [
@@ -69,7 +69,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0146,
+   "py_s_per_game": 0.014,
    "rs_s_per_game": 0.0008
   },
   {
@@ -82,7 +82,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0165,
+   "py_s_per_game": 0.0159,
    "rs_s_per_game": 0.0009
   },
   {
@@ -95,7 +95,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0169,
+   "py_s_per_game": 0.0166,
    "rs_s_per_game": 0.001
   },
   {
@@ -108,8 +108,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0153,
-   "rs_s_per_game": 0.001
+   "py_s_per_game": 0.0146,
+   "rs_s_per_game": 0.0008
   },
   {
    "commanders": [
@@ -121,8 +121,8 @@
    "rs_wins": 0.05,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0177,
-   "rs_s_per_game": 0.001
+   "py_s_per_game": 0.0172,
+   "rs_s_per_game": 0.0009
   },
   {
    "commanders": [
@@ -134,8 +134,8 @@
    "rs_wins": 0.15,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0326,
-   "rs_s_per_game": 0.0017
+   "py_s_per_game": 0.0327,
+   "rs_s_per_game": 0.0016
   },
   {
    "commanders": [
@@ -148,7 +148,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0184,
+   "py_s_per_game": 0.0177,
    "rs_s_per_game": 0.001
   },
   {
@@ -161,8 +161,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0176,
-   "rs_s_per_game": 0.0011
+   "py_s_per_game": 0.0175,
+   "rs_s_per_game": 0.001
   },
   {
    "commanders": [
@@ -174,7 +174,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0162,
+   "py_s_per_game": 0.0143,
    "rs_s_per_game": 0.0008
   },
   {
@@ -187,15 +187,15 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.014,
+   "py_s_per_game": 0.0138,
    "rs_s_per_game": 0.0008
   },
   {
    "commanders": [
     "Narci, Fable Singer"
    ],
-   "py_score": 0.0198,
-   "rs_score": 0.0198,
+   "py_score": 0.0215,
+   "rs_score": 0.0215,
    "py_wins": 0.0,
    "rs_wins": 0.0,
    "identical_games": 40,
@@ -213,7 +213,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0174,
+   "py_s_per_game": 0.0171,
    "rs_s_per_game": 0.001
   },
   {
@@ -226,7 +226,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0158,
+   "py_s_per_game": 0.0165,
    "rs_s_per_game": 0.0009
   },
   {
@@ -239,7 +239,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0149,
+   "py_s_per_game": 0.0142,
    "rs_s_per_game": 0.0008
   },
   {
@@ -265,7 +265,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.018,
+   "py_s_per_game": 0.0187,
    "rs_s_per_game": 0.001
   },
   {
@@ -278,7 +278,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0163,
+   "py_s_per_game": 0.0155,
    "rs_s_per_game": 0.0009
   },
   {
@@ -291,7 +291,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0175,
+   "py_s_per_game": 0.0174,
    "rs_s_per_game": 0.001
   },
   {
@@ -304,20 +304,20 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0146,
+   "py_s_per_game": 0.0173,
    "rs_s_per_game": 0.0008
   },
   {
    "commanders": [
     "Terra, Magical Adept // Esper Terra"
    ],
-   "py_score": 0.0235,
-   "rs_score": 0.0235,
+   "py_score": 0.0238,
+   "rs_score": 0.0238,
    "py_wins": 0.0,
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0348,
+   "py_s_per_game": 0.035,
    "rs_s_per_game": 0.0015
   },
   {
@@ -330,7 +330,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0142,
+   "py_s_per_game": 0.0145,
    "rs_s_per_game": 0.0008
   },
   {
@@ -343,7 +343,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0164,
+   "py_s_per_game": 0.0175,
    "rs_s_per_game": 0.001
   },
   {
@@ -356,7 +356,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0136,
+   "py_s_per_game": 0.0128,
    "rs_s_per_game": 0.0007
   },
   {
@@ -369,7 +369,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0187,
+   "py_s_per_game": 0.0181,
    "rs_s_per_game": 0.001
   },
   {
@@ -382,7 +382,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0124,
+   "py_s_per_game": 0.0131,
    "rs_s_per_game": 0.0007
   },
   {
@@ -395,8 +395,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0149,
-   "rs_s_per_game": 0.0009
+   "py_s_per_game": 0.0141,
+   "rs_s_per_game": 0.0008
   },
   {
    "commanders": [
@@ -421,7 +421,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0163,
+   "py_s_per_game": 0.017,
    "rs_s_per_game": 0.0009
   },
   {
@@ -434,7 +434,7 @@
    "rs_wins": 0.025,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0501,
+   "py_s_per_game": 0.0498,
    "rs_s_per_game": 0.003
   },
   {
@@ -447,7 +447,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0162,
+   "py_s_per_game": 0.0138,
    "rs_s_per_game": 0.0008
   },
   {
@@ -460,8 +460,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0141,
-   "rs_s_per_game": 0.0009
+   "py_s_per_game": 0.0148,
+   "rs_s_per_game": 0.0008
   },
   {
    "commanders": [
@@ -473,8 +473,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0234,
-   "rs_s_per_game": 0.0013
+   "py_s_per_game": 0.023,
+   "rs_s_per_game": 0.0012
   },
   {
    "commanders": [
@@ -486,7 +486,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.033,
+   "py_s_per_game": 0.0317,
    "rs_s_per_game": 0.0015
   },
   {
@@ -499,20 +499,20 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0166,
+   "py_s_per_game": 0.0172,
    "rs_s_per_game": 0.001
   },
   {
    "commanders": [
     "Inspirit, Flagship Vessel"
    ],
-   "py_score": 0.0284,
-   "rs_score": 0.0284,
+   "py_score": 0.0291,
+   "rs_score": 0.0291,
    "py_wins": 0.0,
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0195,
+   "py_s_per_game": 0.0183,
    "rs_s_per_game": 0.0011
   },
   {
@@ -525,7 +525,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0175,
+   "py_s_per_game": 0.0172,
    "rs_s_per_game": 0.0009
   },
   {
@@ -538,7 +538,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0156,
+   "py_s_per_game": 0.0181,
    "rs_s_per_game": 0.0009
   },
   {
@@ -551,7 +551,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0144,
+   "py_s_per_game": 0.0135,
    "rs_s_per_game": 0.0008
   },
   {
@@ -564,7 +564,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0166,
+   "py_s_per_game": 0.0164,
    "rs_s_per_game": 0.001
   },
   {
@@ -577,8 +577,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0175,
-   "rs_s_per_game": 0.001
+   "py_s_per_game": 0.0184,
+   "rs_s_per_game": 0.0009
   },
   {
    "commanders": [
@@ -590,7 +590,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0152,
+   "py_s_per_game": 0.0142,
    "rs_s_per_game": 0.0008
   },
   {
@@ -603,7 +603,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0161,
+   "py_s_per_game": 0.016,
    "rs_s_per_game": 0.0008
   },
   {
@@ -616,7 +616,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0182,
+   "py_s_per_game": 0.0189,
    "rs_s_per_game": 0.001
   },
   {
@@ -629,7 +629,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0193,
+   "py_s_per_game": 0.0195,
    "rs_s_per_game": 0.0011
   },
   {
@@ -642,7 +642,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0184,
+   "py_s_per_game": 0.0174,
    "rs_s_per_game": 0.001
   },
   {
@@ -655,7 +655,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0128,
+   "py_s_per_game": 0.0138,
    "rs_s_per_game": 0.0008
   },
   {
@@ -668,8 +668,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.017,
-   "rs_s_per_game": 0.001
+   "py_s_per_game": 0.0167,
+   "rs_s_per_game": 0.0009
   },
   {
    "commanders": [
@@ -681,7 +681,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.016,
+   "py_s_per_game": 0.0141,
    "rs_s_per_game": 0.0008
   },
   {
@@ -694,8 +694,8 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0206,
-   "rs_s_per_game": 0.0011
+   "py_s_per_game": 0.0215,
+   "rs_s_per_game": 0.0012
   },
   {
    "commanders": [
@@ -707,33 +707,33 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.017,
+   "py_s_per_game": 0.0169,
    "rs_s_per_game": 0.0009
   },
   {
    "commanders": [
     "Syr Konrad, the Grim"
    ],
-   "py_score": 0.0273,
-   "rs_score": 0.0273,
+   "py_score": 0.0285,
+   "rs_score": 0.0285,
    "py_wins": 0.0,
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0179,
+   "py_s_per_game": 0.017,
    "rs_s_per_game": 0.0009
   },
   {
    "commanders": [
     "Nicol Bolas, the Ravager // Nicol Bolas, the Arisen"
    ],
-   "py_score": 0.0389,
-   "rs_score": 0.0389,
+   "py_score": 0.0392,
+   "rs_score": 0.0392,
    "py_wins": 0.0,
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0178,
+   "py_s_per_game": 0.0189,
    "rs_s_per_game": 0.001
   },
   {
@@ -746,7 +746,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0184,
+   "py_s_per_game": 0.0183,
    "rs_s_per_game": 0.0011
   },
   {
@@ -759,7 +759,7 @@
    "rs_wins": 0.0,
    "identical_games": 40,
    "games": 40,
-   "py_s_per_game": 0.0182,
+   "py_s_per_game": 0.0185,
    "rs_s_per_game": 0.001
   }
  ]

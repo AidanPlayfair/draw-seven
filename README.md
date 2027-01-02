@@ -457,6 +457,7 @@ What each card does comes from [Forge](https://github.com/Card-Forge/forge)'s ca
 interpreted in Python, so cards behave as printed instead of as read by regular expressions. Keyword abilities
 Forge builds in Java (overload, cumulative upkeep, station, class levels, persist, unearth, foretell, delve,
 spree and ~90 more) are in `goldfish/rules/keywords.py`; 99.4% of card slots in real Commander decks run exactly.
+Keywords granted to cards in your hand count (Tannuk's warp {2}{R} on artifacts and red creatures), and a warped card exiled at end step can be cast again later. "Pay {0} rather than pay the mana cost" effects (Dragon's Smile, Warped Space, Darksteel Monolith) are an extra way to cast a card you could already cast from that zone, once a turn per source; they don't let you cast any exiled card. Wild-Magic Sorcerer's cascade applies to the first spell cast from exile each turn.
 
 Combos have to actually work. When a known combo's pieces are out (from Commander Spellbook or the profile),
 the engine searches short sequences of casting and activating on copies of the game. A sequence that wins is

@@ -301,7 +301,10 @@ class GoldfishAI:
                     if how in ("warp",) and "creature" not in c.types:
                         v -= 0.2
                     if how == "warp":
-                        v += 0.3 if g.turn <= 3 else -0.5
+                        # later on, warp only when the full cost can't be paid (Tannuk: every fatty for 3)
+                        v += 0.3 if g.turn <= 3 else (-0.5 if A.can_cast(g, o, "hand", x=x) is not None else -0.1)
+                    if how == "alt0":
+                        v += 0.4                            # free (Dragon's Smile, Warped Space, Monolith)
                     if v > 0.2 and (best is None or v > best[0]):
                         best = (v, "cast", o, how)
             for (o, ch, cost, key) in A.activatable(g, me):

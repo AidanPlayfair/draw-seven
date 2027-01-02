@@ -118,7 +118,7 @@ class Obj:
 class Chars:
     __slots__ = ("name", "types", "subtypes", "supertypes", "colors", "power", "toughness", "keywords", "abilities",
                  "triggers", "statics", "replacements", "svars", "cmc", "mana_cost", "loyalty", "no_abilities",
-                 "all_creature_types", "hidden", "cant_attack", "may_play")
+                 "all_creature_types", "hidden", "cant_attack", "may_play", "free_play")
 
     def __deepcopy__(self, memo):
         return self                  # snapshots (last known information) are never changed once taken
@@ -152,6 +152,7 @@ def base_chars(o: Obj) -> Chars:
     c.hidden = []
     c.cant_attack = False
     c.may_play = False
+    c.free_play = []
     intrinsic_mana(c)
     if o.face_down:
         c.name, c.types, c.subtypes, c.supertypes, c.colors = "", {"creature"}, set(), set(), set()
@@ -209,6 +210,7 @@ class Game:
         self.lands_played = 0
         self.land_drops = 1
         self.spells_cast_turn = 0
+        self.free_used: dict = {}          # (source id, turn) -> free casts used
         self.storm = 0
         self.cast_log: list[Obj] = []
         self.entered_log: list[Obj] = []
@@ -550,7 +552,13 @@ class Game:
                 if n and n in sv:
                     c.svars[n] = sv[n]
             if p.get("MayPlay"):
-                c.may_play = p
+                # "pay {0} rather than pay the mana cost" (Dragon's Smile, Warped Space, Darksteel Monolith):
+                # an alternative cost, limited per source per turn. With DontGrantZonePermissions it only
+                # applies to cards you could already cast from that zone (warped, impulse, hand).
+                if p.get("MayPlayAltManaCost") is not None or p.get("MayPlayWithoutManaCost"):
+                    c.free_play = c.free_play + [(src.id, p)]
+                if not p.get("MayPlayDontGrantZonePermissions"):
+                    c.may_play = p
         elif layer == 7.1:
             if p.get("CharacteristicDefining") and c.power is not None:
                 if p.get("SetPower"):
